@@ -30,13 +30,22 @@
 
 ## 四、新项目初始化（已执行）
 
-- 目录 `codes/bilibili_PC`；`AppScope/app.json5`：bundleName `com.lyldeer.bilibiliPC`、vendor `lyldeer`、versionCode 1000000 / versionName 1.0.0、appClone maxCount 5（待确认）。
+- 目录 `codes/bilibili_PC`；`AppScope/app.json5`：bundleName `com.lyldeer.bilibiliPC`、vendor `lyldeer`、versionCode 1000000 / versionName 0.0.1、appClone maxCount 5。
 - `build-profile.json5`：SDK 沿用旧工程 compile 26.0.1 / target 26.0.0 / compatible 6.0.0(20)；无 signingConfigs（新包名需新建签名）。
 - `electron/`、`web_engine/` 占位模块：module.json5 `deviceTypes: ["2in1"]`；暂无源码，不可构建（Phase 0 导入 CPF v40 官方壳替换）。
 - 文档：README/NOTICE/LICENSE + docs/{STATUS,PLAN,ARCHITECTURE,DECISIONS,TASKS,UPSTREAM,PLAYBOOK,LOGBOOK,README} + sessions/本文件；logs/README.md。
 - 新项目本地 git init `main` + 初始提交（远端待主人创建）。
 
-## 五、待确认 / 下一步
+## 五、字段确认（2026-12-21 主人回复）
 
-- 待确认：显示名、vendor、版本号规则、应用分身、签名方式、LICENSE/NOTICE、远端地址（详见 `docs/TASKS.md §一`）。
-- 下一步：Phase 0（CPF v40 发布包下载校验 → 官方 ohos_hap 导入 → bundleName/2in1/签名 → 默认 app Hello World）。
+- 应用显示名：**哔哩哔哩**
+- vendor：**lyldeer**（向主人解释：vendor 是“应用开发厂商名称”字段，≤255 字节、可缺省，用于“关于”页等展示开发厂商信息）
+- 版本：**versionName 0.0.1 / versionCode 1000000**（versionCode 保持 1000000）
+- 应用分身：**保留**（appClone / maxCount 5）
+- 签名：**主人在 DevEco 中用自动签名**（新包名需新签名材料）
+- LICENSE：**与 linux 上游一致**（MIT，Copyright (c) 2022 msojocs）；基本重写，不涉及 5-Super-Rookie-5 项目内容，一切基于 linux 上游
+- git 远端：稍等主人创建
+
+## 六、下一步
+
+Phase 0（CPF v40 发布包下载校验 → 官方 ohos_hap 导入 → bundleName/2in1/DevEco 自动签名 → 默认 app Hello World）。

@@ -6,6 +6,6 @@
   "name": "bilibili_PC",
   "description": "bilibili PC client for HarmonyOS (unofficial rebuild on CPF Electron v40)",
   "main": "",
-  "version": "1.0.0",
+  "version": "0.0.1",
   "dependencies": {}
 }

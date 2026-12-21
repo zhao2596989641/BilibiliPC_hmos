@@ -23,16 +23,17 @@
 |---|---|
 | 工程目录 | `codes/bilibili_PC` |
 | 包名（bundleName） | `com.lyldeer.bilibiliPC`（旧项目为 `com.bilibili.ohos_electron`，不冲突） |
-| 应用显示名（暂定） | `bilibili_PC` |
+| 应用显示名 | `哔哩哔哩` |
 | 设备类型 | **仅 `2in1`** |
 | SDK（沿用旧工程） | compile 26.0.1 / target 26.0.0 / compatible 6.0.0(20) |
-| 版本（暂定） | `1.0.0` / versionCode `1000000` |
+| 版本 | `0.0.1` / versionCode `1000000` |
+| 签名 | DevEco 自动签名（Phase 0 在 DevEco 中配置） |
 | 目标内核 | CPF Electron **v40**（`v40.1.0-openharmony` / 发布包 `v40.0.1`） |
 | 回退内核候选 | CPF Electron **v37**（`v37.2.0-openharmony`，官方 README 标注维护中） |
 | 应用层 | `msojocs/bilibili-linux` 的 `app.asar`（旧仓当前基线 v1.21.1-1；新项目以届时最新版为准） |
 | 旧仓库 | `../bilibili-electron-HarmonyOS`（根迁移提交 `c3b0b5a`） |
 
-> 待确认项见 [docs/TASKS.md](docs/TASKS.md) §一（显示名、vendor、版本号、签名、LICENSE/NOTICE、是否保留应用分身、远端仓库地址）。
+> 待确认项：新 git 远端仓库地址（主人稍后创建）；其余字段已确认，见 [docs/TASKS.md](docs/TASKS.md) §一。
 
 ---
 
@@ -72,4 +73,4 @@ bilibili_PC/
 
 ## 五、许可证
 
-[LICENSE](LICENSE)（MIT）与 [NOTICE.md](NOTICE.md) 为初版草稿（沿用旧仓库许可与上游版权声明），待主人最终确认。
+[LICENSE](LICENSE) 与 linux 上游一致（MIT，Copyright (c) 2022 msojocs）；第三方声明见 [NOTICE.md](NOTICE.md)。

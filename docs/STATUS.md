@@ -13,10 +13,10 @@
 |---|---|
 | 项目目录 | `/storage/Users/currentUser/Documents/codes/bilibili_hmos/codes/bilibili_PC` |
 | 包名 bundleName | `com.lyldeer.bilibiliPC`（不冲突；旧项目为 `com.bilibili.ohos_electron`） |
-| 应用显示名 | 暂定 `bilibili_PC`（待确认） |
-| vendor | 暂定 `lyldeer`（待确认） |
+| 应用显示名 | `哔哩哔哩` |
+| vendor | `lyldeer`（开发厂商名称，关于页面展示；可改） |
 | 设备类型 | **仅 `2in1`**（electron / web_engine 的 module.json5 均已配置） |
-| 版本 | 暂定 `1.0.0` / versionCode `1000000`（待确认） |
+| 版本 | `0.0.1` / versionCode `1000000` |
 | SDK | compile 26.0.1 / target 26.0.0 / compatible 6.0.0(20)（沿用旧工程） |
 | 目标内核 | CPF Electron **v40**：分支 `v40.1.0-openharmony` / 发布包 `v40.0.1`；Electron 40.1.0 / Chromium 144.0.7559.76 / Node 24.11.1 |
 | 回退内核 | CPF Electron **v37**：分支 `v37.2.0-openharmony`（Chromium 138，官方标“维护中”） |
@@ -31,22 +31,20 @@
 2. **不照搬旧壳 430 处 `fix/feat` 补丁**：按“业务必需 / 平台适配 / 历史绕过（丢弃）”分类后，只在新壳上重写必需功能。
 3. **app.asar 尽量少 patch**：优先外移到 preload / 壳；必须 patch 的走补丁工具 + 断言验证。
 4. **so 管控**：锁定版本 + manifest（来源/大小/sha256）；默认用 CPF 预编译 so，需要改内核时才从 CPF 源码构建；**so 不进 Git LFS**（旧仓配额已 1.6/2.0 GiB）。
-5. **平台限制显式处理**：OHOS `window.hide()/minimize()` 不通知 Chromium、`--disable-renderer-backgrounding` 不支持；后台/前台状态在壳与主进程里显式同步，不靠 preload guard 兜底。
+5. **许可与上游**：LICENSE 与 linux 上游一致（MIT，Copyright (c) 2022 msojocs）；新项目基本重写，不涉及 5-Super-Rookie-5 项目内容，一切以 `msojocs/bilibili-linux` 为上游。
+6. **签名**：由主人在 DevEco 中用自动签名完成（新包名需新签名，旧证书不通用）。
+7. **平台限制显式处理**：OHOS `window.hide()/minimize()` 不通知 Chromium、`--disable-renderer-backgrounding` 不支持；后台/前台状态在壳与主进程里显式同步，不靠 preload guard 兜底。
 
-## 四、待主人确认（详见 TASKS §一）
+## 四、待主人确认
 
-- 应用显示名（`bilibili_PC` / `哔哩哔哩 PC` / 其他）
-- vendor（`lyldeer` / 其他）
-- 版本号起点与编码规则（`1.0.0` / `1000000`）
-- 是否保留应用分身 `multiAppMode: appClone, maxCount 5`
-- 签名：新 bundleName 需重新生成签名材料（旧签名对应旧包名，不能直接用）——由谁的 DevEco 生成 / 还是用命令行
-- LICENSE / NOTICE 最终确认（现为 MIT + 上游声明的初版草稿）
-- 新 git 远端仓库地址（主人稍后创建）
+- 新 git 远端仓库地址（主人稍后创建；本地已 `git init -b main` 并提交）
+
+已确认（2026-12-21）：应用显示名 `哔哩哔哩`；vendor `lyldeer`；版本 `0.0.1` / versionCode `1000000`；应用分身保留（appClone / maxCount 5）；签名用 DevEco 自动签名；LICENSE 与 linux 上游一致（MIT，Copyright (c) 2022 msojocs），不涉及 5-Super-Rookie-5 项目内容。
 
 ## 五、下一步（Phase 0）
 
 1. 下载 CPF v40 发布包并校验（`v40.0.1.20261028.2-release.zip`，385,446,137B），记录 sha256；
 2. 将官方 `ohos_hap` 壳导入本工程（替换占位的 electron / web_engine 模块），保持官方文件尽量零改动；
 3. 修改 bundleName → `com.lyldeer.bilibiliPC`、deviceTypes → `["2in1"]`，配置新签名；
-4. 先用 CPF 默认 app 跑通 Hello World（构建、安装、启动、窗口正常）；
+4. 在 DevEco 中用自动签名；先用 CPF 默认 app 跑通 Hello World（构建、安装、启动、窗口正常）；
 5. 产出 Phase 0 报告（构建命令、HAP 大小、日志、遇到的问题）。
