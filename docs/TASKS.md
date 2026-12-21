@@ -11,7 +11,7 @@
 - [x] **应用分身**：保留 `multiAppMode: appClone / maxCount 5`
 - [x] **签名**：由主人在 DevEco 中使用自动签名（新包名需新签名材料）
 - [x] **许可证**：与 linux 上游一致（MIT，Copyright (c) 2022 msojocs）；不涉及 5-Super-Rookie-5 项目内容，一切基于 linux 上游
-- [?] **新 git 远端**：仓库地址（主人稍后创建）；本地已 `git init -b main`
+- [x] **新 git 远端**：已添加 gitcode remote 并推送 `main`（`git@gitcode.com:zhao2596989641/BilibiliPC_hmos.git`）
 
 ## 二、已完成（2026-12-21）
 

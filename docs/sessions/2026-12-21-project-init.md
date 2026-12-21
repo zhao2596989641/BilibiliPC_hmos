@@ -49,3 +49,9 @@
 ## 六、下一步
 
 Phase 0（CPF v40 发布包下载校验 → 官方 ohos_hap 导入 → bundleName/2in1/DevEco 自动签名 → 默认 app Hello World）。
+
+
+## 七、远端同步（2026-12-21 23:5x）
+
+- 主人提供新仓库地址 `git@gitcode.com:zhao2596989641/BilibiliPC_hmos.git`；本地 `main` 已 `git remote add gitcode` 并推送。
+- 阶段 0 按主人指示顺延到明天（2026-12-22）。

@@ -1,6 +1,6 @@
 # STATUS · bilibili_PC 当前状态（唯一真相源）
 
-> 最后更新：**2026-12-21 23:5x**（项目初始化）
+> 最后更新：**2026-12-21 23:5x**（项目初始化 + 远端推送）
 > 修改规则：动过工程/版本/决策后立即更新本文件；过程细节放 `sessions/`。
 
 ## 一、当前阶段
@@ -22,7 +22,7 @@
 | 回退内核 | CPF Electron **v37**：分支 `v37.2.0-openharmony`（Chromium 138，官方标“维护中”） |
 | 应用层 | `msojocs/bilibili-linux` 的 `app.asar`（旧仓当前基线 v1.21.1-1；新项目 Phase 1 取届时最新） |
 | 壳基线 | CPF v40 发布包内的官方 `ohos_hap`（140 个 ets / 613KB / 0 处自定义补丁） |
-| 本地 git | 已初始化 `main`（初始提交见 `git log`）；**远端仓库待主人创建后添加** |
+| git | 本地 `main` 已推送远端 `gitcode`：`git@gitcode.com:zhao2596989641/BilibiliPC_hmos.git` |
 | 旧仓库 | `../bilibili-electron-HarmonyOS`（根迁移提交 `c3b0b5a`，已推 gitcode；旧内容完整保留） |
 
 ## 三、已定方向（摘要，详见 DECISIONS / PLAN）
@@ -37,7 +37,7 @@
 
 ## 四、待主人确认
 
-- 新 git 远端仓库地址（主人稍后创建；本地已 `git init -b main` 并提交）
+- 无（字段均已确认；git 远端已添加并推送）。
 
 已确认（2026-12-21）：应用显示名 `哔哩哔哩`；vendor `lyldeer`；版本 `0.0.1` / versionCode `1000000`；应用分身保留（appClone / maxCount 5）；签名用 DevEco 自动签名；LICENSE 与 linux 上游一致（MIT，Copyright (c) 2022 msojocs），不涉及 5-Super-Rookie-5 项目内容。
 
