@@ -1,0 +1,10 @@
+{
+  "module": {
+    "name": "web_engine",
+    "type": "har",
+    "deviceTypes": [
+      "2in1"
+    ]
+    // 2026-12-21：项目初始化占位。Phase 0 以 CPF v40 官方 ohos_hap 的 web_engine 模块为基线。
+  }
+}

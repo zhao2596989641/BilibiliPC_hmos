@@ -1,0 +1,9 @@
+{
+  "name": "web_engine",
+  "version": "1.0.0",
+  "description": "bilibili_PC shell layer (to be built on CPF v40 ohos_hap web_engine)",
+  "main": "Index.ets",
+  "author": "zhao2596989641",
+  "license": "MIT",
+  "dependencies": {}
+}

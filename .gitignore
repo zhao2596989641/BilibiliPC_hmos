@@ -1,0 +1,27 @@
+# 构建产物 / 缓存（不入库）
+/build/
+/**/build/
+/.hvigor/
+/.deveco/
+/.idea/
+/.bitfun/
+/oh_modules/
+/**/oh_modules/
+
+# 大体积素材 / 本地数据（不入库）
+/logs/*
+!/logs/README.md
+/resources/upstream-asar/
+/tools/backups/
+
+# Python 缓存 / 备份 / 临时文件
+__pycache__/
+*.pyc
+*.bak
+*.bak-*
+*.bak.*
+*.orig
+*.rej
+*~
+.DS_Store
+Thumbs.db

@@ -1,0 +1,67 @@
+# TASKS · 待办与验收
+
+> 状态：`[ ]` 未开始 / `[~]` 进行中 / `[x]` 已完成 / `[?]` 待主人确认。
+> 每条尽量带验收判据；完成后在 LOGBOOK 记一笔。
+
+## 一、待主人确认（Phase 0 前）
+
+- [?] **应用显示名**：暂定 `bilibili_PC`（AppScope/resources/base/element/string.json 的 app_name）
+- [?] **vendor**：暂定 `lyldeer`（AppScope/app.json5）
+- [?] **版本号**：暂定 `versionName 1.0.0` / `versionCode 1000000`（从 1.0.0 重新起算？还是沿用 1.21.x？）
+- [?] **应用分身**：`multiAppMode: appClone / maxCount 5` 是否保留
+- [?] **签名**：新 bundleName 需要重新生成签名材料（旧证书绑定 `com.bilibili.ohos_electron`）；在 DevEco 自动签名还是手动配置
+- [?] **许可证**：LICENSE / NOTICE 初版（MIT + 上游声明）是否 OK
+- [?] **新 git 远端**：仓库地址（主人稍后创建）；本地已 `git init -b main`
+
+## 二、已完成（2026-12-21）
+
+- [x] 方向决策：方案 1（Electron + CPF v40 + 官方壳基线），写入 PLAN / DECISIONS
+- [x] 旧仓库迁移：根内容 + `.git` 迁入 `codes/bilibili-electron-HarmonyOS`，路径/冲突处理完成，提交 `c3b0b5a` 并推送 gitcode
+- [x] 新项目骨架：`codes/bilibili_PC`（AppScope、build-profile、hvigor、oh-package、electron/web_engine 占位、2in1）
+- [x] 新项目文档体系：README、NOTICE、LICENSE、docs/*（STATUS/PLAN/ARCHITECTURE/DECISIONS/TASKS/UPSTREAM/PLAYBOOK/LOGBOOK/sessions）
+- [x] 本地 `git init -b main` + 初始提交（待远端）
+
+## 三、Phase 0 · 最小可启动
+
+- [ ] P0-1 下载 CPF v40 发布包 `v40.0.1.20261028.2-release.zip`（385,446,137B），计算并记录 sha256
+- [ ] P0-2 解压并检查 `ohos_hap`：确认 electron / web_engine / 资源 / so 清单；记录版本（`Electron/40.1.0`、`Chrome/144.0.7559.76`）
+- [ ] P0-3 把官方 `ohos_hap` 导入 `bilibili_PC`（保持官方文件零改动优先）；处理与现有占位模块的合并
+- [ ] P0-4 修改 bundleName → `com.lyldeer.bilibiliPC`、deviceTypes → `["2in1"]`；配置新签名
+- [ ] P0-5 用 CPF 默认 app 构建并安装：能启动、主窗口正常显示
+- [ ] P0-6 写 Phase 0 记录（构建命令/耗时/HAP 大小/问题）+ so manifest（来源、sha256、大小）
+- **验收**：官方壳 + 默认 app 在设备上能构建、安装、启动。
+
+## 四、Phase 1 · 播放链路 Go/No-Go
+
+- [ ] P1-1 取上游最新 B 站 asar（先核对 `msojocs/bilibili-linux` 最新 release；旧仓基线 v1.21.1-1）
+- [ ] P1-2 替换默认 app，最小运行：启动→登录→首页→点视频→播放
+- [ ] P1-3 暂停→等几分钟→恢复；切后台/回前台；全屏；小窗
+- [ ] P1-4 检查 7 个 `.node` 原生模块在 Node 24 下能否加载（keep-pc-alive / mission-control / libnut 等）
+- [ ] P1-5 汇总日志/探针，写 Go/No-Go 报告；若 v40 有阻塞问题，改用 v37.2.0 做同样 spike
+- **验收**：播放链路通过或明确阻塞点 + 回退方案。
+
+## 五、Phase 2 · 壳功能迁移（按优先级）
+
+- [ ] P2-P0 窗口/三键/标题栏/主题/深色开屏/preload 注入/托盘/小窗/全屏
+- [ ] P2-P1 AVSession/媒体播控/后台音频/前后台暂停恢复/状态同步（用 v40 的 windowVisibilityChange + PowerMonitor + 独立音频会话策略）
+- [ ] P2-P2 碰一碰/接续分享/截图/剪贴板/快捷栏等鸿蒙特有小功能
+- [ ] P2-X 旧壳 430 处补丁分类迁移表（业务必需/平台适配/历史绕过丢弃/废弃）
+- **验收**：每项功能独立模块 + 开关 + 单测/手测通过；不污染官方壳核心文件。
+
+## 六、Phase 3 · 应用层收敛与稳定性
+
+- [ ] P3-1 盘点旧 asar 补丁（7 文件 + fix/feat 标记）→ 必须保留 / 可外移 / 可丢弃清单
+- [ ] P3-2 新项目重写/精简 asar 工具链（patch_asar / verify_patches / verify_hap）
+- [ ] P3-3 回归清单实机跑通；定位并修复冷启动“界面出来到能用”慢、播放加载慢/卡死、守卫重载白屏等（优先根因）
+- [ ] P3-4 建立可重复的构建/校验/日志收集流程
+- **验收**：补丁集小且断言全绿；回归清单通过。
+
+## 七、Phase 4 · 内核掌控（按需）
+
+- [ ] P4-1 记录 CPF 源码构建环境要求与步骤（Linux x86_64，200GB+，32GB+ RAM，command-line-tools 6.0.2.640）
+- [ ] P4-2 仅在需要修改内核时启动构建；产出可复现构建记录
+- [ ] P4-3 建立内核版本升级机制（v40 → v46/48/49/51）
+
+## 八、阻塞 / 风险
+
+- 暂无阻塞；Phase 0 需先确认签名方案与远端仓库地址。

@@ -1,0 +1,13 @@
+{
+  "module": {
+    "name": "electron",
+    "type": "entry",
+    "deviceTypes": [
+      "2in1"
+    ],
+    "deliveryWithInstall": true,
+    "installationFree": false
+    // 2026-12-21：项目初始化占位。Phase 0 以 CPF v40 官方 ohos_hap 的 electron 模块为基线，
+    // 补齐 srcEntry / abilities / 资源等后再启用构建。
+  }
+}

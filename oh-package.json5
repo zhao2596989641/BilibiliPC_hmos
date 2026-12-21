@@ -1,0 +1,11 @@
+{
+  "modelVersion": "5.0.0",
+  "license": "MIT",
+  "devDependencies": {},
+  "author": "zhao2596989641",
+  "name": "bilibili_PC",
+  "description": "bilibili PC client for HarmonyOS (unofficial rebuild on CPF Electron v40)",
+  "main": "",
+  "version": "1.0.0",
+  "dependencies": {}
+}

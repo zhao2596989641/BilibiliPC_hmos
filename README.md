@@ -1,0 +1,75 @@
+# bilibili_PC · 哔哩哔哩鸿蒙 PC 版（全新重建，非官方）
+
+> 以 **Electron（CPF Electron v40）** 为运行时、以 **CPF 官方 `ohos_hap` 壳为基线** 重新搭建的哔哩哔哩鸿蒙 PC（2in1）客户端。
+> 目标是长期可维护、可掌控、可稳定升级；**尽可能复刻哔哩哔哩 Windows 端（Electron）的表现**，在此之上再加鸿蒙特色小功能（碰一碰、接续等）。
+
+⚠️ **非官方项目**，与哔哩哔哩官方无关。客户端本体版权归上海宽娱数码科技有限公司所有；许可与第三方声明见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
+
+> 📌 **当前阶段（2026-12-21）**：项目初始化——只完成方向、工程配置骨架与文档，**尚未写业务代码、暂不可构建**。
+> 旧项目保留在同级 [`../bilibili-electron-HarmonyOS`](../bilibili-electron-HarmonyOS)（已独立为旧仓库根），只作参考与回退，不再在新项目里继续缝补。
+
+---
+
+## 一、已定方向（一句话）
+
+**Electron 应用（上游 app.asar 尽量不动）+ CPF Electron v40（Electron 40 / Chromium 144 / Node 24.11.1）+ 以 CPF 官方 v40 `ohos_hap` 为基线的薄壳重建**。
+不选 ArkWeb：ArkWeb 是系统 Web 组件、鸿蒙不支持第三方 WebView 内核，无法配 CPF 内核；且 B 站 Electron 主进程依赖（212 个 IPC、窗口/托盘/协议/会话/本地服务等）用 ArkWeb 等于全部重写成 ArkTS 新客户端，违背“复刻 Windows 表现、不另起炉灶”。
+
+---
+
+## 二、项目基本信息
+
+| 项 | 值 |
+|---|---|
+| 工程目录 | `codes/bilibili_PC` |
+| 包名（bundleName） | `com.lyldeer.bilibiliPC`（旧项目为 `com.bilibili.ohos_electron`，不冲突） |
+| 应用显示名（暂定） | `bilibili_PC` |
+| 设备类型 | **仅 `2in1`** |
+| SDK（沿用旧工程） | compile 26.0.1 / target 26.0.0 / compatible 6.0.0(20) |
+| 版本（暂定） | `1.0.0` / versionCode `1000000` |
+| 目标内核 | CPF Electron **v40**（`v40.1.0-openharmony` / 发布包 `v40.0.1`） |
+| 回退内核候选 | CPF Electron **v37**（`v37.2.0-openharmony`，官方 README 标注维护中） |
+| 应用层 | `msojocs/bilibili-linux` 的 `app.asar`（旧仓当前基线 v1.21.1-1；新项目以届时最新版为准） |
+| 旧仓库 | `../bilibili-electron-HarmonyOS`（根迁移提交 `c3b0b5a`） |
+
+> 待确认项见 [docs/TASKS.md](docs/TASKS.md) §一（显示名、vendor、版本号、签名、LICENSE/NOTICE、是否保留应用分身、远端仓库地址）。
+
+---
+
+## 三、文档入口（新项目独立文档体系）
+
+| 文档 | 内容 |
+|---|---|
+| [docs/STATUS.md](docs/STATUS.md) | 当前状态唯一真相源（阶段 / 基线 / 待确认 / 下一步） |
+| [docs/PLAN.md](docs/PLAN.md) | 方向、选型依据、分阶段路线与验收 |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 架构分层、壳策略、app.asar 策略、so 管控、回归清单 |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | 已定决策记录（ADR） |
+| [docs/TASKS.md](docs/TASKS.md) | 待办清单（含待主人确认项） |
+| [docs/UPSTREAM.md](docs/UPSTREAM.md) | 上游版本与链接（CPF / bilibili-linux） |
+| [docs/PLAYBOOK.md](docs/PLAYBOOK.md) | 环境与踩坑速查（精简版，详细见旧仓） |
+| [docs/LOGBOOK.md](docs/LOGBOOK.md) | 活动流水账 |
+| [docs/sessions/](docs/sessions/) | 每轮详细过程 |
+
+---
+
+## 四、目录结构（当前骨架）
+
+```
+bilibili_PC/
+├── AppScope/                 应用配置（包名 / 版本 / 图标 / 多端配置）
+├── electron/                 entry 模块（占位，Phase 0 导入 CPF v40 官方壳）
+├── web_engine/               HAR 模块（占位，Phase 0 导入 CPF v40 官方壳）
+├── docs/                     文档中枢（新写）
+├── logs/                     真机日志（不入库）
+├── hvigor/ hvigorfile.ts     构建配置
+├── build-profile.json5       工程配置（暂无签名配置，需为新包名重新生成）
+└── oh-package.json5          工程包信息
+```
+
+> 当前模块只有 `module.json5` 占位与 `deviceTypes: ["2in1"]`，**没有 `.ets` 源码**；`devecocli build` 尚不能成功，属预期。
+
+---
+
+## 五、许可证
+
+[LICENSE](LICENSE)（MIT）与 [NOTICE.md](NOTICE.md) 为初版草稿（沿用旧仓库许可与上游版权声明），待主人最终确认。
