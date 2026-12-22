@@ -58,3 +58,19 @@ node /storage/Users/currentUser/.deveco/bin/devecocli build --product default --
 - 官方壳文件未加任何自定义补丁；仅改 bundleName/label/deviceTypes/SDK/签名配置（待补）与本项目文档。
 - `electron/oh-package-lock.json5`、`web_engine/oh-package-lock.json5` 由 ohpm 生成，已纳入版本管理；`oh_modules/`、`build/`、`.hvigor/`、`electron/libs/` 均不入库。
 - 旧的占位模块目录已备份在 `/tmp/bili_PC_placeholder/`（临时，可删）。
+
+
+## 六、签名与 signed 构建（2026-12-22 21:25~21:31）
+
+- 主人在 DevEco 中完成自动签名：`build-profile.json5` 新增 `signingConfigs[default]`（`type: HarmonyOS`、`signAlg: SHA256withECDSA`、`keyAlias: debugKey`、`certpath/profile/storeFile` 指向 `/storage/Users/currentUser/.ohos/config/default_bilibili_PCBRpFHT3H-clNAk-ZaQ1Ce4Icw1zv_FZWquFkpLc-fYc.{cer,p7b,p12}`）。签名材料不入库；`storePassword/keyPassword` 是 DevEco 加密串，随项目提交（与旧仓库做法一致）。
+- 重新构建：`devecocli build --product default --build-mode debug` → `BUILD SUCCESSFUL in 16 s 424 ms`（增量，50 executed / 8 up-to-date），`SignHap` 1.6s、`SignApp` 0.5s。
+- 产物：`electron/build/default/outputs/default/electron-default-signed.hap`，**220,399,091 B**，sha256 `6685aae3c34da9faca47148baca5673e6a64b00481157d6619fcf3bf49baf950`。
+- 校验：
+  - `hap-sign-tool verify-app -inFile <signed.hap> -outCertChain /tmp/p0_certchain.cer -outProfile /tmp/p0_profile.p7b` → `hap verify successed!` / `verify-app success`；
+  - profile：`bundle-name = com.lyldeer.bilibiliPC`、`type = debug`、`developer-id = 70086000305045415`；证书 subject `C=CN, O=赵书炜, OU=1210752670952902657, CN=赵书炜(…),Development`，issuer Huawei CBG Developer Relations CA G2；
+  - HAP 内 `module.json`：bundleName `com.lyldeer.bilibiliPC`、versionName `0.0.1`、versionCode `1000000`、vendor `lyldeer`、debug `true`、module `electron`、deviceTypes `['2in1']`；3 个 so 与默认 app 均在。
+- 主人自行安装（已给命令）：
+  ```bash
+  hdc install -r "/storage/Users/currentUser/Documents/codes/bilibili_hmos/codes/bilibili_PC/electron/build/default/outputs/default/electron-default-signed.hap"
+  ```
+  可选启动：`hdc shell aa start -a EntryAbility -b com.lyldeer.bilibiliPC`。

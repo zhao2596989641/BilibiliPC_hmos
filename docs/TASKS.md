@@ -28,10 +28,10 @@
 - [x] P0-2 解压并检查 `ohos_hap`：electron / web_engine / account_quick_login + 资源 + 3 个 so；版本 `Electron/40.1.0`、`Chrome/144.0.7559.76`（已核对二进制字符串）
 - [x] P0-3 官方 `ohos_hap` 已导入 `bilibili_PC`（electron / web_engine / account_quick_login；官方文件零改动，仅改本项目需要字段）
 - [x] P0-4a bundleName → `com.lyldeer.bilibiliPC`、deviceTypes → `["2in1"]`（4 个 module.json5）；`EntryAbility_label` → 哔哩哔哩
-- [~] P0-4b DevEco 自动签名（待主人；`devecocli signature generate` 需 auth login，当前未登录）
-- [~] P0-5 默认 app 构建成功（unsigned HAP 218,784,484 B；HAP 内包名/版本/2in1/so/默认 app 已核对）；**安装启动/主窗口待签名与设备**
+- [x] P0-4b DevEco 自动签名（主人 2026-12-22 完成；签名材料在 `~/.ohos/config/`，不入库）
+- [x] P0-5 默认 app 构建成功（signed HAP 220,399,091 B；`hap-sign-tool verify-app` 通过；HAP 内包名/版本/2in1/so/默认 app 已核对）；**真机安装启动待主人**
 - [x] P0-6 记录 Phase 0（session + UPSTREAM/LOGBOOK）+ so manifest（`vendor/cpf/v40/manifest.json`：来源/sha256/大小）
-- [ ] P0-7 签名后 HAP 复核 + 真机安装启动 + 主窗口验证（待主人协助）
+- [~] P0-7 签名后 HAP 复核完成；真机安装启动 + 主窗口验证（待主人安装反馈）
 - **验收**：官方壳 + 默认 app 在设备上能构建、安装、启动。
 
 ## 四、Phase 1 · 播放链路 Go/No-Go
@@ -67,4 +67,4 @@
 
 ## 八、阻塞 / 风险
 
-- 2026-12-22：**签名**待主人在 DevEco 自动签名（或 `devecocli auth login`）；**真机验证**待设备连接/系统终端（DSH 沙箱 hdc 不可用）。
+- 2026-12-22：签名已完成并构建出 signed HAP；**真机验证**待主人自行 `hdc install -r` 后反馈（DSH 沙箱 hdc 不可用）。

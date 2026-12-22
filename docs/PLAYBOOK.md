@@ -53,6 +53,7 @@ node /storage/Users/currentUser/.deveco/bin/devecocli build --product default --
 ```
 
 - 首次构建会自动生成 `oh_modules/`（不入库）与各模块 lock 文件（入库）。
-- **签名**：`devecocli signature generate --product default` 需要先 `devecocli auth login`（当前未登录）；或由主人在 DevEco 中自动签名后写回 `build-profile.json5`（签名材料路径在 `~/.ohos/config`，不要提交密码/私钥）。
+- **签名**：已由主人在 DevEco 自动签名，写回 `build-profile.json5` 的 `signingConfigs`（材料在 `~/.ohos/config/default_bilibili_PC*.{p12,p7b,cer}`，不入库；`storePassword/keyPassword` 为 DevEco 加密串，随项目提交）。签名后构建产物为 `electron-default-signed.hap`（约 210 MB）。
+- **签名校验**：`hap-sign-tool verify-app -inFile <signed.hap> -outCertChain /tmp/c.cer -outProfile /tmp/p.p7b` → `hap verify successed!`；profile 内 `bundle-name` 应为 `com.lyldeer.bilibiliPC`、`type` 为 `debug`。
 - **hdc / 安装**：DSH 沙箱内 hdc 不可用（`hdc list targets` 为空）；真机安装/启动请在系统终端或 DevEco Run 里执行。
 - 发布包校验：`v40.0.1.20261028.2-release.zip` 385,446,137 B，sha256 `5268fe3c994ec2ce48a999fd6b5029d9cb0e409b07c0395e2a6072e50cb3e1ac`；解压得到的 `ohos_hap` 中 `electron/libs/arm64-v8a/` 的 3 个 so 不入库，哈希见 `vendor/cpf/v40/manifest.json`。

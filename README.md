@@ -5,7 +5,7 @@
 
 ⚠️ **非官方项目**，与哔哩哔哩官方无关。客户端本体版权归上海宽娱数码科技有限公司所有；许可与第三方声明见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
 
-> 📌 **当前阶段（2026-12-22，Phase 0 进行中）**：CPF v40 官方 `ohos_hap` 壳已导入（electron / web_engine / account_quick_login），默认 app 的 **unsigned HAP 已构建成功**（209 MB）；**待 DevEco 自动签名 + 真机安装启动验证**。当前无自研业务代码，壳为官方基线。
+> 📌 **当前阶段（2026-12-22，Phase 0 进行中）**：CPF v40 官方 `ohos_hap` 壳已导入（electron / web_engine / account_quick_login），默认 app 的 **signed HAP 已构建成功**（210 MB，签名校验通过）；**待真机安装启动验证**。当前无自研业务代码，壳为官方基线。
 > 旧项目保留在同级 [`../bilibili-electron-HarmonyOS`](../bilibili-electron-HarmonyOS)（已独立为旧仓库根），只作参考与回退，不再在新项目里继续缝补。
 
 ---
@@ -33,7 +33,7 @@
 | 应用层 | `msojocs/bilibili-linux` 的 `app.asar`（旧仓当前基线 v1.21.1-1；新项目以届时最新版为准） |
 | 旧仓库 | `../bilibili-electron-HarmonyOS`（根迁移提交 `c3b0b5a`） |
 
-> 待主人协助：DevEco 自动签名 + 真机安装启动验证（见 [docs/STATUS.md](docs/STATUS.md) §四）。
+> 待主人协助：真机安装启动验证（见 [docs/STATUS.md](docs/STATUS.md) §四）。
 
 ---
 
