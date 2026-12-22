@@ -1,9 +1,15 @@
 {
   "name": "web_engine",
   "version": "1.0.0",
-  "description": "bilibili_PC shell layer (to be built on CPF v40 ohos_hap web_engine)",
+  "description": "Please describe the basic information.",
   "main": "Index.ets",
-  "author": "zhao2596989641",
-  "license": "MIT",
-  "dependencies": {}
+  "author": "",
+  "license": "Apache-2.0",
+  "devDependencies": {
+    'libadapter.so': 'file:./src/main/cpp/types/libadapter',
+  },
+  "dependencies": {
+    "inversify": "^6.0.1",
+    "reflect-metadata": "^0.1.13"
+  }
 }

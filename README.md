@@ -5,7 +5,7 @@
 
 ⚠️ **非官方项目**，与哔哩哔哩官方无关。客户端本体版权归上海宽娱数码科技有限公司所有；许可与第三方声明见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
 
-> 📌 **当前阶段（2026-12-21）**：项目初始化——只完成方向、工程配置骨架与文档，**尚未写业务代码、暂不可构建**。
+> 📌 **当前阶段（2026-12-22，Phase 0 进行中）**：CPF v40 官方 `ohos_hap` 壳已导入（electron / web_engine / account_quick_login），默认 app 的 **unsigned HAP 已构建成功**（209 MB）；**待 DevEco 自动签名 + 真机安装启动验证**。当前无自研业务代码，壳为官方基线。
 > 旧项目保留在同级 [`../bilibili-electron-HarmonyOS`](../bilibili-electron-HarmonyOS)（已独立为旧仓库根），只作参考与回退，不再在新项目里继续缝补。
 
 ---
@@ -33,7 +33,7 @@
 | 应用层 | `msojocs/bilibili-linux` 的 `app.asar`（旧仓当前基线 v1.21.1-1；新项目以届时最新版为准） |
 | 旧仓库 | `../bilibili-electron-HarmonyOS`（根迁移提交 `c3b0b5a`） |
 
-> 待确认项：新 git 远端仓库地址（主人稍后创建）；其余字段已确认，见 [docs/TASKS.md](docs/TASKS.md) §一。
+> 待主人协助：DevEco 自动签名 + 真机安装启动验证（见 [docs/STATUS.md](docs/STATUS.md) §四）。
 
 ---
 
@@ -53,21 +53,23 @@
 
 ---
 
-## 四、目录结构（当前骨架）
+## 四、目录结构（当前）
 
 ```
 bilibili_PC/
-├── AppScope/                 应用配置（包名 / 版本 / 图标 / 多端配置）
-├── electron/                 entry 模块（占位，Phase 0 导入 CPF v40 官方壳）
-├── web_engine/               HAR 模块（占位，Phase 0 导入 CPF v40 官方壳）
-├── docs/                     文档中枢（新写）
+├── AppScope/                 应用配置（bundleName com.lyldeer.bilibiliPC / 显示名 哔哩哔哩 / 0.0.1）
+├── electron/                 entry 模块（CPF v40 官方 ohos_hap 基线；libs/ 下 3 个 so 不入库）
+├── web_engine/               HAR 模块（CPF v40 官方基线；resfile 内含默认 Electron 示例 app）
+├── account_quick_login/      HAR 模块（CPF v40 官方基线，华为账号快捷登录）
+├── docs/                     文档中枢
+├── vendor/cpf/v40/           CPF v40 来源与 so 哈希 manifest
 ├── logs/                     真机日志（不入库）
 ├── hvigor/ hvigorfile.ts     构建配置
-├── build-profile.json5       工程配置（暂无签名配置，需为新包名重新生成）
+├── build-profile.json5       工程配置（deviceTypes=2in1；签名由 DevEco 自动生成）
 └── oh-package.json5          工程包信息
 ```
 
-> 当前模块只有 `module.json5` 占位与 `deviceTypes: ["2in1"]`，**没有 `.ets` 源码**；`devecocli build` 尚不能成功，属预期。
+> 模块代码来自 CPF v40 官方 `ohos_hap`，当前未加自定义补丁；`electron/libs/` 的 so 被 `.gitignore` 忽略，来源/哈希见 `vendor/cpf/v40/manifest.json`。构建命令见 `docs/PLAYBOOK.md`。
 
 ---
 

@@ -1,12 +1,13 @@
 {
-  "license": "MIT",
+  "license": "",
   "devDependencies": {},
-  "author": "zhao2596989641",
+  "author": "",
   "name": "electron",
-  "description": "bilibili_PC entry module (to be built on CPF v40 ohos_hap)",
+  "description": "Please describe the basic information.",
   "main": "",
   "version": "1.0.0",
   "dependencies": {
+    "account_quick_login": "file:../account_quick_login",
     "web_engine": "file:../web_engine"
   }
 }

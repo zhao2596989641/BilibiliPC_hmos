@@ -1,11 +1,11 @@
 # STATUS · bilibili_PC 当前状态（唯一真相源）
 
-> 最后更新：**2026-12-21 23:5x**（项目初始化 + 远端推送）
+> 最后更新：**2026-12-22 21:10**（Phase 0：官方壳导入 + 未签名构建成功）
 > 修改规则：动过工程/版本/决策后立即更新本文件；过程细节放 `sessions/`。
 
 ## 一、当前阶段
 
-**初始化（Phase 0 之前）**：已完成方向决策、旧仓库迁移、新项目骨架与文档；**没有业务代码，暂不可构建**。
+**Phase 0（进行中）**：已下载校验 CPF v40 发布包，官方 `ohos_hap` 壳已导入 `bilibili_PC`，并通过 devecocli 成功构建默认 app 的 **unsigned HAP**（209 MB）。**待 DevEco 自动签名 + 真机安装启动验证**；当前无自研业务代码。
 
 ## 二、核心事实
 
@@ -15,13 +15,17 @@
 | 包名 bundleName | `com.lyldeer.bilibiliPC`（不冲突；旧项目为 `com.bilibili.ohos_electron`） |
 | 应用显示名 | `哔哩哔哩` |
 | vendor | `lyldeer`（开发厂商名称，关于页面展示；可改） |
-| 设备类型 | **仅 `2in1`**（electron / web_engine 的 module.json5 均已配置） |
+| 设备类型 | **仅 `2in1`**（electron/main、electron/ohosTest、web_engine、account_quick_login 的 module.json5 均已配置） |
 | 版本 | `0.0.1` / versionCode `1000000` |
 | SDK | compile 26.0.1 / target 26.0.0 / compatible 6.0.0(20)（沿用旧工程） |
 | 目标内核 | CPF Electron **v40**：分支 `v40.1.0-openharmony` / 发布包 `v40.0.1`；Electron 40.1.0 / Chromium 144.0.7559.76 / Node 24.11.1 |
 | 回退内核 | CPF Electron **v37**：分支 `v37.2.0-openharmony`（Chromium 138，官方标“维护中”） |
 | 应用层 | `msojocs/bilibili-linux` 的 `app.asar`（旧仓当前基线 v1.21.1-1；新项目 Phase 1 取届时最新） |
-| 壳基线 | CPF v40 发布包内的官方 `ohos_hap`（140 个 ets / 613KB / 0 处自定义补丁） |
+| 壳基线 | CPF v40 发布包内官方 `ohos_hap` **已导入**（electron / web_engine / account_quick_login），官方零补丁；so 在 `electron/libs/`（不入库，见 `vendor/cpf/v40/manifest.json`） |
+| 发布包校验 | `v40.0.1.20261028.2-release.zip` 385,446,137 B；sha256 `5268fe3c994ec2ce48a999fd6b5029d9cb0e409b07c0395e2a6072e50cb3e1ac` |
+| 构建（unsigned） | `devecocli build --product default --build-mode debug` 成功（1m23s）；产物 `electron/build/default/outputs/default/electron-default-unsigned.hap`（218,784,484 B） |
+| 签名 | 未配置（待主人在 DevEco 自动签名；`devecocli signature generate` 报 `Not logged in`） |
+| 设备验证 | 未开始（`hdc list targets` 为空；hdc 需主人系统终端/DevEco，DSH 沙箱不可用） |
 | git | 本地 `main` 已推送远端 `gitcode`：`git@gitcode.com:zhao2596989641/BilibiliPC_hmos.git` |
 | 旧仓库 | `../bilibili-electron-HarmonyOS`（根迁移提交 `c3b0b5a`，已推 gitcode；旧内容完整保留） |
 
@@ -35,16 +39,19 @@
 6. **签名**：由主人在 DevEco 中用自动签名完成（新包名需新签名，旧证书不通用）。
 7. **平台限制显式处理**：OHOS `window.hide()/minimize()` 不通知 Chromium、`--disable-renderer-backgrounding` 不支持；后台/前台状态在壳与主进程里显式同步，不靠 preload guard 兜底。
 
-## 四、待主人确认
+## 四、待主人协助
 
-- 无（字段均已确认；git 远端已添加并推送）。
+- [ ] **DevEco 自动签名**：用 DevEco 打开 `codes/bilibili_PC` → 自动生成签名（或在系统终端 `devecocli auth login` 后告诉我，我执行 `devecocli signature generate --product default`）；
+- [ ] **真机安装启动**：连接设备后，在 DevEco Run 或系统终端 `devecocli run` / `hdc install` 运行；DSH 沙箱内 hdc 不可用。
 
 已确认（2026-12-21）：应用显示名 `哔哩哔哩`；vendor `lyldeer`；版本 `0.0.1` / versionCode `1000000`；应用分身保留（appClone / maxCount 5）；签名用 DevEco 自动签名；LICENSE 与 linux 上游一致（MIT，Copyright (c) 2022 msojocs），不涉及 5-Super-Rookie-5 项目内容。
 
-## 五、下一步（Phase 0）
+## 五、Phase 0 进度
 
-1. 下载 CPF v40 发布包并校验（`v40.0.1.20261028.2-release.zip`，385,446,137B），记录 sha256；
-2. 将官方 `ohos_hap` 壳导入本工程（替换占位的 electron / web_engine 模块），保持官方文件尽量零改动；
-3. 修改 bundleName → `com.lyldeer.bilibiliPC`、deviceTypes → `["2in1"]`，配置新签名；
-4. 在 DevEco 中用自动签名；先用 CPF 默认 app 跑通 Hello World（构建、安装、启动、窗口正常）；
-5. 产出 Phase 0 报告（构建命令、HAP 大小、日志、遇到的问题）。
+- [x] 下载并校验 CPF v40 发布包（385,446,137 B；sha256 `5268fe3c…`）；
+- [x] 官方 `ohos_hap` 导入（electron / web_engine / account_quick_login；官方文件零改动，仅改 bundleName/label/2in1/SDK 字段）；
+- [x] bundleName → `com.lyldeer.bilibiliPC`、deviceTypes → `["2in1"]`；
+- [x] 未签名 HAP 构建成功（默认 app，`electron-default-unsigned.hap`，209 MB）；HAP 内已核对 bundleName/versionName/versionCode/vendor/deviceTypes/3 个 so/默认 app；
+- [ ] DevEco 自动签名（等主人）；
+- [ ] 真机安装 + 启动 + 主窗口验证（等主人/系统终端）；
+- [ ] 签后 HAP 复核 + Phase 0 报告收尾。

@@ -1,0 +1,34 @@
+{
+  "component": "CPF Electron",
+  "target": "v40",
+  "branch": "v40.1.0-openharmony",
+  "release_tag": "v40.0.1",
+  "release_asset": "v40.0.1.20261028.2-release.zip",
+  "release_url": "https://gitcode.com/CPF-Electron/Electron/releases/download/v40.0.1/v40.0.1.20261028.2-release.zip",
+  "release_size": 385446137,
+  "release_sha256": "5268fe3c994ec2ce48a999fd6b5029d9cb0e409b07c0395e2a6072e50cb3e1ac",
+  "release_asset_sha256": "5268fe3c994ec2ce48a999fd6b5029d9cb0e409b07c0395e2a6072e50cb3e1ac",
+  "libelectron_version": {
+    "chrome": "144.0.7559.76",
+    "electron": "40.1.0"
+  },
+  "imported_at": "2026-12-22",
+  "note": "三个 so 放在 electron/libs/arm64-v8a/，被 .gitignore 忽略；下载发布包解压 libelectron_144.tar.gz 后可得到 libelectron/ohos_hap/electron/libs/arm64-v8a/。",
+  "libraries": [
+    {
+      "path": "electron/libs/arm64-v8a/libelectron.so",
+      "size": 186990528,
+      "sha256": "3afb83871ad71c991003873925bd40d0cebb27e13fbd1844070cc221b9e6de46"
+    },
+    {
+      "path": "electron/libs/arm64-v8a/libadapter.so",
+      "size": 7807136,
+      "sha256": "d6ab5617abf81086410ae728e2726ea96e4768a7cbc192a9e7068ef2e396d687"
+    },
+    {
+      "path": "electron/libs/arm64-v8a/libffmpeg.so",
+      "size": 2206464,
+      "sha256": "9e1d6a49393c29f8040fde039819eba0ae652dca89fc5f47fb4997a6111fb1b8"
+    }
+  ]
+}

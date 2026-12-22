@@ -1,6 +1,6 @@
 # UPSTREAM · 上游版本与跟进
 
-> 最后核对：2026-12-21（CPF 版本信息来自 `git ls-remote` + 发布包实测）。
+> 最后核对：2026-12-22（已下载 v40 发布包并导入官方壳；sha256/二进制版本实测）。
 > 旧仓库的 `UPSTREAM.md`（完整历史）在 `../../bilibili-electron-HarmonyOS/docs/UPSTREAM.md`。
 
 ## 一、CPF Electron（鸿蒙化 Electron 运行时 + 官方壳）
@@ -11,7 +11,8 @@
 | 目标分支 | `v40.1.0-openharmony`（commit `4e01cb80fa7ec80fdc3829a549a7ea08180d4bf6`，2026-12-15 实测） |
 | 最新 tag | `v40.0.1`（另有 `v34.8.6`、`v37.2.0`、`v37.2.1`） |
 | 目标版本 | **Electron 40 / Chromium 144 / Node 24.11.1**（v40 分支 README；DEPS: chromium 144.0.7559.96，node v24.11.1） |
-| 发布包 | `https://gitcode.com/CPF-Electron/Electron/releases/download/v40.0.1/v40.0.1.20261028.2-release.zip`（385,446,137 B；包内 `libelectron_144.tar.gz`） |
+| 发布包 | `https://gitcode.com/CPF-Electron/Electron/releases/download/v40.0.1/v40.0.1.20261028.2-release.zip`（385,446,137 B；sha256 `5268fe3c994ec2ce48a999fd6b5029d9cb0e409b07c0395e2a6072e50cb3e1ac`；包内 `libelectron_144.tar.gz`） |
+| 已导入（2026-12-22） | `ohos_hap` 208 MB：electron（含 3 个 so，libs 不入库）、web_engine（19 MB，含默认示例 app：加载 `https://cn.bing.com`）、account_quick_login；so 哈希见 `vendor/cpf/v40/manifest.json` |
 | 发布包内二进制（2026-12-15 实测） | `libelectron.so` 186,990,528 B（`Chrome/144.0.7559.76`、`Electron/40.1.0`）；`libadapter.so` 7,807,136 B；`libffmpeg.so` 2,206,464 B |
 | 回退分支 | `v37.2.0-openharmony`（commit `29c4fc913d1d039e8c1837e5020191f350f43cd9`；Electron 37 / Chromium 138，官方标注维护中） |
 | 版本现状 | **没有 41 / 42**；主仓 README 的版本说明只列 Electron34 / Electron37「维护中」；v40 分支存在且有发布包 |

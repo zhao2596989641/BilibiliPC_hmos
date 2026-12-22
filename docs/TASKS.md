@@ -24,12 +24,14 @@
 
 ## 三、Phase 0 · 最小可启动
 
-- [ ] P0-1 下载 CPF v40 发布包 `v40.0.1.20261028.2-release.zip`（385,446,137B），计算并记录 sha256
-- [ ] P0-2 解压并检查 `ohos_hap`：确认 electron / web_engine / 资源 / so 清单；记录版本（`Electron/40.1.0`、`Chrome/144.0.7559.76`）
-- [ ] P0-3 把官方 `ohos_hap` 导入 `bilibili_PC`（保持官方文件零改动优先）；处理与现有占位模块的合并
-- [ ] P0-4 修改 bundleName → `com.lyldeer.bilibiliPC`、deviceTypes → `["2in1"]`；在 DevEco 中完成自动签名
-- [ ] P0-5 用 CPF 默认 app 构建并安装：能启动、主窗口正常显示
-- [ ] P0-6 写 Phase 0 记录（构建命令/耗时/HAP 大小/问题）+ so manifest（来源、sha256、大小）
+- [x] P0-1 下载 CPF v40 发布包 `v40.0.1.20261028.2-release.zip`（385,446,137B），sha256 `5268fe3c994ec2ce48a999fd6b5029d9cb0e409b07c0395e2a6072e50cb3e1ac`
+- [x] P0-2 解压并检查 `ohos_hap`：electron / web_engine / account_quick_login + 资源 + 3 个 so；版本 `Electron/40.1.0`、`Chrome/144.0.7559.76`（已核对二进制字符串）
+- [x] P0-3 官方 `ohos_hap` 已导入 `bilibili_PC`（electron / web_engine / account_quick_login；官方文件零改动，仅改本项目需要字段）
+- [x] P0-4a bundleName → `com.lyldeer.bilibiliPC`、deviceTypes → `["2in1"]`（4 个 module.json5）；`EntryAbility_label` → 哔哩哔哩
+- [~] P0-4b DevEco 自动签名（待主人；`devecocli signature generate` 需 auth login，当前未登录）
+- [~] P0-5 默认 app 构建成功（unsigned HAP 218,784,484 B；HAP 内包名/版本/2in1/so/默认 app 已核对）；**安装启动/主窗口待签名与设备**
+- [x] P0-6 记录 Phase 0（session + UPSTREAM/LOGBOOK）+ so manifest（`vendor/cpf/v40/manifest.json`：来源/sha256/大小）
+- [ ] P0-7 签名后 HAP 复核 + 真机安装启动 + 主窗口验证（待主人协助）
 - **验收**：官方壳 + 默认 app 在设备上能构建、安装、启动。
 
 ## 四、Phase 1 · 播放链路 Go/No-Go
@@ -65,4 +67,4 @@
 
 ## 八、阻塞 / 风险
 
-- 暂无阻塞；Phase 0 需先确认签名方案与远端仓库地址。
+- 2026-12-22：**签名**待主人在 DevEco 自动签名（或 `devecocli auth login`）；**真机验证**待设备连接/系统终端（DSH 沙箱 hdc 不可用）。

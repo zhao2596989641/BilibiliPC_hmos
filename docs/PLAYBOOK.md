@@ -39,3 +39,20 @@ unset NODE_OPTIONS                            # 沙箱 node shim 会污染 hvigo
 - 每次动手前后更新 STATUS/TASKS，并在 LOGBOOK + `sessions/` 记一笔。
 - 不随意新增文档；新文件先看 `docs/README.md` 的职责表。
 - **待确认项见 TASKS §一**；不确定的字段先问主人，不擅自改包名/设备类型/许可。
+
+
+## 五、Phase 0 构建与签名（2026-12-22 实测）
+
+```bash
+export PATH=/storage/Users/currentUser/.harmonybrew/bin:$PATH
+export HOME=/storage/Users/currentUser
+cd /storage/Users/currentUser/Documents/codes/bilibili_hmos/codes/bilibili_PC
+unset NODE_OPTIONS
+node /storage/Users/currentUser/.deveco/bin/devecocli build --product default --build-mode debug
+# 产物（未签名）：electron/build/default/outputs/default/electron-default-unsigned.hap（约 209MB）
+```
+
+- 首次构建会自动生成 `oh_modules/`（不入库）与各模块 lock 文件（入库）。
+- **签名**：`devecocli signature generate --product default` 需要先 `devecocli auth login`（当前未登录）；或由主人在 DevEco 中自动签名后写回 `build-profile.json5`（签名材料路径在 `~/.ohos/config`，不要提交密码/私钥）。
+- **hdc / 安装**：DSH 沙箱内 hdc 不可用（`hdc list targets` 为空）；真机安装/启动请在系统终端或 DevEco Run 里执行。
+- 发布包校验：`v40.0.1.20261028.2-release.zip` 385,446,137 B，sha256 `5268fe3c994ec2ce48a999fd6b5029d9cb0e409b07c0395e2a6072e50cb3e1ac`；解压得到的 `ohos_hap` 中 `electron/libs/arm64-v8a/` 的 3 个 so 不入库，哈希见 `vendor/cpf/v40/manifest.json`。
