@@ -41,20 +41,20 @@
 6. **签名**：由主人在 DevEco 中用自动签名完成（新包名需新签名，旧证书不通用）。
 7. **平台限制显式处理**：OHOS `window.hide()/minimize()` 不通知 Chromium、`--disable-renderer-backgrounding` 不支持；后台/前台状态在壳与主进程里显式同步，不靠 preload guard 兜底。
 
-## 四、待主人协助
+## 四、待主人协助 / 待验收
 
 - [x] **DevEco 自动签名**：已完成（2026-12-22 21:25）；
-- [x] **真机安装启动**：已完成（2026-12-23 主人确认能正常加载网页）；
-- [ ] Phase 1：安装**修复候选 HAP** 验证登录后状态立即刷新（先卸载清掉登录数据）：
+- [x] **真机安装启动**：已完成（2026-12-23）；
+- [x] **登录后状态不刷新**：已修复（`fix(window-replace v1)`），主人 2026-12-23 验证通过；
+- [ ] **待验收**：暂停几分钟后恢复播放、切后台/回前台（主人后续测；当前最终 HAP 310,008,342 B 可用于测试）。
+- 安装命令（如需重装）：
   ```bash
-  hdc uninstall com.lyldeer.bilibiliPC
   hdc install -r "/storage/Users/currentUser/Documents/codes/bilibili_hmos/codes/bilibili_PC/electron/build/default/outputs/default/electron-default-signed.hap"
   ```
-  启动 → 登录 → 主窗应立刻显示已登录（无需重启）；也可顺便试登出是否立即刷新。若仍不刷新，导出 hilog，查 `[bpc] replaceWindowUrl` 与 `[pcdiag]` 行。
 
 已确认（2026-12-21）：应用显示名 `哔哩哔哩`；vendor `lyldeer`；版本 `0.0.1` / versionCode `1000000`；应用分身保留（appClone / maxCount 5）；签名用 DevEco 自动签名；LICENSE 与 linux 上游一致（MIT，Copyright (c) 2022 msojocs），不涉及 5-Super-Rookie-5 项目内容。
 
-## 五、Phase 0（✅ 完成）与 Phase 1（进行中）
+## 五、Phase 0（✅ 完成）与 Phase 1（✅ Go）
 
 Phase 0 全部通过：
 - [x] 下载校验 CPF v40 发布包（sha256 `5268fe3c…`）；官方 `ohos_hap` 导入；
