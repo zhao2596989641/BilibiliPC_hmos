@@ -46,13 +46,16 @@
 - [x] P1-6 Go/No-Go 报告（Go）：[docs/reports/PHASE1-GoNoGo.md](reports/PHASE1-GoNoGo.md)；v40 无阻塞问题，不需要回退 v37
 - **验收**：播放链路通过或明确阻塞点 + 回退方案。
 
-## 五、Phase 2 · 壳功能迁移（按优先级）
+## 五、Phase 2 · 壳功能重建（2026-12-23 开始）
 
-- [ ] P2-P0 窗口/三键/标题栏/主题/深色开屏/preload 注入/托盘/小窗/全屏
-- [ ] P2-P1 AVSession/媒体播控/后台音频/前后台暂停恢复/状态同步（用 v40 的 windowVisibilityChange + PowerMonitor + 独立音频会话策略）
-- [ ] P2-P2 碰一碰/接续分享/截图/剪贴板/快捷栏等鸿蒙特有小功能
-- [ ] P2-X 旧壳 430 处补丁分类迁移表（业务必需/平台适配/历史绕过丢弃/废弃）
-- **验收**：每项功能独立模块 + 开关 + 单测/手测通过；不污染官方壳核心文件。
+- [x] P2-X 旧壳 477 处补丁分类迁移表 + v40 官方壳差距清单 → `docs/reports/PHASE2-shell-feature-inventory.md`
+- [~] P2-0 `feat(is-ohos v1)`：index.js `app/getInitInfo` 注入 IS_OHOS/platform=ohos；已构建（asar md5 `ebedae32…` / HAP 310,008,333 B）；**待主人真机验证无回归**
+- [ ] P2-1 AVSession/媒体播控（旧壳 `MediaSessionAdapter.ets` 86KB 移植 + 接入 v40 壳；系统播控/上一集下一集/封面/后台音频）
+- [ ] P2-2 接续/分享/碰一碰（先验证 v40 自带 ShareAdapter + ContinueAbility；再补旧壳 share-card/share-rect/ShareMetaService 定制）
+- [ ] P2-3 剪贴板/截图/快捷栏/弹窗（旧壳 PasteBoardApadter/ScreenshotAdapter/QuickBar*/PopupWindow*/MessageBox）
+- [ ] P2-4 窗口/三键/托盘/主题/深色开屏/preload 注入（v40 已有基础：全屏/小窗已验证；补托盘菜单、关窗行为、主题三态、深色开屏、三键配色；**丢弃 win-show-early/warmshow/guard 等历史绕过**）
+- [ ] P2-5 应用分身/下载通知/广告屏蔽/播放自愈（与 Phase 3 收敛一起；前后台先用 v40 `windowVisibilityChange` + `PowerMonitor`）
+- **验收**：每项功能独立模块/补丁 + 开关 + 手测通过；官方壳核心文件尽量不改（必须改的走 `patches/` 可重放）。
 
 ## 六、Phase 3 · 应用层收敛与稳定性
 
@@ -75,4 +78,4 @@
 
 ## 九、阻塞 / 风险
 
-- 2026-12-23：Phase 1 **Go**（启动/登录/首页/播放/全屏/小窗通过；登录不刷新已修；暂停恢复/前后台待验收）；Phase 2 开始。
+- 2026-12-23：Phase 1 **Go**（暂停恢复/前后台待验收）；Phase 2 开始：P2-X 清单完成，P2-0 IS_OHOS 注入待真机验证。

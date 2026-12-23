@@ -1,0 +1,1 @@
+IS_LINUX:!1,IS_DEV:!1,IS_RELEASE:!0,APP_VERSION:"1.17.5.4665",IS_DEV_M:!1,JSB_PRELOAD_URL:"bili-preload.js",IS_OHOS:!0,appId:"",platform:"ohos"

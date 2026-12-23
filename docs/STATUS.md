@@ -1,11 +1,11 @@
 # STATUS · bilibili_PC 当前状态（唯一真相源）
 
-> 最后更新：**2026-12-23 15:4x**（Phase 1 **Go**：启动/登录/首页/播放/全屏/小窗真机通过；暂停恢复/前后台待验收；进入 Phase 2）
+> 最后更新：**2026-12-23 15:4x**（Phase 1 **Go** + 暂停恢复/前后台待验收；**Phase 2 开始**：P2-X 清单完成、P2-0 IS_OHOS 注入已构建待主人验证）
 > 修改规则：动过工程/版本/决策后立即更新本文件；过程细节放 `sessions/`。
 
 ## 一、当前阶段
 
-**Phase 0 ✅ 完成**。**Phase 1 ✅ Go**（2026-12-23）：上游 v1.21.2-1 asar + `fix(window-replace v1)` 一个补丁；真机验证 **启动、登录（登录后立即刷新）、首页、点视频、播放、全屏、小窗** 通过；**暂停几分钟恢复 / 前后台切换待主人验收**。7 个 `.node` 静态检查：全为 N-API、无 OHOS/arm64 版本但条件加载（启动未见异常）。报告：[PHASE1-GoNoGo.md](reports/PHASE1-GoNoGo.md)。下一步 **Phase 2（壳功能重建）**。
+**Phase 0 ✅ 完成**。**Phase 1 ✅ Go**（2026-12-23）：上游 v1.21.2-1 asar + `fix(window-replace v1)` 一个补丁；真机验证 **启动、登录（登录后立即刷新）、首页、点视频、播放、全屏、小窗** 通过；**暂停几分钟恢复 / 前后台切换待主人验收**。7 个 `.node` 静态检查：全为 N-API、无 OHOS/arm64 版本但条件加载（启动未见异常）。报告：[PHASE1-GoNoGo.md](reports/PHASE1-GoNoGo.md)。下一步 **Phase 2（壳功能重建）**：已开始——P2-X 旧壳 477 处补丁分类清单（`docs/reports/PHASE2-shell-feature-inventory.md`）；P2-0 `feat(is-ohos v1)` 已打并构建待验证。
 
 ## 二、核心事实
 
@@ -27,7 +27,7 @@
 | 签名 | 已配置（主人 2026-12-22 在 DevEco 自动签名，写回 `build-profile.json5` 的 signingConfigs；材料在 `~/.ohos/config/default_bilibili_PC*.{p12,p7b,cer}`，不入库） |
 | 签名构建 | `electron-default-signed.hap` 220,399,091 B（sha256 `6685aae3…`）；`hap-sign-tool verify-app` → `hap verify successed!`；profile: debug / bundle-name `com.lyldeer.bilibiliPC` |
 | 设备验证 | Phase 0：✅ 默认 app 启动/加载网页正常。Phase 1（v1.21.2-1 asar）：✅ 启动/首页/播放正常；❌ **登录后状态不刷新**（需重启；详见 `docs/sessions/2026-12-23-phase1-login-refresh-issue.md`） |
-| 当前构建（Phase 1 最终） | resfile `app.asar` = 上游 v1.21.2-1 + **仅** `fix(window-replace v1)`（诊断 preload 已移除）；md5 `6eba83c9eb5fe4dfca9dcb47b85a450b` / sha256 `a763634a706e94b0afc144a4543e4a410091666d2dd7fc7cfb891b96bbc0d5b9` / 79,070,019 B；signed HAP 310,008,342 B；上游原包备份 `/tmp/app.asar.upstream-v1.21.2-1`（sha256 `33e69726…`）；记录见 `vendor/asar/v1.21.2-1/manifest.json` 的 `local_build` |
+| 当前构建（Phase 2 起点） | resfile `app.asar` = 上游 v1.21.2-1 + `fix(window-replace v1)`（main/app.js）+ `feat(is-ohos v1)`（index.js）；md5 `ebedae32f110bca6b3938f1722adb49e` / sha256 `9800f1f333900b0e819c2e10f587959486939e4448310c74ed6d4e3af41619dd` / 79,070,029 B；signed HAP 310,008,333 B；上游原包备份 `/tmp/app.asar.upstream-v1.21.2-1`（sha256 `33e69726…`）；记录见 `vendor/asar/v1.21.2-1/manifest.json` 的 `local_build` |
 | git | 本地 `main` 已推送远端 `gitcode`：`git@gitcode.com:zhao2596989641/BilibiliPC_hmos.git` |
 | 旧仓库 | `../bilibili-electron-HarmonyOS`（根迁移提交 `c3b0b5a`，已推 gitcode；旧内容完整保留） |
 
@@ -71,7 +71,10 @@ Phase 1（✅ Go，2026-12-23）：
 - [ ] 待验收：暂停几分钟恢复、切后台/回前台（主人后续测）。
 
 Phase 2（开始）：
-- [ ] P2-X 旧壳 430 处补丁分类迁移表（业务必需/平台适配/历史绕过丢弃/废弃）；
-- [ ] P2-P0 窗口/三键/主题/深色开屏/preload 注入/托盘/小窗/全屏；
-- [ ] P2-P1 AVSession/媒体播控/后台音频/前后台暂停恢复/状态同步；
-- [ ] P2-P2 碰一碰/接续分享/截图/剪贴板/快捷栏等。
+- [x] P2-X 旧壳 **477** 处补丁分类迁移表 + 官方 v40 壳差距清单：[docs/reports/PHASE2-shell-feature-inventory.md](reports/PHASE2-shell-feature-inventory.md)；
+- [ ] P2-0 `feat(is-ohos v1)`：已打补丁并构建 HAP（310,008,333 B），**待主人验证无回归**；
+- [ ] P2-1 AVSession/媒体播控（旧 `MediaSessionAdapter` 86KB 移植，最高优先）；
+- [ ] P2-2 接续/分享（先验证 v40 自带 ShareAdapter/ContinueAbility，再补定制）；
+- [ ] P2-3 剪贴板/截图/快捷栏/弹窗；
+- [ ] P2-4 窗口/三键/托盘/主题/深色开屏/preload 注入；
+- [ ] P2-5 应用分身/下载通知/广告屏蔽/播放自愈（与 Phase 3 收敛一起）。

@@ -25,7 +25,7 @@
   - 相等 → `U["reload"]()`（`webContents.reload()`，CPF 文档标注支持）；
   - 不等 → 仍 `U["loadURL"](V)`。
 - 同时加一行 `[bpc] replaceWindowUrl same=... cur=... new=...` 日志（`this["log"]["info"]`，WindowService logger），便于后续取证。
-- 文件：`old.txt`（原文）、`new.txt`（替换后）；应用脚本 `apply.py`（幂等，带校验与备份）。
+- 文件：`old.txt`（原文）、`new.txt`（替换后）；通用应用脚本 `../apply_patch.py`（`patch.json` + `old.txt`/`new.txt`；幂等，带校验与备份）。
 - 影响面：所有调用 `window/replace` 的地方（主窗登录/登出刷新、播放窗恢复 `t=` 参数等）；不同 URL 仍走 `loadURL`，同 URL 改 `reload()`。
 
 ## 当前构建

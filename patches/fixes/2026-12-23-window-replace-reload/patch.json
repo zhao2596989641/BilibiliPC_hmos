@@ -1,0 +1,6 @@
+{
+  "inner": "main/app.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(window-replace v1): replaceWindowUrl 同 URL 改 webContents.reload()"
+}

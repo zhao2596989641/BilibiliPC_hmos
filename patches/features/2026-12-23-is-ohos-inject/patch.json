@@ -1,0 +1,6 @@
+{
+  "inner": "index.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "feat(is-ohos v1): app/getInitInfo 兜底补 IS_OHOS:!0 / platform:\"ohos\"（IS_LINUX:!1），激活上游 OHOS 分支"
+}

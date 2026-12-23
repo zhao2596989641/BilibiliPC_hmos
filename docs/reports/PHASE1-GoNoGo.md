@@ -24,7 +24,7 @@
 | 壳 | CPF v40 官方 `ohos_hap`（electron / web_engine / account_quick_login），官方零改动；仅改 bundleName `com.lyldeer.bilibiliPC`、显示名 `哔哩哔哩`、deviceTypes `2in1`、SDK 字段、EntryAbility label |
 | 内核 | libelectron.so 186,990,528 B（Chrome/144.0.7559.76、Electron/40.1.0）、libadapter 7,807,136 B、libffmpeg 2,206,464 B；来源/哈希 `vendor/cpf/v40/manifest.json` |
 | 应用层 | `msojocs/bilibili-linux` v1.21.2-1 上游 `app.asar`：79,069,690 B / 7,842 文件 / sha256 `33e69726…`（原始）；当前构建 = 原始 + `fix(window-replace v1)` → 79,070,019 B / md5 `6eba83c9…` / sha256 `a763634a…`；记录 `vendor/asar/v1.21.2-1/manifest.json` `local_build` |
-| 补丁 | 仅 1 个：`patches/fixes/2026-12-23-window-replace-reload/`（`WindowService.replaceWindowUrl` 同 URL → `webContents.reload()`） |
+| 补丁 | 仅 1 个：`patches/fixes/2026-12-23-window-replace-reload/`（`WindowService.replaceWindowUrl` 同 URL → `webContents.reload()`；用 `patches/apply_patch.py` 应用） |
 | 配套资源 | resfile/resources 下 `app.asar`、`app.asar.unpacked`、`extensions`、`app-update.yml`、`transcribe.py`（不入库，由 `scripts/fetch-asar.sh` 复现） |
 | 签名 | DevEco 自动签名（`build-profile.json5` signingConfigs；材料在 `~/.ohos/config/` 不入库） |
 | 构建 | `devecocli build --product default --build-mode debug`；HAP `electron/build/default/outputs/default/electron-default-signed.hap` 310,008,342 B |
