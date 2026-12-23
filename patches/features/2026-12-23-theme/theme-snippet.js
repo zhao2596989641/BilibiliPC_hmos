@@ -19,6 +19,8 @@
     var electron = require('electron');
     var cb = electron && electron.contextBridge;
     var ipc = electron && electron.ipcRenderer;
+    // perf/diag: 记录 preload 起点，与 media-bridge 的 preload end 对账，定位慢启动卡在哪一段。
+    try { if (ipc && typeof ipc.send === 'function') { ipc.send('bpc/log', '[theme] preload start'); } } catch (ePreloadStart) {}
     if (!cb || typeof cb.exposeInMainWorld !== 'function') { return; }
     var originalExpose = cb.exposeInMainWorld;
 

@@ -62,6 +62,13 @@ struct NodeHandleWindow {
   @LocalStorageProp('statusBarHeight') statusBarHeight: number = 0;
   // feat(theme-system): 深色开屏第一帧的 ArkUI 底色（由 WebAbility 按系统/应用主题传入，默认白）。
   @LocalStorageProp('initialBackgroundColor') initialBackgroundColor: string = '#FFFFFF';
+  // feat(splash-overlay, 2026-12-23): 主窗在网页内容就绪前盖一层与 startWindow 同款的 logo，
+  // 消除「startWindow → 黑屏 → 白闪 → 网页大 logo」的割裂；preload 探测 #bili-splash 移除后
+  // 通过媒体桥 /probe?event=splashReady 置 AppStorage.bpcSplashReady=true，本层随之隐藏。
+  @LocalStorageProp('showSplashOverlay') showSplashOverlay: boolean = false;
+  @StorageProp('bpcSplashReady') splashReady: boolean = false;
+  @State private splashFallbackDone: boolean = false;
+  private splashFallbackTimer: number = -1;
   @State density: number = 0;
   private nativeContext: NativeContext =
     JsBindingUtils.getNativeContext(ContextType.kMainProcess);
@@ -84,6 +91,12 @@ struct NodeHandleWindow {
       }
     } catch (eBoot) {
     }
+    // feat(splash-overlay): 30s 兜底——probe 失败时也要把 overlay 撤掉，不能永久挡住页面。
+    if (this.showSplashOverlay) {
+      this.splashFallbackTimer = setTimeout(() => {
+        this.splashFallbackDone = true;
+      }, 30000);
+    }
     this.updateStyle.registerUpdateStyleFunction(
       this.xComponentId, this.initStyle, (style: IStyleData) => {
         this.backgroundColor_ = `#${style.backgroundColor}`;
@@ -95,6 +108,10 @@ struct NodeHandleWindow {
   }
 
   aboutToDisappear(): void {
+    if (this.splashFallbackTimer >= 0) {
+      clearTimeout(this.splashFallbackTimer);
+      this.splashFallbackTimer = -1;
+    }
     this.updateStyle.removeUpdateStyleFunction(this.xComponentId);
     uiObserver.off('densityUpdate', this.getUIContext());
   }
@@ -105,22 +122,42 @@ struct NodeHandleWindow {
   }
 
   build() {
-    Row() {
-      WebNodeHandleWindow()
-    }.onKeyEvent((event?: KeyEvent) => {
-      if (event) {
-        if (event.type == KeyType.Down && event.keyCode == KeyCode.KEYCODE_ESCAPE) {
-          event.stopPropagation();
+    Stack() {
+      Row() {
+        WebNodeHandleWindow()
+      }.onKeyEvent((event?: KeyEvent) => {
+        if (event) {
+          if (event.type == KeyType.Down && event.keyCode == KeyCode.KEYCODE_ESCAPE) {
+            event.stopPropagation();
+          }
         }
+      })
+      .backgroundColor(this.backgroundColor_)
+      .opacity(this.opacity_)
+      .width('100%')
+      .height('100%')
+      .padding({
+        top: this.getStatusBarHeight(),
+      })
+
+      if (this.showSplashOverlay && !this.splashReady && !this.splashFallbackDone) {
+        Column() {
+          Image($r('app.media.bilibili'))
+            .width('100%')
+            .height('100%')
+            .objectFit(ImageFit.ScaleDown)
+        }
+        .width('100%')
+        .height('100%')
+        .backgroundColor(this.initialBackgroundColor)
+        .justifyContent(FlexAlign.Center)
+        .alignItems(HorizontalAlign.Center)
+        .hitTestBehavior(HitTestMode.None)
+        .zIndex(10)
       }
-    })
-    .backgroundColor(this.backgroundColor_)
-    .opacity(this.opacity_)
+    }
     .width('100%')
     .height('100%')
-    .padding({
-      top: this.getStatusBarHeight(),
-    })
   }
 
   getStatusBarHeight(): number {

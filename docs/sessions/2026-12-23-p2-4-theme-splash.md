@@ -265,3 +265,99 @@ MCP `launch-page-config`（StartWindow 标签）：
 2. 点视频打开播放窗：**不再出现启动页 logo**（窗口直接出现，内容加载中显示窗口底色 `#17181A`）。
 3. 若仍出现：请告知是哪种 logo（B 站 wordmark 还是粉色应用图标）并导日志；必要时改用
    `StartOptions.startWindowIcon` 传透明 PixelMap 的双保险方案。
+
+---
+
+## 10. 第四轮（2026-12-23 22:4x）：播放页 logo / 开屏序列 / 30s 冷启动
+
+主人第三轮验收（22:17，截图 + 日志 `logs/This PC-1798035267-hilog.txt`、`This PC-1798035083-hilog.txt`）：
+1. **系统深浅色跟随已通过**（上一轮）；播放页仍有开屏 logo——**粉色圆角矩形应用图标**（`app_icon` / `startIcon`），
+   不是 B 站 wordmark。主人怀疑是 `StartOptions.startWindowIcon`，并提示「之前修过」。
+2. 冷启动序列怪：**深底 B 站 wordmark（增强启动页）→ 漫长黑屏 → 突然白一下 → 网页里的大 B 站 wordmark → 首页**。
+3. 有一次冷启动花了 30+ 秒。
+
+### 10.1 播放页 logo 根因与修法
+
+- 第三轮把 `start_window.json` 的 `startWindowType` 改成了 `OPTIONAL_SHOW`，并给 `AppWindowAdapter.createWindow` 的
+  `StartOptions` 加了 `hideStartWindow: true`；但主人实测播放窗仍显示**应用图标**。
+- 对照旧壳 `AppWindowAdapter.createWindow`（`codes/bilibili-electron-HarmonyOS`）：旧壳对非主窗的做法是
+  **给 `StartOptions.startWindowIcon` 传一个全透明的 PixelMap**（`new ArrayBuffer(0)` + `createPixelMap`），
+  并配合 `StartupVisibility.STARTUP_HIDE`；主窗才用 B 站 logo。旧壳日志/交接里这是「播放窗启动页」的既有修法。
+- 本轮按旧壳思路：`AppWindowAdapter.createWindow` 里 `param.window_id !== ConfigData.DEFAULT_WINDOW_ID` 时，
+  用 `image.createPixelMapSync(new ArrayBuffer(64*64*4), {size:{width:64,height:64}, pixelFormat: RGBA_8888})`
+  生成全透明 64×64 PixelMap，赋给 `options.startWindowIcon`；保留 `hideStartWindow: true` + `OPTIONAL_SHOW` 作为
+  另外两层保险。日志：`AppWindowAdapter --> startWindowIcon transparent set for browserN`（失败则 warn 并退回无图标）。
+- 说明：`StartOptions.startWindowIcon` 文档约束为 2in1 / 自由多窗 Tablet、仅 `UIAbilityContext.startAbility` 生效；
+  我们的播放窗正是 `startAbility` 动态创建，设备是 Tablet 自由多窗，满足。
+
+### 10.2 开屏序列：白闪 / 黑屏 / 网页大 logo
+
+| 现象 | 根因 | 本轮修法 |
+|---|---|---|
+| 突然白一下 | 主进程 `ConfigService` 初始 `isSystemDarkTheme` 来自 `nativeTheme.shouldUseDarkColors`（OHOS 不可靠，实测为 false）；主窗 BrowserWindow `backgroundColor` 因此取 `#FFFFFF`，show 时 `AppWindowAdapter#setBackgroundColor(1,4294967295)` 白色 | `sendkey/new.txt` 开头新增 **main-system-theme v4**：index.js 末尾（`main/app.js` 已 require、`bootstrapBiliApp` 尚未执行时）同步读壳层 `.bpc-system-theme.json`，把 `nativeTheme.themeSource` 设为 `dark/light`，让 ConfigService 初始值正确；`bpc/systemThemeChanged` 同步更新 `themeSource`。日志 `[bpc-main] startup systemTheme=dark nativeTheme=true` |
+| 漫长黑屏 | 增强启动页消失后、网页内容出现前，NodeHandleWindow 只有 `#17181A` 底色；正常约 6.2s，偶发 19s+ | 新增 **ArkUI splash overlay**：`NodeHandleWindow` 在主窗（`showSplashOverlay=true`）且 `AppStorage.bpcSplashReady=false` 时，用 `Image($r('app.media.bilibili'))` + `initialBackgroundColor` 盖一层与 startWindow 同款的 wordmark；页面就绪后隐藏 |
+| 网页大 B 站 wordmark | `render/index.html` 的 `#bili-splash`（400px SVG）在网页 JS 加载期间显示，与 ArkTS 启动页重复 | 上述 overlay 不透明地盖住网页（含 `#bili-splash`）；preload 媒体桥用 `MutationObserver` 等 `#bili-splash` 被移除 → `GET /probe?event=splashReady` → `MediaSessionAdapter` 置 `AppStorage.bpcSplashReady=true` → overlay 消失，直接露首页。overlay 只在主窗启用；30s 兜底自动撤掉，不会永久挡住 |
+
+- `NodeHandleWindow` 新增 `@LocalStorageProp('showSplashOverlay')`、`@StorageProp('bpcSplashReady')`、
+  `@State splashFallbackDone`（30s 兜底）、`splashFallbackTimer`；overlay 用 `Stack` 覆盖在 `WebNodeHandleWindow` 之上，
+  `hitTestBehavior(HitTestMode.None)`，不拦截输入。
+- `WebAbility.onWindowStageCreate`：主窗（`xcomponentId === browser1`）把 `bpcSplashReady` 重置为 false，并把
+  `showSplashOverlay` 放入 `para`。
+- `MediaSessionAdapter` `/probe`：识别 `event=splashReady` → `AppStorage.setOrCreate('bpcSplashReady', true)`，
+  日志 `splashReady received -> hide ArkUI splash overlay`。
+- `media-bridge-snippet.js`：新增 `watchSplashReady()`（仅 `index.html`，DOMContentLoaded 后挂 MutationObserver），
+  启动段调用；同时新增 `[media-bridge] preload end` 计时日志（见 10.3）。
+
+### 10.3 30s 冷启动分析（日志 `This PC-1798035267-hilog.txt`，pid 33165）
+
+| 时间 | 事件 | 耗时 |
+|---|---|---|
+| 22:13:26.026 | appspawn / 进程启动 | — |
+| 22:13:31.689 | `WebAbilityStage onCreate` | +5.7s |
+| 22:13:31.994 | `RunBrowser`（Electron 启动） | +0.3s |
+| 22:13:35.831 | `Bilibili server is running on https://localhost:3031` | +3.8s |
+| 22:13:36.453 | `loadURL index.html` | +0.6s |
+| 22:13:36.550 | Renderer 子进程启动 | +0.1s |
+| 22:13:42.662 | 首条 `getLoginItemSettings`（preload 已开始） | +6.1s（HTML 加载） |
+| 22:13:42.701 | DEP0180 后 **整进程无任何日志 19.3s** | — |
+| 22:14:02.026 | ArkTS 主线程恢复，Ace `FeatureManager` 警告集中出现 | +19.3s |
+| 22:14:06.071 | media bridge `probe: hello`（preload 完成） | +4.0s |
+| 22:14:06.781 | `OhosWindow Show`（Electron 窗口显示） | +0.7s |
+| 22:14:07.540+ | 首页资源 / 下载服务 / 首页元素 | ~+1s |
+
+- 同会话另一次冷启动（`This PC-1798035083-hilog.txt`，22:07:33–22:07:43）全程约 10s，没有 19s 静默；
+  说明这次 30s+ 是**偶发卡顿**，不是每次启动的固定耗时。
+- 19.3s 静默期间进程内所有线程（ArkTS 主线程、Electron 主线程、renderer preload）均无日志，
+  随后 ArkTS 主线程的 Ace `FeatureManager` 警告集中爆发；从日志无法确定是系统调度冻结、渲染进程启动慢还是
+  某同步 IPC 等待，但**不是主题桥/媒体桥自身逻辑**（preload 尚未走到 media-bridge；theme 的 1s 轮询在 JS
+  单线程下也不可能在同步 preload 执行期间运行）。
+- 本轮加打点（下次复现可定位）：
+  - theme preload 最前：`[bpc-renderer] [theme] preload start`（`bpc/log`）；
+  - media-bridge 最前：`[bpc-renderer] [media-bridge] preload end`；
+  - 主进程 index.js 启动：`[bpc-main] startup systemTheme=… nativeTheme=…`；
+  - 页面首帧：已有 `[bpc-renderer] [theme] startup win=main …`；
+  - 网页 splash 移除：`MediaSession --> probe: event=splashReady&…` + `splashReady received -> hide ArkUI splash overlay`。
+- 若复现：导出 hilog 到 `logs/`，看上述 5 条时间戳即可判断卡在「壳启动 / preload 中段 / HTML 加载 / 网页初始化」哪一段。
+
+### 10.4 构建产物（2026-12-23 22:42）
+
+- asar：**79,127,835 B**；md5 **7c86d4956aa0b827530aab1b25431efe**；
+  sha256 **0626df25ec23b4f3799a09e68774735c10642f97ea21e34f55f949ad1e1ca7e1**。
+  - `index.js` 3,140,050 B（+5,666 vs 上游：is-ohos + sendkey + windowId + bpc/log + systemTheme×2 + main-system-theme v4）
+  - `main/app.js` 959,808 B（+461）
+  - `main/assets/bili-preload.js` 87,504 B（+52,150：theme v3 17,759 + media-bridge 34,391）
+- HAP：`electron-default-signed.hap` **310,205,163 B**；
+  sha256 **2ad74a2ab674d2ca4159eadd8a771e0fad5dbb87a5a30d0b03ccc4c40c88ab2b**；
+  HAP 内 asar md5 一致、无 `.bak`；`devecocli build` 1m20s 成功。
+- 重放：从基线 `ebedae32` 依次 media-bridge → sendkey → theme；`/tmp/bpc-backups/app.asar.bak-d6c80fe0`（第三轮包）。
+- Node 冒烟：`test-theme.js`、`test-theme-shell.js` 仍全 PASS。
+
+### 10.5 验收判据（第四轮）
+
+1. **播放页**：点视频打开播放窗，**不再出现粉色应用图标**（窗口直接以深色/主题底色出现，加载后播放页）。
+   日志应出现 `AppWindowAdapter --> startWindowIcon transparent set for browser4`（或 browserN）。
+2. **冷启动序列**：增强启动页 wordmark → **同一款 ArkUI overlay wordmark（不再有长黑屏、白闪、网页大 logo）** → 首页。
+   日志应出现 `[bpc-main] startup systemTheme=dark nativeTheme=true`、`[bpc-renderer] [theme] preload start`、
+   `[bpc-renderer] [media-bridge] preload end`、`probe: event=splashReady`、`splashReady received -> hide ArkUI splash overlay`。
+3. **回归**：系统深浅色跟随、应用内主题切换/持久化、播放窗首帧主题、播控/播放/全屏/小窗无回归。
+4. **30s 复现**：如再遇到，导出 hilog；按 10.3 的 5 条时间戳判断卡点。

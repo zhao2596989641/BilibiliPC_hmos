@@ -29,6 +29,13 @@
       : (typeof window !== 'undefined' ? window : null);
     if (G && G.__biliMediaBridgeV2) { return; }
     if (G) { G.__biliMediaBridgeV2 = true; }
+    // perf/diag: preload 尾段（upstream preload 已执行完）→ 与 theme 的 preload start 对账
+    try {
+      var _eTiming = require('electron');
+      if (_eTiming && _eTiming.ipcRenderer && typeof _eTiming.ipcRenderer.send === 'function') {
+        _eTiming.ipcRenderer.send('bpc/log', '[media-bridge] preload end');
+      }
+    } catch (eTiming) {}
     if (typeof require !== 'function') {
       bridgeLog('require unavailable (sandbox?)');
       return;
@@ -233,6 +240,38 @@
         req.on('error', function () {});
         req.setTimeout(1500, function () { try { req.destroy(); } catch (eT) {} });
       } catch (e) {}
+    }
+
+    // feat(splash-overlay, 2026-12-23): 主窗网页 #bili-splash 被移除（首页就绪）时通知壳层隐藏
+    // ArkUI logo 覆盖层。只在 index.html 主窗启用；player.html 等窗口没有这个元素。
+    function watchSplashReady() {
+      try {
+        var p = String((location && location.pathname) || '');
+        if (p.indexOf('index.html') < 0) { return; }
+        var signaled = false;
+        var signal = function () {
+          if (signaled) { return; }
+          signaled = true;
+          probe('splashReady');
+          bridgeLog('splashReady signaled');
+        };
+        var attach = function () {
+          try {
+            if (!document.getElementById('bili-splash')) { signal(); return; }
+            var mo = new MutationObserver(function () {
+              try {
+                if (!document.getElementById('bili-splash')) { signal(); mo.disconnect(); }
+              } catch (eMoCb) {}
+            });
+            mo.observe(document.documentElement, { childList: true, subtree: true });
+          } catch (eAttach) {}
+        };
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', attach);
+        } else {
+          attach();
+        }
+      } catch (eWatch) {}
     }
 
     // UTF-8 字节数（Content-Length 用；不依赖 Node 的字节缓冲对象）。
@@ -731,6 +770,7 @@
     // ===== 启动 =====
     // 端口发现结果（和 ArkTS 的 listening / persisted 日志对账）。
     probe('bridgeport', 'src=' + PORT_INFO.src + '&port=' + PORT_INFO.port + '&aidx=' + PORT_INFO.idx);
+    try { watchSplashReady(); } catch (eWatch0) {}
     tryHello();
     var helloTimer = setInterval(function () {
       tryHello();

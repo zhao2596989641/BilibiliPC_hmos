@@ -22,7 +22,7 @@ import { ContextAdapter } from './ContextAdapter';
 import { DeviceInfoAdapter } from "../adapter/DeviceInfoAdapter";
 import { NativeThemeAdapter } from './NativeThemeAdapter';
 import { NodeHandleManager } from '../common/NodeHandleManager';
-import { kTitleBarHeightVP } from '../common/Constants';
+import { ConfigData, kTitleBarHeightVP } from '../common/Constants';
 import { WindowStyle } from '../common/WindowStyle';
 import CheckEmptyUtils from '../utils/CheckEmptyUtils';
 import Inject from '../common/InjectModule';
@@ -172,6 +172,22 @@ export class AppWindowAdapter extends BaseAdapter {
     }
     if (param.display_id !== 0) {
       options.displayId = param.display_id;
+    }
+    // fix(splash-hide v2, 2026-12-23): 旧壳经验——非主窗显式传「透明启动图」，
+    // 即使系统仍显示启动页，也只会看到主题底色而不会出现应用图标/logo。
+    // 与 hideStartWindow / OPTIONAL_SHOW 三保险；主窗（若经此路径创建）保持默认。
+    if (param.window_id !== ConfigData.DEFAULT_WINDOW_ID) {
+      try {
+        const transparent = new ArrayBuffer(64 * 64 * 4);
+        const pm: image.PixelMap = image.createPixelMapSync(transparent, {
+          size: { width: 64, height: 64 },
+          pixelFormat: image.PixelMapFormat.RGBA_8888
+        });
+        options.startWindowIcon = pm;
+        LogUtil.info(TAG, 'startWindowIcon transparent set for ' + param.window_id);
+      } catch (eTransparent) {
+        LogUtil.warn(TAG, 'transparent startWindowIcon failed: ' + JSON.stringify(eTransparent));
+      }
     }
     LaunchHelper.LaunchWithOptions(this.ctxAdapter.getActiveContext(), want, options, true);
   }

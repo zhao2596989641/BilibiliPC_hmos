@@ -27,7 +27,7 @@ require("electron").ipcMain.handle('window/sendKey',(r,e)=>{try{const wc=r.sende
 
 | 文件 | 大小 | 作用 |
 |---|---|---|
-| `new.txt` | 2,995 B（2026-12-23 第六轮：bpc/log 改 electron-log + systemTheme 两个 IPC） | 追加到 `index.js` 末尾的文本：`window/sendKey` + `bpc/windowId`（返回 `{eid, wid}`）+ `bpc/log`（渲染层诊断日志 → `electron-log`，hilog 可见）+ `bpc/systemTheme`（sendSync 返回 `nativeTheme.shouldUseDarkColors ? 'dark':'light'`，preload 兜底）+ `bpc/systemThemeChanged`（send：更新 `global.biliApp.configService.isSystemDarkTheme` 并 `eventsService.emitAppThemeChange('SystemTheme')` 广播 `config/themeChange`） |
+| `new.txt` | 5,656 B（2026-12-23 第七轮：新增 main-system-theme v4，启动时读壳层系统色设 nativeTheme） | 追加到 `index.js` 末尾的文本：`window/sendKey` + `bpc/windowId`（返回 `{eid, wid}`）+ `bpc/log`（渲染层诊断日志 → `electron-log`，hilog 可见）+ `bpc/systemTheme`（sendSync 返回 `nativeTheme.shouldUseDarkColors ? 'dark':'light'`，preload 兜底）+ `bpc/systemThemeChanged`（send：更新 `nativeTheme.themeSource` / `global.biliApp.configService.isSystemDarkTheme` 并 `eventsService.emitAppThemeChange('SystemTheme')` 广播 `config/themeChange`）+ **main-system-theme v4**：index.js 末尾（`main/app.js` 已 require、`bootstrapBiliApp` 前）读 `.bpc-system-theme.json` 把 `nativeTheme.themeSource` 设为 dark/light（治开屏白闪） |
 | `patch.json` | 218 B | `{"mode":"append","inner":"index.js","new":"new.txt",...}` |
 | `README.md` | 本文件 | 说明与验证记录 |
 
@@ -45,6 +45,8 @@ python3 patches/apply_patch.py patches/features/2026-12-23-sendkey
 
 ## 验证记录（2026-12-23，`/tmp` 副本，仓库 asar 未动；随后主对话已应用并构建，见 `docs/sessions/2026-12-23-p2-1-avsession.md` §五）
 
+> 第七轮（2026-12-23 22:4x，主人第三轮反馈后）：`new.txt` 开头新增 `main-system-theme v4`——主进程在 `bootstrapBiliApp` 之前读壳层 `.bpc-system-theme.json`，把 `nativeTheme.themeSource` 设为 `dark/light`，让上游 `ConfigService.isSystemDarkTheme` 初始值正确（治主窗背景白色白闪）；`bpc/systemThemeChanged` 同时更新 `themeSource`。`new.txt` 2,995 → 5,656 B。详见 `docs/sessions/2026-12-23-p2-4-theme-splash.md` §10.2。
+>
 > 第六轮（2026-12-23 20:5x，主人 P2-4 第一轮反馈后）：`bpc/log` 改用 `electron-log` 输出（普通 console.log 在 OHOS hilog 里看不到）；新增 `bpc/systemTheme`（sync，nativeTheme 兜底）与 `bpc/systemThemeChanged`（主进程更新 `isSystemDarkTheme` 并广播 `config/themeChange`，让 Vue `appInfoStore` 重读 `SystemTheme`）。`new.txt` 1,889 → 2,995 B。详见 `docs/sessions/2026-12-23-p2-4-theme-splash.md` §8。
 >
 > 第四轮（2026-12-23 18:0x）：`new.txt` 末尾追加 `bpc/log` IPC（`ipcMain.on('bpc/log', ...)` → `console.log('[bpc-renderer] ' + msg)`），供 preload 主题桥把 `app/getTheme` 解析、setTheme 持久化/上色等诊断写入 hilog（关键字 `[bpc-renderer] [theme]`）。`bpc/windowId`（v3）未变。

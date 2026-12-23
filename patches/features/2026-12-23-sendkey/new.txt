@@ -1,4 +1,45 @@
 
+// ===== feat(main-system-theme v4, 2026-12-23): 主进程启动即读取壳层系统色 =====
+// 解决「开屏白闪」：上游 ConfigService 在 app ready 后读取 nativeTheme.shouldUseDarkColors；
+// 壳层在 Electron 启动前已把系统色写到 .bpc-system-theme.json（见 SystemThemeFile.ets），
+// 这里在 bootstrapBiliApp 之前把 nativeTheme.themeSource 设成 dark/light，让主窗背景色/主题首帧即正确。
+(function(){
+  try {
+    var _fs = require('fs');
+    var _os = require('os');
+    var _path = require('path');
+    var _cands = [];
+    try { _cands.push(_path.join(_os.homedir(), '.bpc-system-theme.json')); } catch(_e0) {}
+    try { _cands.push(_path.join(_os.tmpdir(), '.bpc-system-theme.json')); } catch(_e1) {}
+    _cands.push('/data/storage/el2/base/cache/.bpc-system-theme.json');
+    _cands.push('/data/storage/el2/base/files/.bpc-system-theme.json');
+    var _sys = null;
+    for (var _i = 0; _i < _cands.length; _i++) {
+      try {
+        var _o = JSON.parse(_fs.readFileSync(_cands[_i], 'utf8'));
+        if (_o && (_o.system === 'dark' || _o.system === 'light')) { _sys = _o.system; break; }
+      } catch(_e2) {}
+    }
+    if (_sys) {
+      var _e = require('electron');
+      try { if (_e.nativeTheme && _e.nativeTheme.themeSource !== _sys) { _e.nativeTheme.themeSource = _sys; } } catch(_e3) {}
+      try {
+        var _el = require('electron-log');
+        var _lg = (_el && _el.default) ? _el.default : _el;
+        if (_lg && typeof _lg.info === 'function') {
+          _lg.info('[bpc-main] startup systemTheme=' + _sys + ' nativeTheme=' + String(_e.nativeTheme && _e.nativeTheme.shouldUseDarkColors));
+        }
+      } catch(_e4) {}
+    } else {
+      try {
+        var _el2 = require('electron-log');
+        var _lg2 = (_el2 && _el2.default) ? _el2.default : _el2;
+        if (_lg2 && typeof _lg2.info === 'function') { _lg2.info('[bpc-main] startup systemTheme not found'); }
+      } catch(_e5) {}
+    }
+  } catch(_eSys) {}
+})();
+
 // ===== feat(sendkey v1, 2026-12-23): window/sendKey IPC（播控上一集/下一集注入真实按键） =====
 // 供 preload 媒体桥的 next/prev 命令调用：webContents.sendInputEvent 注入 [ / ] 键，
 // 与用户物理按压等价（页面合成 KeyboardEvent 不被 B 站播放器接受）。
@@ -20,5 +61,5 @@ try{const _el=require("electron-log");const _lg=(_el&&_el.default)?_el.default:_
 // 并广播 config/themeChange（SystemTheme），让 Vue appInfoStore 重读系统主题、整页重新上色。
 try{const _e2=require("electron");const _ipc=_e2.ipcMain;
 _ipc.on('bpc/systemTheme',(ev)=>{try{ev.returnValue=(_e2.nativeTheme&&_e2.nativeTheme.shouldUseDarkColors)?'dark':'light'}catch(_e){ev.returnValue='light'}});
-_ipc.on('bpc/systemThemeChanged',(ev,payload)=>{try{const sys=((payload&&payload.system)==='dark')?'dark':'light';const app=global.biliApp;try{if(app&&app.configService){app.configService.isSystemDarkTheme=(sys==='dark')}}catch(_e3){}try{if(app&&app.eventsService&&typeof app.eventsService.emitAppThemeChange==='function'){app.eventsService.emitAppThemeChange('SystemTheme')}}catch(_e4){}try{const _l=require("electron-log");const _g=(_l&&_l.default)?_l.default:_l;if(_g&&typeof _g.info==='function'){_g.info('[bpc-main] systemThemeChanged -> '+sys)}}catch(_e5){}}catch(_e){}});
+_ipc.on('bpc/systemThemeChanged',(ev,payload)=>{try{const sys=((payload&&payload.system)==='dark')?'dark':'light';const app=global.biliApp;try{if(_e2.nativeTheme&&_e2.nativeTheme.themeSource!==sys){_e2.nativeTheme.themeSource=sys}}catch(_eNt){}try{if(app&&app.configService){app.configService.isSystemDarkTheme=(sys==='dark')}}catch(_e3){}try{if(app&&app.eventsService&&typeof app.eventsService.emitAppThemeChange==='function'){app.eventsService.emitAppThemeChange('SystemTheme')}}catch(_e4){}try{const _l=require("electron-log");const _g=(_l&&_l.default)?_l.default:_l;if(_g&&typeof _g.info==='function'){_g.info('[bpc-main] systemThemeChanged -> '+sys)}}catch(_e5){}}catch(_e){}});
 }catch(_eSystemTheme){}

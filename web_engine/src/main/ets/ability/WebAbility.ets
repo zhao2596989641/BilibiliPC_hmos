@@ -156,6 +156,10 @@ export class WebAbility extends WebBaseAbility {
     super.onWindowStageCreate(windowStage);
     // feat(theme-system): onCreate 时若系统 colorMode 尚未下发，这里在加载页面前再同步一次。
     this.syncStartupSystemTheme('onWindowStageCreate');
+    // feat(splash-overlay): 主窗（重新）创建时重置网页 splash 就绪标志，让 ArkUI logo 层先盖住黑屏。
+    if (this.xcomponentId === ConfigData.DEFAULT_WINDOW_ID) {
+      AppStorage.setOrCreate('bpcSplashReady', false);
+    }
 
     // feat(avsession): 转译层入口——本地媒体桥 server 随首个 ability 启动(start 内幂等)。
     // 失败只记日志，绝不影响窗口创建与页面加载。
@@ -373,6 +377,7 @@ export class WebAbility extends WebBaseAbility {
       'cmdArgs': this.cmdArgs,
       'restoreHiddenWindowForExternalRelaunch': this.restoreHiddenWindowForExternalRelaunch,
       'initialBackgroundColor': this.startupBackgroundColor(),
+      'showSplashOverlay': this.xcomponentId === ConfigData.DEFAULT_WINDOW_ID,
       'window': windowStage.getMainWindowSync(),
       'updateStyle': {
         'registerUpdateStyleFunction': WindowStyle.registerUpdateStyleFunction,

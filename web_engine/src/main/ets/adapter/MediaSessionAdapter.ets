@@ -1145,6 +1145,11 @@ export class MediaSessionAdapter extends BaseAdapter {
       const qText = qIdxP >= 0 ? path.substring(qIdxP + 1) : '';
       const shown = qText.length > 500 ? qText.substring(0, 500) : qText;
       LogUtil.info(TAG, 'probe: ' + shown);
+      // feat(splash-overlay): 主窗网页 #bili-splash 被移除（首页内容就绪）→ 隐藏 ArkUI logo 覆盖层
+      if (qText.indexOf('event=splashReady') >= 0) {
+        AppStorage.setOrCreate('bpcSplashReady', true);
+        LogUtil.info(TAG, 'splashReady received -> hide ArkUI splash overlay');
+      }
       this.respond(cid, st.client, 200, '{"ok":true}', closeRequested);
     } else if (method === 'GET' && path.startsWith('/media/commands')) {
       // 目标化命令响应——附活跃实例 id + 长轮询

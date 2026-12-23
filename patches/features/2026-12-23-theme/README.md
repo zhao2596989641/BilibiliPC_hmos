@@ -13,7 +13,7 @@
 3. **持久化**：上游用 electron-store（加密）保存 `MainWindowTheme` / `PlayerWindowTheme`；旧壳在
    鸿蒙上实测不落盘（重启回默认 light/dark）。本地持久化仍是保险。
 
-## 做法（`theme-snippet.js`，17,511 B，prepend 到 preload 最前）
+## 做法（`theme-snippet.js`，17,759 B，prepend 到 preload 最前）
 
 用 `apply_patch.py` 的 `"mode": "prepend"`，在 `main/assets/bili-preload.js` **最前面** 注入一个
 IIFE，包装 `electron.contextBridge.exposeInMainWorld`（在 upstream 的 `biliBridgePc` hook 之后生效，
@@ -38,7 +38,7 @@ IIFE，包装 `electron.contextBridge.exposeInMainWorld`（在 upstream 的 `bil
 - **系统色运行时变化**：preload 每 1s 轮询壳层主题文件；值变化 → 重新上色 → `ipc.send('bpc/systemThemeChanged', {system})`
   → 主进程更新 `global.biliApp.configService.isSystemDarkTheme` 并 `eventsService.emitAppThemeChange('SystemTheme')`
   → 广播 `config/themeChange`，Vue `appInfoStore` 清缓存重读 `SystemTheme`，整页跟随。另有 matchMedia change 兜底。
-- **诊断**：`bpc/log`（主进程 electron-log → hilog，`[bpc-renderer] [theme] ...`）+
+- **诊断**：`bpc/log`（主进程 electron-log → hilog，`[bpc-renderer] [theme] ...`）；最前面先发 `[theme] preload start` 用于慢启动计时对账（配合 media-bridge 的 `[media-bridge] preload end`）+
   `GET http://127.0.0.1:23333/probe?theme=...`（ArkTS `MediaSession --> probe: theme=...`，最可靠）。
   startup 诊断包含 `win/appGet/shell/file/mq/rawSys/lsMain/fileMain/lsPlayer/filePlayer`。
 
