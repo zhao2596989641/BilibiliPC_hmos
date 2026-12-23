@@ -35,7 +35,8 @@ export default class LaunchHelper {
               minWindowHeight: options.minWindowHeight,
               maxWindowWidth: options.maxWindowWidth,
               maxWindowHeight: options.maxWindowHeight,
-              startWindowBackgroundColor: options.startWindowBackgroundColor
+              startWindowBackgroundColor: options.startWindowBackgroundColor,
+              hideStartWindow: options.hideStartWindow
             };
             if (options.displayId !== undefined) {
               fallbackOptions.displayId = options.displayId;

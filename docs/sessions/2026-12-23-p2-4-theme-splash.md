@@ -216,3 +216,52 @@ hdc install -r "/storage/Users/currentUser/Documents/codes/bilibili_hmos/codes/b
 - `[bpc-main] systemThemeChanged -> dark`
 - `WebAbilityStage --> startup system colorMode (stage): 0`（0=dark）
 - `SystemThemeFile --> system theme written: dark (N paths)`
+
+---
+
+## 9. 第三轮（2026-12-23 21:3x）：视频页启动 logo 仍在 —— `startWindowType` 强制的根因
+
+主人第二轮验收（21:33，日志 `logs/This PC-1798032718-hilog.txt`）：
+- **系统深浅色跟随已经好了** ✅（probe：`theme=startup win=player appGet=PlayerWindowTheme:dark shell=dark file=/data/storage/el2/base/cache/.bpc-system-theme.json mq=0 rawSys=dark`；
+  hilog 有 `[bpc-renderer] [theme] applied dark window=main`、`persisted MainWindowTheme=system`、`setTheme … resolved=dark`）；
+- **播放页还是有开屏 logo** ❌（已导出日志）。
+
+### 9.1 根因（MCP 文档）
+
+MCP `launch-page-config`（StartWindow 标签）：
+> `startWindowType`：标识当前 UIAbility 组件启动页的显示方式。当前仅支持在 PC/2in1 设备或平板设备的自由多窗模式下使用。
+> - `REQUIRED_SHOW`：强制显示启动页。**不受 Ability 管理服务（即 StartOptions 中 hideStartWindow 字段）的影响**。
+> - `REQUIRED_HIDE`：强制隐藏启动页。不受 hideStartWindow 影响。
+> - `OPTIONAL_SHOW`：可选显示，默认行为为显示启动页，如果 StartOptions 中 `hideStartWindow` 设置隐藏启动页，则隐藏启动页。
+> - 未配置默认 `REQUIRED_SHOW`（从 API 20 开始支持该字段）。
+
+我们第一轮从旧壳抄来的 `electron/src/main/resources/base/profile/start_window.json` 写的是
+`"startWindowType": "REQUIRED_SHOW"` → 所以第二轮的 `StartOptions.hideStartWindow: true` 被系统无视，
+视频窗（EntryAbility + startAbility）仍然显示启动页 logo。日志也吻合：21:31:22.697 `onAcceptWant` →
+22.741 `WebAbility onCreate` → 22.768 `onWindowStageCreate` → 22.793 stage ACTIVE → 22.859 WINDOW_VISIBLE
+→ 22.867 `OhosWindow Show`，中间没有 splash 隐藏记录（系统按强制显示处理）。
+
+### 9.2 修复（本轮仅资源 + 一处兜底，无 asar 改动）
+
+- `electron/src/main/resources/base/profile/start_window.json`：`startWindowType`
+  `REQUIRED_SHOW` → **`OPTIONAL_SHOW`**。语义：
+  - 冷启动主程序（启动器拉起 EntryAbility，无 hideStartWindow）→ 默认显示启动页（深色底 + B 站 logo，保留）；
+  - 视频窗等动态窗口（`AppWindowAdapter.createWindow` 传 `hideStartWindow: true`）→ 隐藏启动页；
+  - `hideStartWindow` 在 2in1 / 自由多窗 Tablet 生效（StartOptions 文档约束），与 `startWindowType` 支持范围一致。
+- `web_engine/src/main/ets/utils/LaunchHelper.ets`：`16000067` 回退分支（无状态栏项时重建 `fallbackOptions`）
+  补上 `hideStartWindow: options.hideStartWindow`，避免回退后丢字段。
+
+### 9.3 构建产物（2026-12-23 21:38）
+
+- HAP：`electron-default-signed.hap` **310,193,468 B**；
+  sha256 **29d7334c973bbd0708947e15052b45490dfd9c372384dde760d16c4490a1ef04**；
+  HAP 内 asar 仍 `d6c80fe0d7c2f44738bed54d51c6a4e0`（79,123,802 B）、`start_window.json` 已是 `OPTIONAL_SHOW`、无 `.bak`。
+- `devecocli build` 2m41s 成功（ArkTS 重编译 + 资源打包）。
+- 备份/工作树：仅 `start_window.json`、`LaunchHelper.ets` 与文档改动。
+
+### 9.4 验收判据（第三轮）
+
+1. 冷启动主程序：启动页仍为深色底 + B 站 logo（`OPTIONAL_SHOW` 默认显示，与之前一致）。
+2. 点视频打开播放窗：**不再出现启动页 logo**（窗口直接出现，内容加载中显示窗口底色 `#17181A`）。
+3. 若仍出现：请告知是哪种 logo（B 站 wordmark 还是粉色应用图标）并导日志；必要时改用
+   `StartOptions.startWindowIcon` 传透明 PixelMap 的双保险方案。
