@@ -69,3 +69,35 @@ hdc install -r "/storage/Users/currentUser/Documents/codes/bilibili_hmos/codes/b
   - 有 `event` 无 `window/replace` 且无异常 → 条件/状态问题（`i.value.isLogin` 等）；
   - 有 `window/replace` 且 resolved 但无 `/index.html` → 主进程 `replaceWindowUrl` 问题（考虑改用 `BrowserWindow.loadURL` 或强制 reload）。
 - 修复方式优先「不污染上游 asar」：可放 preload 补丁（`patches/`）或壳层；若必须改 asar，记录到补丁清单并加断言。
+
+
+## 六、诊断结果（2026-12-23 15:28 新日志：`logs/This PC-1798010912-hilog.txt`）
+
+`[pcdiag]` 行（主进程日志 `(RenderProcess)` scope）：
+
+```
+15:27:43.321 diag preload installed url=https://bilipc.bilibili.com/index.html
+15:27:44.737 renderer addListener auth/userInfoChange
+15:27:46.608 renderer addListener auth/userInfoChange        ← 主窗有 2 个监听（App 实例×2？）
+15:27:46.792 diag preload installed url=https://bilipc.bilibili.com/player.html
+15:27:47.925 renderer addListener auth/userInfoChange        ← 播放窗
+15:28:01.678/679/683 event auth/userInfoChange args=[{"data":{"isLogin":true,...}}]  ← 主窗×2 + 播放窗
+15:28:01.680 callNative window/replace [{"url":"https://bilipc.bilibili.com/index.html#/page/home/recommends"}]
+15:28:01.692 window/replace resolved {}                      ← 主进程 handler 正常返回，无异常
+15:28:12.966+ callNative auth/requestLogin ...               ← 主窗 UI 仍未刷新，用户再点登录
+```
+
+⇒ **事件送达正常、渲染层回调没抛异常、`window/replace` 确实调用且主进程返回成功**。
+但主进程没有再次请求 `/index.html`（本地服务器日志无记录）→ 页面没重载。
+
+`WindowService.replaceWindowUrl(U, V)`：`if (W.origin === X.origin) { U["loadURL"](V); ... }`；
+当前 URL 与 V 完全相同（含 hash `#/page/home/recommends`）→ CPF v40/OHOS 下
+`webContents.loadURL(与当前相同的 URL)` 不触发重载（同文档导航/no-op），因此 Vue 应用不会重新初始化。
+
+## 七、修复：fix(window-replace v1)（2026-12-23）
+
+- 改 `main/app.js` 的 `WindowService.replaceWindowUrl`：同源时比较 `U["getURL"]() === V`，**相等则 `U["reload"]()`**，否则仍 `U["loadURL"](V)`；并加 `[bpc] replaceWindowUrl same=... cur=... new=...` 日志。
+- 补丁文件与说明：`patches/fixes/2026-12-23-window-replace-reload/{README.md,old.txt,new.txt,apply.py}`。
+- 当前 asar = 上游 v1.21.2-1 + main/app.js fix + preload 诊断块；md5 `7274fe6264e323c6b94627b4e8059924` / sha256 `2b7348fffa6bd9713fe5d2f5f24e2739540f06d597a40f1e07a49bbc2eee6993` / 79,072,745 B。
+- signed HAP：`electron/build/default/outputs/default/electron-default-signed.hap`，310,013,810 B。
+- 待主人安装验证（先 `hdc uninstall com.lyldeer.bilibiliPC` 清登录数据，再 `hdc install -r`，登录后主窗应立即显示已登录）。验证通过后：移除诊断 preload、保留 fix、更新 manifest、收尾 Phase 1。

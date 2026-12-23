@@ -1,11 +1,11 @@
 # STATUS · bilibili_PC 当前状态（唯一真相源）
 
-> 最后更新：**2026-12-23 15:2x**（Phase 1：真机启动/首页/播放通过；**登录后状态不刷新**，已构造带取证 preload 的诊断 HAP 待主人复现取日志）
+> 最后更新：**2026-12-23 15:3x**（Phase 1：登录不刷新根因已定位为 `webContents.loadURL(同 URL)` 不重载；已打 fix(window-replace v1) 并构建 HAP，待主人验证）
 > 修改规则：动过工程/版本/决策后立即更新本文件；过程细节放 `sessions/`。
 
 ## 一、当前阶段
 
-**Phase 0 ✅ 完成**（2026-12-23）。**Phase 1（进行中）**：上游 v1.21.2-1 asar（未打补丁）已替换默认 app；主人真机验证：**启动、首页、播放正常**；发现 **登录完成后主窗口登录状态不刷新（需重启才显示）**。当前正用带取证 preload 的诊断 HAP 复现取日志（`patches/diag/2026-12-23-preload-login-diag.js`）。
+**Phase 0 ✅ 完成**（2026-12-23）。**Phase 1（进行中）**：上游 v1.21.2-1 asar（未打补丁）已替换默认 app；主人真机验证：**启动、首页、播放正常**；发现 **登录完成后主窗口登录状态不刷新（需重启才显示）**。根因已定位（`[pcdiag]` 日志：事件送达、渲染层调用了 `window/replace`、主进程 handler 正常返回，但 `webContents.loadURL(同 URL 含 hash)` 不触发重载）；已打 `fix(window-replace v1)`（同 URL 改 `reload()`）+ 保留诊断 preload，构建新 HAP 待主人验证。
 
 ## 二、核心事实
 
@@ -27,7 +27,7 @@
 | 签名 | 已配置（主人 2026-12-22 在 DevEco 自动签名，写回 `build-profile.json5` 的 signingConfigs；材料在 `~/.ohos/config/default_bilibili_PC*.{p12,p7b,cer}`，不入库） |
 | 签名构建 | `electron-default-signed.hap` 220,399,091 B（sha256 `6685aae3…`）；`hap-sign-tool verify-app` → `hap verify successed!`；profile: debug / bundle-name `com.lyldeer.bilibiliPC` |
 | 设备验证 | Phase 0：✅ 默认 app 启动/加载网页正常。Phase 1（v1.21.2-1 asar）：✅ 启动/首页/播放正常；❌ **登录后状态不刷新**（需重启；详见 `docs/sessions/2026-12-23-phase1-login-refresh-issue.md`） |
-| 当前诊断构建 | resfile `app.asar` 已临时打入 preload 取证（md5 `a002c186` / sha256 `a2452612…`，上游原包备份 `/tmp/app.asar.upstream-v1.21.2-1`，原 sha256 `33e69726…`）；诊断 HAP `electron-default-signed.hap` 310,014,271 B |
+| 当前构建（修复候选） | resfile `app.asar` = 上游 v1.21.2-1 + `fix(window-replace v1)`（main/app.js）+ 诊断 preload（bili-preload.js）；md5 `7274fe62…` / sha256 `2b7348ff…` / 79,072,745 B；上游原包备份 `/tmp/app.asar.upstream-v1.21.2-1`（sha256 `33e69726…`）；signed HAP 310,013,810 B |
 | git | 本地 `main` 已推送远端 `gitcode`：`git@gitcode.com:zhao2596989641/BilibiliPC_hmos.git` |
 | 旧仓库 | `../bilibili-electron-HarmonyOS`（根迁移提交 `c3b0b5a`，已推 gitcode；旧内容完整保留） |
 
@@ -45,12 +45,12 @@
 
 - [x] **DevEco 自动签名**：已完成（2026-12-22 21:25）；
 - [x] **真机安装启动**：已完成（2026-12-23 主人确认能正常加载网页）；
-- [ ] Phase 1：安装**诊断 HAP** 复现「登录后状态不刷新」并导出日志：
+- [ ] Phase 1：安装**修复候选 HAP** 验证登录后状态立即刷新（先卸载清掉登录数据）：
   ```bash
   hdc uninstall com.lyldeer.bilibiliPC
   hdc install -r "/storage/Users/currentUser/Documents/codes/bilibili_hmos/codes/bilibili_PC/electron/build/default/outputs/default/electron-default-signed.hap"
   ```
-  启动→登录→复现后导出日志（同上次的 hilog 导出即可；也可用 `sh tools/gather-logs.sh --start/--stop`）。
+  启动 → 登录 → 主窗应立刻显示已登录（无需重启）；也可顺便试登出是否立即刷新。若仍不刷新，导出 hilog，查 `[bpc] replaceWindowUrl` 与 `[pcdiag]` 行。
 
 已确认（2026-12-21）：应用显示名 `哔哩哔哩`；vendor `lyldeer`；版本 `0.0.1` / versionCode `1000000`；应用分身保留（appClone / maxCount 5）；签名用 DevEco 自动签名；LICENSE 与 linux 上游一致（MIT，Copyright (c) 2022 msojocs），不涉及 5-Super-Rookie-5 项目内容。
 

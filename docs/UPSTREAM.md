@@ -32,7 +32,7 @@
 | 仓库 | https://github.com/msojocs/bilibili-linux （MIT） |
 | 最新 release | **`v1.21.2-1`**（2026-12-17 发布；`bilibili-asar-v1.21.2-1.tar.gz` 63,174,485 B，sha256 `337acdf75746b35f5c292ea5e64faf9b0e14aa1a3d007a70162625491bc68de2`） |
 | 旧仓基线 | `v1.21.1-1`（2026-12-12；asar `3f9b4b39`，70/70 断言） |
-| 新项目 Phase 1 采用 | v1.21.2-1 的上游原始 `app.asar`（未打补丁）：**79,069,690 B / 7,842 文件 / sha256 `33e69726ef2b09bab6464ffd6183b2eb1b7544f383eb63f6b1bab43c04d1177a` / md5 `d044af22…` / package.json version 1.21.2**；配套 `app.asar.unpacked`（25 文件 1,970,889 B）、`extensions`（4 文件 8,603,391 B）、`app-update.yml`、`transcribe.py`。上游 tar 内 `app-asar.sha256` 写 560ca77c… 与实际不一致（上游校验文件未更新），以实测为准 |
+| 新项目 Phase 1 采用 | v1.21.2-1 的上游原始 `app.asar`（**当前仅打 1 个最小补丁** `fix(window-replace v1)`，见 `patches/fixes/2026-12-23-window-replace-reload/`；上游原包 **79,069,690 B / 7,842 文件 / sha256 `33e69726ef2b09bab6464ffd6183b2eb1b7544f383eb63f6b1bab43c04d1177a` / md5 `d044af22…` / package.json version 1.21.2**）；配套 `app.asar.unpacked`（25 文件 1,970,889 B）、`extensions`（4 文件 8,603,391 B）、`app-update.yml`、`transcribe.py`。上游 tar 内 `app-asar.sha256` 写 560ca77c… 与实际不一致（上游校验文件未更新），以实测为准 |
 | 下载经验 | GitHub 直连很慢/易截断（本次 17MB/63MB 截断），用 `https://ghfast.top/<github-url>` 镜像秒下；sha256 与 GitHub API digest 一致 |
 | 网络 | 直连 GitHub 可用；镜像可用 `https://ghfast.top/` 前缀 |
 

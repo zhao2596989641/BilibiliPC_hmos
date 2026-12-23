@@ -1,0 +1,1 @@
+if (W["origin"] === X["origin"]) {U["loadURL"](V);const Y = P["BrowserWindow"]["fromWebContents"](U), Z = U === this[CO(2351, "^kgg")]["liveRoomView"]?.["webContents"];(Y && Y === this["configService"]["liveRoomWindow"] || Z) && (this["configService"]["windowOpenedUrls"]["liveRoomWindow"] = V);}
