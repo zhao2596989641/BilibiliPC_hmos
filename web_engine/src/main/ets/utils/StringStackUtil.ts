@@ -20,6 +20,10 @@ export class StringStack {
     return this.stack[this.stack.length - 1];
   }
 
+  public contains(element: string): boolean {
+    return this.stack.indexOf(element) > -1;
+  }
+
   public isEmpty(): boolean {
     return this.stack.length === 0;
   }

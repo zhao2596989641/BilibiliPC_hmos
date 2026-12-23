@@ -35,6 +35,16 @@ export class WebAbilityStage extends AbilityStage {
     LogUtil.info(TAG, '[ohoswindow] in WebAbilityStage onAcceptWant, want is ' + JSON.stringify(want));
     let instanceKey = want.parameters?.instanceKey;
     if (typeof instanceKey === 'string' && /^browser\d+$/.test(instanceKey)) {
+      // createWindow 的 want 同时带 xcomponentId，新 Ability 的 onCreate 会直接采用它，
+      // 不需要也不该把同一个键再塞进 AbilityIdController 的实例键队列：cacheUniqueId 入队的键
+      // 没有合法消费者（带 xcomponentId 的 Ability 不走 getUniqueId），会残留在队列里；
+      // 之后任何不带 xcomponentId 的新 Ability 调用 getUniqueId() 都会弹出这个旧键，造成
+      // 两个 Ability 共用同一窗口键，NodeWindowManager::HandleContentLoaded 可能直接 abort
+      // （2026-12-23 17:14:12 闪退即此路径）。仅在没有 xcomponentId 时才缓存配对的实例键。
+      let xcomponentId = want.parameters?.['xcomponentId'];
+      if (typeof xcomponentId === 'string' && xcomponentId.length > 0) {
+        return instanceKey;
+      }
       return AbilityIdController.cacheUniqueId(instanceKey);
     }
     // feat(avsession): 播控卡片唤播——媒体适配器指定目标窗口键（bpcTargetWindow=browserN）时
@@ -43,8 +53,15 @@ export class WebAbilityStage extends AbilityStage {
     // 这里不调用 cacheUniqueId：不往 AbilityIdController 的实例键队列塞东西。
     let bpcTargetWindow = want.parameters?.['bpcTargetWindow'];
     if (typeof bpcTargetWindow === 'string' && /^browser\d+$/.test(bpcTargetWindow)) {
-      LogUtil.info(TAG, `[ohoswindow] onAcceptWant -> bpcTargetWindow ${bpcTargetWindow}`);
-      return bpcTargetWindow;
+      // 仅当该窗口键确实属于已创建的活跃 Ability 时才作为实例键返回；
+      // 否则回退默认路径（绝不返回不存在的键：系统会新建 Ability，并可能因
+      // AbilityIdController 队列残留旧键导致窗口 id 撞车、崩溃）。
+      if (GlobalThisHelper.hasActiveBrowserId(bpcTargetWindow)) {
+        LogUtil.info(TAG, `[ohoswindow] onAcceptWant -> bpcTargetWindow ${bpcTargetWindow}`);
+        return bpcTargetWindow;
+      }
+      LogUtil.warn(TAG,
+        `[ohoswindow] onAcceptWant bpcTargetWindow ${bpcTargetWindow} not active -> fallback`);
     }
 
     if (GlobalThisHelper.isLaunched()) {

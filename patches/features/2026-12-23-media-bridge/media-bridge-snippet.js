@@ -1,5 +1,5 @@
 
-// ===== feat(media-bridge v3, 2026-12-23): AVSession 媒体桥（P2-1 精简版 + 系统窗口 id） =====
+// ===== feat(media-bridge v4, 2026-12-23): AVSession 媒体桥（P2-1 精简版 + 系统窗口 id） =====
 // 追加到上游 main/assets/bili-preload.js 末尾（patches/apply_patch.py 的 append 模式）。
 // 只做三件事，协议对端为 ArkTS MediaSessionAdapter（127.0.0.1:23333，按 appIndex*10 分段）：
 //   1) 状态上报：video 事件（play/pause/seeked/durationchange）强制上报 + 1s 主循环按
@@ -14,6 +14,10 @@
 //     如 611），另带 eid=Electron weak_map_id 供诊断。v2 报的 Electron win.id（如 2）与 ArkTS
 //     AppWindowAdapter 的窗口键 browserN（如 browser4）不同源，导致卡片唤起失败/关窗不释放；
 //     ArkTS 侧用 AbilityManager 把系统窗口 id 映射成 browserN。
+// v4: 预热播放窗的 preload 早于其 Ability 创建，getWindowId() 首次返回 -1；v3 此时用 eid 兜底当
+//     wid（=2），ArkTS 映射失败后仍拿它当窗口键发 bpcTargetWindow=browser2 → 系统新建 Ability
+//     并弹出残留实例键 browser4 → 重复窗口 id → 崩溃。v4 改为 wid 未解析时保持 0、绝不用 eid
+//     顶替，并在视频挂钩/可见/聚焦时重查（详见下方 window id 段）。
 // 运行环境：preload（sandbox:false），require('http')/require('fs')/require('electron') 可用；
 // 不依赖 Node 的字节缓冲对象（字节数用 TextEncoder）。
 // 不包含旧壳的播放自愈、隐藏暂停、平板暂停、分享、快捷栏、托盘、开屏、装饰、小窗、未读、通知、下载等旧功能。
@@ -133,39 +137,80 @@
         return Math.random().toString(36).slice(2, 8) + '.' + Date.now().toString(36).slice(-4);
       } catch (eIid) { return 'anon'; }
     })();
-    // feat(avsession-v3): 本窗口的 OHOS 系统窗口 id（BrowserWindow.getWindowId() → ArkTS
-    // window.getWindowProperties().id，如 611）；EID 是 Electron weak_map_id（如 2），仅诊断。
-    // v2 误用 Electron win.id 当 ArkTS 窗口键（browserN），两者不同源，已废弃。
-    // 由 index.js 末尾补丁注册的 bpc/windowId IPC 返回 { eid, wid }。
-    // 异步拿；拿到后立刻补报一次（若有已挂钩视频），避免首个 status 带 0 后要等节流周期。
+    // feat(avsession-v4): 本窗口的 OHOS 系统窗口 id（BrowserWindow.getWindowId() → ArkTS
+    // window.getWindowProperties().id，如 672）；EID 是 Electron weak_map_id（如 2），仅诊断。
+    // v2 误用 Electron win.id 当 ArkTS 窗口键（browserN）；v3 在 getWindowId() 尚未可用时
+    // 用 eid 兜底当 wid——预热播放窗的 preload 早于它的 Ability 创建（实测 17:13:55.805
+    // AppWindow.GetWindowId(4) 返回 -1，Ability 到 17:13:59.579 才 onCreate），于是 wid 恒为 2，
+    // ArkTS 拿它当 browser2 去发起启动 → 系统找不到 browser2 实例、新建 Ability 且弹出残留
+    // 实例键 browser4 → 重复窗口 id → 崩溃。v4：
+    //   - wid 未解析时保持 0（绝不用 eid 顶替）；eid 单独上报，仅供诊断；
+    //   - 查询时机：启动时一次 + 视频挂钩后每秒重试 + visibilitychange/focus 时重试；
+    //   - 解析成功且值变化时立即 report(true) 补报。
     var WID = 0;
     var EID = 0;
-    (function () {
+    var HWID = 0;
+    var widQuerying = false;
+    var widLastQueryAt = 0;
+
+    function applyWindowId(v) {
+      var nid = 0;
+      var eid = 0;
+      if (v && typeof v === 'object') {
+        nid = parseInt(String(v.wid === undefined || v.wid === null ? '' : v.wid), 10);
+        eid = parseInt(String(v.eid === undefined || v.eid === null ? '' : v.eid), 10);
+      } else {
+        eid = parseInt(String(v === undefined || v === null ? '' : v), 10);
+      }
+      if (!(nid > 0)) { nid = 0; }
+      if (!(eid > 0)) { eid = 0; }
+      if (eid > 0) { EID = eid; }
+      if (nid > 0) {
+        HWID = nid;
+        if (WID !== nid) {
+          WID = nid;
+          bridgeLog('window id ' + WID + ' (ohos=' + nid + ', electron=' + EID + ')');
+          try { report(true); } catch (eRep0) {}
+        }
+      }
+    }
+
+    // 查询本窗口的系统窗口 id（IPC → 主进程 BrowserWindow.getWindowId()）。
+    // 450ms 内不重复发起；HWID 已解析后不再查询。
+    function queryWindowId(force) {
+      if (HWID > 0 || widQuerying) { return; }
+      var now = Date.now();
+      if (!force && (now - widLastQueryAt) < 450) { return; }
+      widLastQueryAt = now;
+      widQuerying = true;
       try {
         var eWid = require('electron');
-        if (eWid && eWid.ipcRenderer && typeof eWid.ipcRenderer.invoke === 'function') {
-          eWid.ipcRenderer.invoke('bpc/windowId').then(function (v) {
-            var nid = 0;
-            var eid = 0;
-            if (v && typeof v === 'object') {
-              nid = parseInt(String(v.wid === undefined || v.wid === null ? '' : v.wid), 10);
-              eid = parseInt(String(v.eid === undefined || v.eid === null ? '' : v.eid), 10);
-            } else {
-              // 兼容旧版 IPC（仅返回 Electron id）
-              eid = parseInt(String(v === undefined || v === null ? '' : v), 10);
-            }
-            if (!(nid > 0)) { nid = 0; }
-            if (!(eid > 0)) { eid = 0; }
-            EID = eid;
-            WID = nid > 0 ? nid : eid;
-            if (WID > 0) {
-              bridgeLog('window id ' + WID + ' (ohos=' + nid + ', electron=' + eid + ')');
-              try { report(true); } catch (eRep0) {}
-            }
-          }).catch(function () {});
+        if (!(eWid && eWid.ipcRenderer && typeof eWid.ipcRenderer.invoke === 'function')) {
+          widQuerying = false;
+          return;
         }
-      } catch (eWid) {}
-    })();
+        eWid.ipcRenderer.invoke('bpc/windowId').then(function (v) {
+          widQuerying = false;
+          applyWindowId(v);
+        }).catch(function () {
+          widQuerying = false;
+        });
+      } catch (eWid) {
+        widQuerying = false;
+      }
+    }
+
+    // 启动时查一次：主窗此时 Ability 已注册，通常立即成功；预热播放窗 Ability 尚未创建，
+    // 返回 -1 属正常，等视频挂钩 / 页面可见 / 聚焦时再查。
+    queryWindowId(true);
+    try {
+      document.addEventListener('visibilitychange', function () {
+        try {
+          if (document.visibilityState === 'visible') { queryWindowId(false); }
+        } catch (eV) {}
+      });
+      window.addEventListener('focus', function () { queryWindowId(false); });
+    } catch (eEvt) {}
 
     function envQuery() {
       var href = '', title = '', frames = 0;
@@ -330,6 +375,8 @@
     function report(force) {
       var v = hooked;
       if (!v) { return; }
+      // feat(avsession-v4): 已挂钩但没有窗口 id（预热窗 Ability 可能刚创建）→ 重查。
+      if (HWID === 0) { try { queryWindowId(false); } catch (eQw) {} }
       var now = Date.now();
       var paused = false;
       try { paused = !!(v.paused || v.ended); } catch (eP) {}

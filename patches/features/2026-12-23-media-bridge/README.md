@@ -1,4 +1,4 @@
-# feat(media-bridge v3) — preload 媒体桥（AVSession 播控，2026-12-23）
+# feat(media-bridge v4) — preload 媒体桥（AVSession 播控，2026-12-23）
 
 ## 背景
 
@@ -13,7 +13,7 @@ P2-1（AVSession 媒体播控）里，壳层新写的 `web_engine/src/main/ets/a
 
 | 文件 | 大小 | 作用 |
 |---|---|---|
-| `media-bridge-snippet.js` | 30,488 B（v3，2026-12-23 第三轮） | 追加到 `main/assets/bili-preload.js` 末尾的 IIFE（`__biliMediaBridgeV2` 幂等标记，沿用 v2 名字免重复注入）；v3 状态体带 `wid`（本窗口 **OHOS 系统窗口 id**，经 `bpc/windowId` 的 `wid=BrowserWindow.getWindowId()` 取得）与 `eid`（Electron `win.id`，仅诊断）；用于播控卡片唤起播放窗与关窗释放 |
+| `media-bridge-snippet.js` | 32,707 B（v4，2026-12-23 第四轮） | 追加到 `main/assets/bili-preload.js` 末尾的 IIFE（`__biliMediaBridgeV2` 幂等标记，沿用 v2 名字免重复注入）；v4 状态体带 `wid`（本窗口 **OHOS 系统窗口 id**，经 `bpc/windowId` 的 `wid=BrowserWindow.getWindowId()` 取得；**未解析时保持 0，不用 eid 顶替**）与 `eid`（Electron `win.id`，仅诊断）；启动/视频挂钩/visibilitychange/focus 时重查窗口 id；用于播控卡片唤起播放窗与关窗释放 |
 | `patch.json` | 229 B | `{"mode":"append","inner":"main/assets/bili-preload.js","new":"media-bridge-snippet.js",...}` |
 | `README.md` | 本文件 | 说明与验证记录 |
 
@@ -32,7 +32,7 @@ python3 patches/apply_patch.py patches/features/2026-12-23-sendkey
 
 - 两个补丁相互独立、顺序不限；**`next/prev` 想走真实按键需要 `sendkey` 补丁**（否则回退点击播放器按钮）。
 - 备份会生成在 asar 同目录（`<asar>.bak-<md5前8>`）：**必须立即移出 resfile**，否则会被打进 HAP。
-- 子任务期间**没有改仓库 `app.asar`**（应用测试都在 `/tmp` 副本上做）；随后主对话已按本节顺序应用本补丁与 sendkey 并构建 HAP。**第三轮（v3）构建**：从基线 `app.asar.bak-ebedae32` 重放 media-bridge v3（preload 35,354→65,842 B）+ sendkey v3（index.js 3,134,384→3,135,962 B），asar 79,102,085 B / md5 `7b0290b5c146ab3d23af83460bca3118` / sha256 `ac54f02459320d3d91b02a1db843197bd7e7a2f9a2042283ac5fefdcc4ab6db3`；signed HAP 310,160,668 B（sha256 `8cae3da2…`）。历史：第一轮 asar 79,098,737 B / md5 `af78193b…` / HAP 310,122,696 B；第二轮 asar 79,100,486 B / md5 `ac2e161f…` / HAP 310,144,656 B。补丁内日期标记统一为 2026-12-23（首次临时版为 12-24，备份 `/tmp/bpc-backups/` 可查）。详见 `docs/sessions/2026-12-23-p2-1-avsession.md` §五、§九、§十。
+- 子任务期间**没有改仓库 `app.asar`**（应用测试都在 `/tmp` 副本上做）；随后主对话已按本节顺序应用本补丁与 sendkey 并构建 HAP。**第四轮（v4）构建**：从基线 `app.asar.bak-ebedae32` 重放 media-bridge v4（preload 35,354→68,061 B）+ sendkey v3（index.js 3,134,384→3,135,962 B），asar 79,104,304 B / md5 `4d6145567c23f59c764f1e7af1aa7301` / sha256 `d431faaebd843b1a6ba1fe180ed0ce5fc5af8c5cfa916cba79548157009e21ad`；signed HAP 310,154,713 B（sha256 `4c09a94f…`）。历史：第三轮 asar 79,102,085 B / md5 `7b0290b5…` / HAP 310,160,668 B（最小化点卡片闪退，原因是 v3 在 `getWindowId()` 返回 -1 时用 eid 兜底）；第一轮 asar 79,098,737 B / md5 `af78193b…` / HAP 310,122,696 B；第二轮 asar 79,100,486 B / md5 `ac2e161f…` / HAP 310,144,656 B。补丁内日期标记统一为 2026-12-23（首次临时版为 12-24，备份 `/tmp/bpc-backups/` 可查）。详见 `docs/sessions/2026-12-23-p2-1-avsession.md` §五、§九、§十、§十一。
 
 ## 协议（与 `MediaSessionAdapter.ets` 对齐）
 

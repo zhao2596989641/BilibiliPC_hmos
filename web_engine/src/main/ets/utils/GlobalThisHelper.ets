@@ -124,4 +124,14 @@ export class GlobalThisHelper {
     return records.peek();
   }
 
+  // 该窗口键是否属于已创建并活跃过的 Ability（窗口 stage 收到过 ACTIVE 且尚未销毁）。
+  // 用于播控卡片启动时校验 bpcTargetWindow，避免把不存在的实例键交给系统。
+  public static hasActiveBrowserId(xcomponentId: string): boolean {
+    if (GlobalThisHelper.global.getObject(ACTIVE_BROWSER_IDS) === undefined) {
+      return false;
+    }
+    let records = GlobalThisHelper.global.getObject(ACTIVE_BROWSER_IDS) as StringStack;
+    return records.contains(xcomponentId);
+  }
+
 }

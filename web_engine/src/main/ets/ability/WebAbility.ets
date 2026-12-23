@@ -125,6 +125,7 @@ export class WebAbility extends WebBaseAbility {
         if (event === window.WindowStageEventType.ACTIVE) {
           if (!GlobalThisHelper.isWebappWindow(this.xcomponentId)) {
             GlobalThisHelper.pushActiveBrowserId(this.xcomponentId);
+            LogUtil.info(TAG, `[ohoswindow] stage ACTIVE -> active browser id ${this.xcomponentId}`);
           }
           const widgetId = Number(this.xcomponentId.substring(ConfigData.WINDOW_PREFIX.length));
           if (Inject.getOrCreate(AppWindowAdapter).isHiddenWindow(widgetId)) {

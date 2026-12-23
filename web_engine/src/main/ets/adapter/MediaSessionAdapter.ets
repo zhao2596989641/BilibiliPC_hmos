@@ -144,6 +144,7 @@ export class MediaSessionAdapter extends BaseAdapter {
   private hiddenPlayerWindowId: number = 0;
   private launchAbilitySet: boolean = false;
   private launchAbilityWindowId: number = -1;
+  private launchAbilityKnown: boolean = false;
   // AVSession 调用节流缓存——原实现每 status(约1次/秒)全量调用系统 API,
   // 导致 AVSession 服务 "SetAVPlaybackState in syncExecutor timeout" 频发。
   private lastMetaSig: string = '';
@@ -276,6 +277,20 @@ export class MediaSessionAdapter extends BaseAdapter {
     return rawWid;
   }
 
+  // 该窗口键是否对应一个已注册的 ArkTS Ability（AppWindowAdapter 的校验口径）。
+  // 只有已注册的窗口键才能写进 bpcTargetWindow：不存在的键会让系统新建 Ability，
+  // 并弹出 AbilityIdController 队列里的残留实例键 → 重复窗口 id → 崩溃（第三轮事故）。
+  private isKnownWindowKey(wid: number): boolean {
+    if (!(wid > 0)) {
+      return false;
+    }
+    try {
+      return Inject.getOrCreate(AbilityManager).getProxy(wid) !== undefined;
+    } catch (eKnown) {
+      return false;
+    }
+  }
+
   // 设置/刷新 launch ability——播控卡片点击时唤起"当前播放窗"（而不是 second-instance 拉起主窗）。
   // want 带 bpcLaunchTarget='player'：WebAbility.onNewWant 识别后调 focusPlayerWindowOnLaunch()
   // 激活播放窗并跳过 second-instance。
@@ -291,7 +306,9 @@ export class MediaSessionAdapter extends BaseAdapter {
       return;
     }
     const wid: number = this.activePlayerWindowId;
-    if (this.launchAbilitySet && this.launchAbilityWindowId === wid) {
+    const widKnown: boolean = this.isKnownWindowKey(wid);
+    if (this.launchAbilitySet && this.launchAbilityWindowId === wid &&
+      this.launchAbilityKnown === widKnown) {
       return;
     }
     try {
@@ -299,7 +316,9 @@ export class MediaSessionAdapter extends BaseAdapter {
         bundleName: this.selfBundleName(),
         abilityName: 'EntryAbility'
       };
-      if (wid > 0) {
+      // 只有"窗口键已注册"才带目标参数；否则维持普通启动（主窗），绝不发不存在的窗口键。
+      const usePlayer: boolean = wid > 0 && widKnown;
+      if (usePlayer) {
         target.parameters = {
           'bpcLaunchTarget': 'player',
           'bpcTargetWindow': ConfigData.WINDOW_PREFIX + wid
@@ -314,9 +333,10 @@ export class MediaSessionAdapter extends BaseAdapter {
       await this.session.setLaunchAbility(agent);
       this.launchAbilitySet = true;
       this.launchAbilityWindowId = wid;
-      LogUtil.info(TAG, `setLaunchAbility ok (playerWid=${wid}, ` +
-        `bpcLaunchTarget=${wid > 0 ? 'player' : 'none'}, ` +
-        `bpcTargetWindow=${wid > 0 ? (ConfigData.WINDOW_PREFIX + wid) : 'none'})`);
+      this.launchAbilityKnown = widKnown;
+      LogUtil.info(TAG, `setLaunchAbility ok (playerWid=${wid}, known=${widKnown}, ` +
+        `bpcLaunchTarget=${usePlayer ? 'player' : 'none'}, ` +
+        `bpcTargetWindow=${usePlayer ? (ConfigData.WINDOW_PREFIX + wid) : 'none'})`);
     } catch (err) {
       LogUtil.error(TAG, 'setLaunchAbility failed: ' + JSON.stringify(err));
     }
@@ -338,6 +358,11 @@ export class MediaSessionAdapter extends BaseAdapter {
   focusPlayerWindowOnLaunch(): boolean {
     const wid: number = this.activePlayerWindowId;
     if (wid <= 0) {
+      return false;
+    }
+    if (!this.isKnownWindowKey(wid)) {
+      // 窗口 id 尚未映射/对应 Ability 不存在：退回默认启动（可能是主窗），绝不激活不存在的窗口。
+      LogUtil.warn(TAG, `session card launch -> player window id=${wid} has no ArkTS proxy, fallback`);
       return false;
     }
     // 立即拉一次；系统在 onNewWant 之后仍可能把主窗提到前台（第二轮实测约 5ms 后主窗
