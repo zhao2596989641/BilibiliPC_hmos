@@ -3,7 +3,10 @@
 // 供 preload 媒体桥的 next/prev 命令调用：webContents.sendInputEvent 注入 [ / ] 键，
 // 与用户物理按压等价（页面合成 KeyboardEvent 不被 B 站播放器接受）。
 require("electron").ipcMain.handle('window/sendKey',(r,e)=>{try{const wc=r.sender;const k=(e&&e.key)||'[';try{wc.focus()}catch(_e0){}wc.sendInputEvent({type:'keyDown',keyCode:k});wc.sendInputEvent({type:'char',keyCode:k});wc.sendInputEvent({type:'keyUp',keyCode:k});}catch(_e1){}return 'ok'});
-// ===== feat(avsession-v2, 2026-12-23): bpc/windowId IPC =====
-// 供 preload 媒体桥查询本窗口的 Electron 窗口 id（= ArkTS AppWindowAdapter 的窗口 id）：
-// 播控卡片点击时据此唤起播放窗，播放窗关闭时据此释放播控中心内容。
-require("electron").ipcMain.handle('bpc/windowId',(e)=>{try{const w=require("electron").BrowserWindow.fromWebContents(e.sender);return (w&&typeof w.id==='number')?w.id:0}catch(_e){return 0}});
+// ===== feat(avsession-v3, 2026-12-23): bpc/windowId IPC =====
+// 供 preload 媒体桥查询本窗口标识，用于播控卡片唤起播放窗与关窗释放播控。
+// 注意：Electron 的 BrowserWindow.id（weak_map_id，1,2,…）与 ArkTS AppWindowAdapter 的窗口键
+// （browserN，如 browser4）不同源；OHOS 专有的 BrowserWindow.getWindowId() 返回系统窗口 id
+// （ArkTS window.getWindowProperties().id，如 611），由 ArkTS 侧通过 AbilityManager 映射成 browserN。
+// 因此这里同时返回 { eid: Electron id, wid: 系统窗口 id }，preload 优先用 wid。
+require("electron").ipcMain.handle('bpc/windowId',(e)=>{try{const w=require("electron").BrowserWindow.fromWebContents(e.sender);if(!w)return {eid:0,wid:0};let nid=0;try{if(typeof w.getWindowId==='function')nid=Number(w.getWindowId())}catch(_e1){}if(!isFinite(nid)||nid<0)nid=0;return {eid:(typeof w.id==='number')?w.id:0,wid:nid}}catch(_e){return {eid:0,wid:0}}});

@@ -1,11 +1,11 @@
 # STATUS · bilibili_PC 当前状态（唯一真相源）
 
-> 最后更新：**2026-12-23 16:4x**（Phase 2：P2-1 第一轮验收：标题/进度/控制/hover/回归通过；**第二轮修复已构建待验收**：封面、卡片点击唤起播放窗、关播放窗释放播控；性能两项入 P3 优化专题待办）
+> 最后更新：**2026-12-23 17:1x**（Phase 2：P2-1 第二轮验收：**封面通过**、播控控制/hover/回归通过；**播控窗最小化时点卡片仍拉主窗、关播放窗未释放播控** → 第三轮已修（窗口 id 映射 + bpcTargetWindow 实例路由 + 最小化 restore + 延迟兜底）并构建 **待验收**；冷启动/首个播放页慢不一定仅安装后首次，已更正 P3-0a/P3-0b 记录）
 > 修改规则：动过工程/版本/决策后立即更新本文件；过程细节放 `sessions/`。
 
 ## 一、当前阶段
 
-**Phase 0 ✅ 完成**。**Phase 1 ✅ Go**（2026-12-23）：上游 v1.21.2-1 asar + `fix(window-replace v1)`；真机验证 **启动、登录（立即刷新）、首页、点视频、播放、全屏、小窗** 通过；**暂停几分钟恢复 / 前后台切换仍待主人验收**（不阻塞）。7 个 `.node` 静态检查：全为 N-API、无 OHOS/arm64 版本但条件加载（启动未见异常）。报告：[PHASE1-GoNoGo.md](reports/PHASE1-GoNoGo.md)。**Phase 2（壳功能重建）进行中**：P2-X 旧壳 477 处补丁分类清单完成（`docs/reports/PHASE2-shell-feature-inventory.md`）；P2-0 `feat(is-ohos v1)` 主人回归通过；**P2-1 AVSession/媒体播控** 按“精简重建”落地（新 ArkTS `MediaSessionAdapter.ets` + preload 媒体桥 + `window/sendKey`/`bpc/windowId` IPC）。第一轮真机验收（2026-12-23）：标题/进度/播放暂停/上一集下一集/±15s/拖条/hover/回归 **通过**；发现封面不显示、点卡片总拉主窗、关播放窗未释放播控 → **第二轮已修复并构建，待主人验收**。冷启动慢、安装后首次点视频黑屏十余秒两项记入 Phase 3 优化专题待办（`docs/TASKS.md` P3-0a/P3-0b）。
+**Phase 0 ✅ 完成**。**Phase 1 ✅ Go**（2026-12-23）：上游 v1.21.2-1 asar + `fix(window-replace v1)`；真机验证 **启动、登录（立即刷新）、首页、点视频、播放、全屏、小窗** 通过；**暂停几分钟恢复 / 前后台切换仍待主人验收**（不阻塞）。7 个 `.node` 静态检查：全为 N-API、无 OHOS/arm64 版本但条件加载（启动未见异常）。报告：[PHASE1-GoNoGo.md](reports/PHASE1-GoNoGo.md)。**Phase 2（壳功能重建）进行中**：P2-X 旧壳 477 处补丁分类清单完成（`docs/reports/PHASE2-shell-feature-inventory.md`）；P2-0 `feat(is-ohos v1)` 主人回归通过；**P2-1 AVSession/媒体播控** 按“精简重建”落地（新 ArkTS `MediaSessionAdapter.ets` + preload 媒体桥 + `window/sendKey`/`bpc/windowId` IPC）。第一轮验收：标题/进度/播放暂停/上一集下一集/±15s/拖条/hover/回归 **通过**。第二轮验收：**封面显示通过**、其他正常；但**播放窗最小化时点卡片仍唤起主窗**（非最小化正常）、**关播放窗未释放播控** → 日志定位为三个窗口 id 不同源（Electron `win.id`=2 / CPF 窗口键 `browser4` / OHOS 系统窗口 id=611）且卡片启动未指定实例键；**第三轮修复已构建，待主人验收**（详见 `docs/sessions/2026-12-23-p2-1-avsession.md` §十）。冷启动慢、首个播放页黑屏十余秒两项记入 Phase 3 优化专题待办（`docs/TASKS.md` P3-0a/P3-0b）；主人观察安装新版后启动约 **5s**（比上次 8.3s 快），"仅安装后首次"假设不成立。
 
 ## 二、核心事实
 
@@ -26,8 +26,8 @@
 | 构建（signed，Phase 1） | `devecocli build --product default --build-mode debug` 成功（55.7s）；`electron-default-signed.hap` **310,008,674 B**（sha256 待记）；HAP 内 `resources/resfile/resources/app.asar` sha256 = `33e69726…`；`hap-sign-tool verify-app` 通过 |
 | 签名 | 已配置（主人 2026-12-22 在 DevEco 自动签名，写回 `build-profile.json5` 的 signingConfigs；材料在 `~/.ohos/config/default_bilibili_PC*.{p12,p7b,cer}`，不入库） |
 | 签名构建 | `electron-default-signed.hap` 220,399,091 B（sha256 `6685aae3…`）；`hap-sign-tool verify-app` → `hap verify successed!`；profile: debug / bundle-name `com.lyldeer.bilibiliPC` |
-| 设备验证 | Phase 0：✅ 默认 app 启动/加载网页正常。Phase 1（v1.21.2-1 asar）：✅ 启动/登录（修复后立即刷新）/首页/播放/全屏/小窗。Phase 2：P2-0 `feat(is-ohos v1)` 主人回归通过（2026-12-23：启动/登录/首页/播放/全屏/小窗无回归，三键/主题/托盘/阴影未见异常）；P2-1 播控待验收 |
-| 当前构建（P2-1 第二轮） | resfile `app.asar` = 上游 v1.21.2-1 + `fix(window-replace v1)`（main/app.js）+ `feat(is-ohos v1)`（index.js）+ `feat(media-bridge v2)`（main/assets/bili-preload.js 末尾追加 29,390 B → 64,744 B，含窗口 id）+ `feat(sendkey v1)` + `bpc/windowId` IPC（index.js 末尾共 +1,077 B）；相对上游仍仅 **3 个文件**变化（index.js / main/app.js / main/assets/bili-preload.js）；md5 `ac2e161fda3062ba9efb3e5a8cacd077` / sha256 `9101157f4e958761ef919a7d2f022e59e7ffbf9ba4b879b969e7c93017777a62` / 79,100,486 B；signed HAP `electron-default-signed.hap` **310,144,656 B（sha256 `d5a01018ebb54e50d1a0ae1592e787f7c83d8bd8878f0966f6d1ffd2af5da44b`），HAP 内 asar 已核对；补丁备份在 `/tmp/bpc-backups/`（临时，含第一轮 asar `af78193b…`）；上游原包备份 `/tmp/app.asar.upstream-v1.21.2-1`；记录见 `vendor/asar/v1.21.2-1/manifest.json` 的 `local_build` |
+| 设备验证 | Phase 0：✅ 默认 app 启动/加载网页正常。Phase 1（v1.21.2-1 asar）：✅ 启动/登录（修复后立即刷新）/首页/播放/全屏/小窗。Phase 2：P2-0 `feat(is-ohos v1)` 回归通过（2026-12-23）；P2-1 第一轮：标题/进度/控制/hover/回归通过；第二轮：封面通过，**最小化点卡片拉主窗、关播放窗未释放播控** → 第三轮修复待验收 |
+| 当前构建（P2-1 第三轮） | resfile `app.asar` = 上游 v1.21.2-1 + `fix(window-replace v1)`（main/app.js）+ `feat(is-ohos v1)`（index.js）+ `feat(media-bridge v3)`（main/assets/bili-preload.js 末尾追加 30,488 B → 65,842 B，状态带系统窗口 id `wid` + Electron id `eid`）+ `feat(sendkey v1)` + `bpc/windowId` IPC（index.js 末尾共 +1,578 B，返回 `{eid,wid}`）；相对上游仍仅 **3 个文件**变化（index.js / main/app.js / main/assets/bili-preload.js）；md5 `7b0290b5c146ab3d23af83460bca3118` / sha256 `ac54f02459320d3d91b02a1db843197bd7e7a2f9a2042283ac5fefdcc4ab6db3` / 79,102,085 B；signed HAP `electron-default-signed.hap` **310,160,668 B（sha256 `8cae3da2f79d68bddb0b42f5089c17ddd497d7733cb0ef2622bf3cf328cf11f2`），HAP 内 asar 已核对、无 `.bak`；补丁备份在 `/tmp/bpc-backups/`（临时，含第二轮 asar `ac2e161f…`、第一轮 `af78193b…`、基线 `ebedae32…`）；上游原包备份 `/tmp/app.asar.upstream-v1.21.2-1`；记录见 `vendor/asar/v1.21.2-1/manifest.json` 的 `local_build` |
 | git | 本地 `main` 已推送远端 `gitcode`：`git@gitcode.com:zhao2596989641/BilibiliPC_hmos.git` |
 | 旧仓库 | `../bilibili-electron-HarmonyOS`（根迁移提交 `c3b0b5a`，已推 gitcode；旧内容完整保留） |
 
@@ -48,7 +48,8 @@
 - [x] **登录后状态不刷新**：已修复（`fix(window-replace v1)`），主人 2026-12-23 验证通过；
 - [ ] **待验收 P1**：暂停几分钟后恢复播放、切后台/回前台（不阻塞；可与 P2-1 一起测）。
 - [x] **P2-1 第一轮验收（2026-12-23 主人）**：标题/进度显示正确；播放/暂停、上一集/下一集、±15s、拖条正常；点卡片能拉起应用（但拉的是主窗）；hover 预览不串台；启动/登录/首页/播放/全屏/小窗回归正常。
-- [ ] **待验收 P2-1 第二轮**：① 封面显示（播控卡片 16:9 图）；② 播放窗未关闭时点播控卡片 → **唤起播放窗**（焦点/非焦点/最小化），不再拉主窗；③ 关闭播放窗（点播放窗的关闭）→ 播控中心内容释放（卡片消失/清空）；重新打开视频后恢复；④ 换视频/切集标题封面刷新。当前 HAP **310,144,656 B**（asar md5 `ac2e161fda3062ba9efb3e5a8cacd077` / sha256 `9101157f4e958761ef919a7d2f022e59e7ffbf9ba4b879b969e7c93017777a62` / 79,100,486 B）。
+- [x] **P2-1 第二轮验收（2026-12-23 主人）**：封面显示正常；标题/进度/控制/hover/回归无问题；**播放窗在前台（非最小化，无论焦点）点卡片可唤起播放窗**；**最小化时点卡片唤起主窗**（未过）；**关播放窗未释放播控**（未过，主人：量力而行）。
+- [ ] **待验收 P2-1 第三轮**：① 播放窗**最小化**后点播控卡片 → 播放窗恢复并到前台（不再拉主窗）；非最小化（焦点/非焦点）仍正常；② 关闭播放窗 → 播控中心内容释放（卡片消失/清空），重开播放窗/视频后恢复；③ 封面/标题/进度/控制/hover/回归无退化。当前 HAP **310,160,668 B**（asar md5 `7b0290b5c146ab3d23af83460bca3118` / sha256 `ac54f02459320d3d91b02a1db843197bd7e7a2f9a2042283ac5fefdcc4ab6db3` / 79,102,085 B）。日志关键字见 session §10.5。
 - 安装命令（同签名覆盖安装即可）：
   ```bash
   hdc install -r "/storage/Users/currentUser/Documents/codes/bilibili_hmos/codes/bilibili_PC/electron/build/default/outputs/default/electron-default-signed.hap"
@@ -76,7 +77,7 @@ Phase 1（✅ Go，2026-12-23）：
 Phase 2（开始）：
 - [x] P2-X 旧壳 **477** 处补丁分类迁移表 + 官方 v40 壳差距清单：[docs/reports/PHASE2-shell-feature-inventory.md](reports/PHASE2-shell-feature-inventory.md)；
 - [x] P2-0 `feat(is-ohos v1)`：已打并构建；主人 2026-12-23 回归通过（启动/登录/首页/播放/全屏/小窗无回归；三键/主题/托盘/阴影未见异常）；
-- [~] P2-1 AVSession/媒体播控：**精简重建**已落地；第一轮验收通过主要播控能力，第二轮修复（2026-12-23）已构建待验收——新 `web_engine/src/main/ets/adapter/MediaSessionAdapter.ets`（AVSession 会话/命令/元数据/封面 + 本地 HTTP 媒体桥 keep-alive/长轮询；封面新增 `api:` 源调 view/live 接口取图；播控卡片唤起播放窗/关窗释放）；`patches/features/2026-12-23-media-bridge/`（preload 追加 29,390 B v2 桥段，状态带 `wid`）；`patches/features/2026-12-23-sendkey/`（index.js 末尾 `window/sendKey` + `bpc/windowId`）；`AppWindowAdapter` hideWindow/closeWindow/showWindow 通知转译层；`WebAbility.onNewWant` 识别 `bpcLaunchTarget=player`；`patches/apply_patch.py` 新增 append 模式；详见 `docs/sessions/2026-12-23-p2-1-avsession.md`；
+- [~] P2-1 AVSession/媒体播控：**精简重建**已落地；第一轮通过主要播控能力，第二轮封面通过、卡片最小化/关窗释放未过，**第三轮修复已构建待验收**——新 `web_engine/src/main/ets/adapter/MediaSessionAdapter.ets`（AVSession 会话/命令/元数据/封面 + 本地 HTTP 媒体桥 keep-alive/长轮询；封面 `api:` 源调 view/live 接口取图；`resolveWindowKey` 把系统窗口 id 映射成 `browserN`；卡片 want 带 `bpcLaunchTarget=player`+`bpcTargetWindow=browserN`；`onWindowHidden/onWindowShown` 关窗释放/重开恢复）；`patches/features/2026-12-23-media-bridge/`（preload 追加 30,488 B v3 桥段，状态带 `wid`/`eid`）；`patches/features/2026-12-23-sendkey/`（index.js 末尾 `window/sendKey` + `bpc/windowId` 返回 `{eid,wid}`）；`AppWindowAdapter` hideWindow/closeWindow/showWindow 通知转译层 + `activateWindow` 最小化先 `restore`；`WebAbility.onNewWant` 识别 `bpcLaunchTarget=player`；`WebAbilityStage.onAcceptWant` 识别 `bpcTargetWindow` 返回实例键；`patches/apply_patch.py` 新增 append 模式；详见 `docs/sessions/2026-12-23-p2-1-avsession.md`；
 - [ ] P2-2 接续/分享（先验证 v40 自带 ShareAdapter/ContinueAbility，再补定制）；
 - [ ] P2-3 剪贴板/截图/快捷栏/弹窗；
 - [ ] P2-4 窗口/三键/托盘/主题/深色开屏/preload 注入；

@@ -1,5 +1,5 @@
 
-// ===== feat(media-bridge v2, 2026-12-23): AVSession 媒体桥（P2-1 精简版 + 窗口 id） =====
+// ===== feat(media-bridge v3, 2026-12-23): AVSession 媒体桥（P2-1 精简版 + 系统窗口 id） =====
 // 追加到上游 main/assets/bili-preload.js 末尾（patches/apply_patch.py 的 append 模式）。
 // 只做三件事，协议对端为 ArkTS MediaSessionAdapter（127.0.0.1:23333，按 appIndex*10 分段）：
 //   1) 状态上报：video 事件（play/pause/seeked/durationchange）强制上报 + 1s 主循环按
@@ -8,9 +8,12 @@
 //      seek:<秒> / forward15 / backward15 / next / prev；next/prev 优先经主进程
 //      window/sendKey 注入真实按键（失败回退点击播放器按钮）。
 //   3) 诊断探针：GET /probe?event=..（bridgeport / hello / hooked / found / diag / exec / httperr）。
-// v2: 状态里带 wid（本窗口 Electron 窗口 id，经主进程 bpc/windowId 查得）——ArkTS 用它做
-//     「播控卡片点击唤起播放窗」与「关窗释放播控内容」；封面改为壳层按 bvid/直播号调接口取图
-//     （网页侧实测从不上报封面，见旧项目 2026-10-18 记录）。
+// v2: 状态里带 wid ——ArkTS 用它做「播控卡片点击唤起播放窗」与「关窗释放播控内容」；
+//     封面改为壳层按 bvid/直播号调接口取图（网页侧实测从不上报封面，见旧项目 2026-10-18 记录）。
+// v3: wid 改报 OHOS 系统窗口 id（BrowserWindow.getWindowId() → ArkTS window.getWindowProperties().id，
+//     如 611），另带 eid=Electron weak_map_id 供诊断。v2 报的 Electron win.id（如 2）与 ArkTS
+//     AppWindowAdapter 的窗口键 browserN（如 browser4）不同源，导致卡片唤起失败/关窗不释放；
+//     ArkTS 侧用 AbilityManager 把系统窗口 id 映射成 browserN。
 // 运行环境：preload（sandbox:false），require('http')/require('fs')/require('electron') 可用；
 // 不依赖 Node 的字节缓冲对象（字节数用 TextEncoder）。
 // 不包含旧壳的播放自愈、隐藏暂停、平板暂停、分享、快捷栏、托盘、开屏、装饰、小窗、未读、通知、下载等旧功能。
@@ -130,19 +133,33 @@
         return Math.random().toString(36).slice(2, 8) + '.' + Date.now().toString(36).slice(-4);
       } catch (eIid) { return 'anon'; }
     })();
-    // feat(avsession-v2): 本窗口的 Electron 窗口 id（ArkTS 侧 AppWindowAdapter 的窗口 id 同源）。
-    // 由 index.js 末尾补丁注册的 bpc/windowId IPC 返回（BrowserWindow.fromWebContents(sender).id）。
+    // feat(avsession-v3): 本窗口的 OHOS 系统窗口 id（BrowserWindow.getWindowId() → ArkTS
+    // window.getWindowProperties().id，如 611）；EID 是 Electron weak_map_id（如 2），仅诊断。
+    // v2 误用 Electron win.id 当 ArkTS 窗口键（browserN），两者不同源，已废弃。
+    // 由 index.js 末尾补丁注册的 bpc/windowId IPC 返回 { eid, wid }。
     // 异步拿；拿到后立刻补报一次（若有已挂钩视频），避免首个 status 带 0 后要等节流周期。
     var WID = 0;
+    var EID = 0;
     (function () {
       try {
         var eWid = require('electron');
         if (eWid && eWid.ipcRenderer && typeof eWid.ipcRenderer.invoke === 'function') {
           eWid.ipcRenderer.invoke('bpc/windowId').then(function (v) {
-            var n = parseInt(String(v === undefined || v === null ? '' : v), 10);
-            if (n > 0) {
-              WID = n;
-              bridgeLog('window id ' + n);
+            var nid = 0;
+            var eid = 0;
+            if (v && typeof v === 'object') {
+              nid = parseInt(String(v.wid === undefined || v.wid === null ? '' : v.wid), 10);
+              eid = parseInt(String(v.eid === undefined || v.eid === null ? '' : v.eid), 10);
+            } else {
+              // 兼容旧版 IPC（仅返回 Electron id）
+              eid = parseInt(String(v === undefined || v === null ? '' : v), 10);
+            }
+            if (!(nid > 0)) { nid = 0; }
+            if (!(eid > 0)) { eid = 0; }
+            EID = eid;
+            WID = nid > 0 ? nid : eid;
+            if (WID > 0) {
+              bridgeLog('window id ' + WID + ' (ohos=' + nid + ', electron=' + eid + ')');
               try { report(true); } catch (eRep0) {}
             }
           }).catch(function () {});
@@ -376,6 +393,7 @@
       var body = JSON.stringify({
         iid: IID,
         wid: WID,
+        eid: EID,
         title: msTitle || pageTitle(),
         artist: '哔哩哔哩',
         cover: cover || '',

@@ -1,4 +1,4 @@
-# feat(sendkey v1) — `window/sendKey` IPC（播控上一集/下一集注入真实按键，2026-12-23）
+# feat(sendkey v1) — `window/sendKey` + `bpc/windowId` IPC（播控上一集/下一集 + 窗口标识，2026-12-23）
 
 ## 背景
 
@@ -27,7 +27,7 @@ require("electron").ipcMain.handle('window/sendKey',(r,e)=>{try{const wc=r.sende
 
 | 文件 | 大小 | 作用 |
 |---|---|---|
-| `new.txt` | 1,077 B | 追加到 `index.js` 末尾的文本：`window/sendKey` + 2026-12-23 第二轮新增 `bpc/windowId`（返回 `BrowserWindow.fromWebContents(sender).id`，供 preload 媒体桥上报告知窗口 id） |
+| `new.txt` | 1,568 B（2026-12-23 第三轮） | 追加到 `index.js` 末尾的文本：`window/sendKey` + `bpc/windowId`（返回 `{eid, wid}`：`eid=BrowserWindow.fromWebContents(sender).id`（Electron weak_map_id），`wid=BrowserWindow.getWindowId()`（CPF OHOS 专有，返回 OHOS 系统窗口 id，供 ArkTS `AbilityManager` 映射成窗口键 `browserN`）） |
 | `patch.json` | 218 B | `{"mode":"append","inner":"index.js","new":"new.txt",...}` |
 | `README.md` | 本文件 | 说明与验证记录 |
 
@@ -44,6 +44,8 @@ python3 patches/apply_patch.py patches/features/2026-12-23-sendkey
 - 本任务未修改仓库 `app.asar`；验证在 `/tmp` 副本上进行。
 
 ## 验证记录（2026-12-23，`/tmp` 副本，仓库 asar 未动；随后主对话已应用并构建，见 `docs/sessions/2026-12-23-p2-1-avsession.md` §五）
+
+> 第三轮（v3，2026-12-23 17:1x）：**`bpc/windowId` 从"只返回 Electron `win.id`"改为返回 `{eid, wid}`**。第二轮把 `win.id`（弱引用表 id，播放窗=2）当作 ArkTS 窗口键（`browserN`，播放窗=4）使用，导致 `activateWindow(2)/restore(2)` 找不到窗口、`onWindowHidden(4)` 对不上；`wid` 改取 OHOS `BrowserWindow.getWindowId()`（系统窗口 id，播放窗=611），由 `MediaSessionAdapter.resolveWindowKey()` 用 `AbilityManager.getWindowIdByOriginWindow` 映射回 `browser4`。相关代码注释与 `new.txt` 大小已更新；第三轮 asar md5 `7b0290b5c146ab3d23af83460bca3118` / HAP 310,160,668 B，详见 session §十。
 
 - `node --check`：`new.txt` 复制为 `.js` 后通过（Node 对 `.txt` 扩展名不识别）。
 - `/tmp` 拼接：`index.js` 3,134,394 + 602 = 3,134,996 B → `node --check` OK。

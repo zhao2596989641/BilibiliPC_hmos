@@ -1,4 +1,4 @@
-# feat(media-bridge v1) — preload 媒体桥（AVSession 播控，2026-12-23）
+# feat(media-bridge v3) — preload 媒体桥（AVSession 播控，2026-12-23）
 
 ## 背景
 
@@ -13,7 +13,7 @@ P2-1（AVSession 媒体播控）里，壳层新写的 `web_engine/src/main/ets/a
 
 | 文件 | 大小 | 作用 |
 |---|---|---|
-| `media-bridge-snippet.js` | 29,390 B（v2，2026-12-23 第二轮） | 追加到 `main/assets/bili-preload.js` 末尾的 IIFE（`__biliMediaBridgeV2` 幂等标记）；v2 状态体新增 `wid`（本窗口 Electron id，经 `bpc/windowId` 取得，用于播控卡片唤起播放窗与关窗释放） |
+| `media-bridge-snippet.js` | 30,488 B（v3，2026-12-23 第三轮） | 追加到 `main/assets/bili-preload.js` 末尾的 IIFE（`__biliMediaBridgeV2` 幂等标记，沿用 v2 名字免重复注入）；v3 状态体带 `wid`（本窗口 **OHOS 系统窗口 id**，经 `bpc/windowId` 的 `wid=BrowserWindow.getWindowId()` 取得）与 `eid`（Electron `win.id`，仅诊断）；用于播控卡片唤起播放窗与关窗释放 |
 | `patch.json` | 229 B | `{"mode":"append","inner":"main/assets/bili-preload.js","new":"media-bridge-snippet.js",...}` |
 | `README.md` | 本文件 | 说明与验证记录 |
 
@@ -32,13 +32,13 @@ python3 patches/apply_patch.py patches/features/2026-12-23-sendkey
 
 - 两个补丁相互独立、顺序不限；**`next/prev` 想走真实按键需要 `sendkey` 补丁**（否则回退点击播放器按钮）。
 - 备份会生成在 asar 同目录（`<asar>.bak-<md5前8>`）：**必须立即移出 resfile**，否则会被打进 HAP。
-- 子任务期间**没有改仓库 `app.asar`**（应用测试都在 `/tmp` 副本上做）；随后主对话已按本节顺序应用本补丁与 sendkey 并构建 HAP：最终 asar 79,098,737 B / md5 `af78193be7c2a664220ed8d7610739cd` / sha256 `48e480568dcd18de5d75357d52d4aa848448db84ce7ca3fc94f524368dac6015`，signed HAP 310,122,696 B（sha256 7caf16ae…）；补丁内日期标记统一为 2026-12-23（首次临时版为 12-24，备份 `/tmp/bpc-backups/` 可查）。详见 `docs/sessions/2026-12-23-p2-1-avsession.md` §五。
+- 子任务期间**没有改仓库 `app.asar`**（应用测试都在 `/tmp` 副本上做）；随后主对话已按本节顺序应用本补丁与 sendkey 并构建 HAP。**第三轮（v3）构建**：从基线 `app.asar.bak-ebedae32` 重放 media-bridge v3（preload 35,354→65,842 B）+ sendkey v3（index.js 3,134,384→3,135,962 B），asar 79,102,085 B / md5 `7b0290b5c146ab3d23af83460bca3118` / sha256 `ac54f02459320d3d91b02a1db843197bd7e7a2f9a2042283ac5fefdcc4ab6db3`；signed HAP 310,160,668 B（sha256 `8cae3da2…`）。历史：第一轮 asar 79,098,737 B / md5 `af78193b…` / HAP 310,122,696 B；第二轮 asar 79,100,486 B / md5 `ac2e161f…` / HAP 310,144,656 B。补丁内日期标记统一为 2026-12-23（首次临时版为 12-24，备份 `/tmp/bpc-backups/` 可查）。详见 `docs/sessions/2026-12-23-p2-1-avsession.md` §五、§九、§十。
 
 ## 协议（与 `MediaSessionAdapter.ets` 对齐）
 
 | 方向 | 请求 | 说明 |
 |---|---|---|
-| preload → ArkTS | `POST /media/status` | JSON body：`iid,title,artist,cover,duration(秒),position(秒),state:"playing"\|"paused",hasPrev,hasNext,url`；响应 `{"ok":true}`（preload 只 `resume`） |
+| preload → ArkTS | `POST /media/status` | JSON body：`iid,wid,eid,title,artist,cover,duration(秒),position(秒),state:"playing"\|"paused",hasPrev,hasNext,url`；`wid`=OHOS 系统窗口 id（`BrowserWindow.getWindowId()`，v3 起；ArkTS 映射成 `browserN`），`eid`=Electron `win.id`（仅诊断）；响应 `{"ok":true}`（preload 只 `resume`） |
 | ArkTS → preload | `GET /media/commands?iid=<iid>&ack=<lastExecId>&wait=25` | 响应 `{target,cmds:[{id,cmd}],lp:1}`；长轮询无命令时服务端挂起，命令到达或超时返回 |
 | preload → ArkTS | `GET /probe?event=<event>&id=..&top=..&href=..&title=..&frames=..[&extra]` | 仅诊断日志；失败静默 |
 

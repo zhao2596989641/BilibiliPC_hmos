@@ -251,6 +251,25 @@ export class AppWindowAdapter extends BaseAdapter {
   @LogMethod
   activateWindow(id: number) {
     LogUtil.info(TAG, `[ohoswindow] in AppWindowAdapter activateWindow, id is ${id}`);
+    // feat(avsession): 最小化窗口要先 restore 才能回到前台——showAbility 只负责把
+    // hideAbility 隐藏的窗口重新显示，对最小化状态无效（第二轮卡片唤起播放窗失败的原因之一）。
+    // 先发起 restore（若处于最小化），再走 showWindow（showAbility；失败时 restore 兜底）。
+    try {
+      const windowClass = this.getWindow(id);
+      if (windowClass !== undefined &&
+        windowClass.getWindowStatus() === window.WindowStatusType.MINIMIZE) {
+        LogUtil.info(TAG, `[ohoswindow] activateWindow restore minimized window, id is ${id}`);
+        windowClass.restore().then(() => {
+          LogUtil.info(TAG, `[ohoswindow] activateWindow restore success, id is ${id}`);
+        }).catch((err: BusinessError) => {
+          LogUtil.warn(TAG,
+            `[ohoswindow] activateWindow restore failed, id is ${id}: ${JSON.stringify(err)}`);
+        });
+      }
+    } catch (eStatus) {
+      LogUtil.warn(TAG,
+        `[ohoswindow] activateWindow get window status failed, id is ${id}: ${JSON.stringify(eStatus)}`);
+    }
     this.showWindow(id);
   }
 

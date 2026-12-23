@@ -57,20 +57,20 @@
     "patches": [
       "patches/fixes/2026-12-23-window-replace-reload (fix(window-replace v1): main/app.js replaceWindowUrl 同 URL 改 reload())",
       "patches/features/2026-12-23-is-ohos-inject (feat(is-ohos v1): index.js app/getInitInfo IS_OHOS:!0 / platform:\"ohos\")",
-      "patches/features/2026-12-23-media-bridge (feat(media-bridge v2): main/assets/bili-preload.js 末尾追加 29,390 B 精简媒体桥；v2 状态带 wid)",
-      "patches/features/2026-12-23-sendkey (feat(sendkey v1): index.js 末尾追加 window/sendKey + bpc/windowId IPC)"
+      "patches/features/2026-12-23-media-bridge (feat(media-bridge v3): main/assets/bili-preload.js 末尾追加 30,488 B 精简媒体桥；v3 状态带系统窗口 id wid 与 Electron id eid)",
+      "patches/features/2026-12-23-sendkey (feat(sendkey v1): index.js 末尾追加 window/sendKey + bpc/windowId IPC；v3 bpc/windowId 返回 {eid,wid}（OHOS BrowserWindow.getWindowId() 系统窗口 id）)"
     ],
     "result": {
       "path": "web_engine/src/main/resources/resfile/resources/app.asar",
-      "size": 79100486,
-      "sha256": "9101157f4e958761ef919a7d2f022e59e7ffbf9ba4b879b969e7c93017777a62",
-      "md5": "ac2e161fda3062ba9efb3e5a8cacd077",
+      "size": 79102085,
+      "sha256": "ac54f02459320d3d91b02a1db843197bd7e7a2f9a2042283ac5fefdcc4ab6db3",
+      "md5": "7b0290b5c146ab3d23af83460bca3118",
       "files_changed_vs_upstream": [
         {
           "file": "index.js",
-          "size": 3135461,
-          "delta": 1077,
-          "note": "is-ohos + sendkey + windowId"
+          "size": 3135962,
+          "delta": 1578,
+          "note": "is-ohos + sendkey + windowId(v3: 返回 {eid, 系统窗口 id})"
         },
         {
           "file": "main/app.js",
@@ -80,12 +80,12 @@
         },
         {
           "file": "main/assets/bili-preload.js",
-          "size": 64744,
-          "delta": 29390,
-          "note": "media-bridge v2"
+          "size": 65842,
+          "delta": 30488,
+          "note": "media-bridge v3（wid=系统窗口 id + eid；v2 误用 Electron win.id）"
         }
       ]
     },
-    "note": "2026-12-23 16:40：第二轮修复（封面 api: 源 + 卡片唤起播放窗 + 关窗释放播控）后重放补丁；相对上游 7,842 文件仅 3 个变化。signed HAP 310,144,656 B（sha256 d5a01018…），HAP 内 asar sha256 一致。第一轮包：asar 79,098,737 B / md5 af78193be7c2a664220ed8d7610739cd / HAP 310,122,696 B；备份 /tmp/bpc-backups/app.asar.bak-af78193b。更早：仅 fix+is-ohos 79,070,029 B / ebedae32…；仅 fix 79,070,019 B / 6eba83c9…。"
+    "note": "2026-12-23 17:10：第三轮修复（窗口 id 映射：媒体桥改报 OHOS 系统窗口 id，ArkTS 映射 browserN；卡片启动 want 带 bpcTargetWindow，onAcceptWant 路由到播放窗实例；activateWindow 最小化先 restore；延迟兜底聚焦）后从 ebedae32 基线重放补丁；相对上游 7,842 文件仅 3 个变化。signed HAP 310,160,668 B（sha256 8cae3da2f79d68bddb0b42f5089c17ddd497d7733cb0ef2622bf3cf328cf11f2），HAP 内 asar md5 一致。第二轮包：asar 79,100,486 B / md5 ac2e161fda3062ba9efb3e5a8cacd077 / HAP 310,144,656 B；第三轮基线备份 /tmp/bpc-backups/app.asar.bak-ac2e161f（第二轮 asar）、app.asar.bak-3725428d（v3 media-bridge 暂态）、app.asar.bak-ebedae32（fix+is-ohos 基线）。更早：第一轮 asar 79,098,737 B / af78193b… / HAP 310,122,696 B；仅 fix+is-ohos 79,070,029 B / ebedae32…；仅 fix 79,070,019 B / 6eba83c9…。"
   }
 }

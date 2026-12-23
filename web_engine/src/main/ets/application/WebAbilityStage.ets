@@ -37,6 +37,15 @@ export class WebAbilityStage extends AbilityStage {
     if (typeof instanceKey === 'string' && /^browser\d+$/.test(instanceKey)) {
       return AbilityIdController.cacheUniqueId(instanceKey);
     }
+    // feat(avsession): 播控卡片唤播——媒体适配器指定目标窗口键（bpcTargetWindow=browserN）时
+    // 直接返回它作为实例键：系统会把 onNewWant 交给播放窗对应的 Ability 并前置它的窗口，
+    // 而不是按"最后活跃窗口"落到主窗实例（第二轮播放窗最小化时卡片拉起主窗的根因）。
+    // 这里不调用 cacheUniqueId：不往 AbilityIdController 的实例键队列塞东西。
+    let bpcTargetWindow = want.parameters?.['bpcTargetWindow'];
+    if (typeof bpcTargetWindow === 'string' && /^browser\d+$/.test(bpcTargetWindow)) {
+      LogUtil.info(TAG, `[ohoswindow] onAcceptWant -> bpcTargetWindow ${bpcTargetWindow}`);
+      return bpcTargetWindow;
+    }
 
     if (GlobalThisHelper.isLaunched()) {
       if (want && want.parameters) {

@@ -30,6 +30,8 @@ import socket from '@ohos.net.socket';
 import util from '@ohos.util';
 import { BusinessError } from '@kit.BasicServicesKit';
 import Inject from '../common/InjectModule';
+import { AbilityManager } from '../common/AbilityManager';
+import { ConfigData } from '../common/Constants';
 import lazy { AppWindowAdapter } from './AppWindowAdapter';
 
 const TAG: string = 'MediaSession';
@@ -49,10 +51,14 @@ const CONN_BUF_LIMIT: number = 131072;
 interface MediaStatusPayload {
   // 上报实例标识（preload 端生成，用于区分窗口来源与命令目标）
   iid?: string;
-  // 上报窗口的 Electron/AppWindow 窗口 id（preload 经 bpc/windowId 取得）：
-  //   1) 播控卡片点击时据此唤起对应播放窗（setLaunchAbility 的 instanceKey）
+  // 上报窗口的 OHOS 系统窗口 id（preload 经 bpc/windowId 取 BrowserWindow.getWindowId()，
+  // 即 ArkTS window.getWindowProperties().id，如 611）。由 resolveWindowKey 映射成
+  // CPF 的窗口键 browserN（N 如 4）后使用：
+  //   1) 播控卡片点击时据此唤起对应播放窗（setLaunchAbility 的 bpcTargetWindow）
   //   2) 该窗口被关闭（hideWindow）时据此释放播控中心内容
   wid?: number;
+  // 诊断用：Electron weak_map_id（win.id，如 2），与 ArkTS 窗口键不同源，不参与业务。
+  eid?: number;
   title?: string;
   artist?: string;
   cover?: string;
@@ -244,12 +250,41 @@ export class MediaSessionAdapter extends BaseAdapter {
     return 'com.lyldeer.bilibiliPC';
   }
 
+  // 把媒体桥上报告的系统窗口 id（window.getWindowProperties().id，如 611）映射成 CPF 的窗口键
+  // 数字（browserN 的 N，如 4）。CPF 的 AppWindowAdapter 用 browserN 找 Ability，而 Electron 的
+  // win.id（1,2,…）与 browserN、系统窗口 id 三者各不相同：v2 拿 win.id 当窗口键，
+  // 导致 activateWindow(2)/restore(2) 找不到窗口、hideWindow(4) 对不上而无法释放播控。
+  // 已是窗口键数字（直接可用）时原样返回；映射不出来时返回原值（调用方保持旧行为）。
+  private resolveWindowKey(rawWid: number): number {
+    if (!(rawWid > 0)) {
+      return 0;
+    }
+    try {
+      const mgr: AbilityManager = Inject.getOrCreate(AbilityManager);
+      if (mgr.getProxy(rawWid) !== undefined) {
+        return rawWid;
+      }
+      const byOrigin: string = mgr.getWindowIdByOriginWindow(rawWid);
+      if (byOrigin.length > 0 && byOrigin.startsWith(ConfigData.WINDOW_PREFIX)) {
+        const n: number = Number(byOrigin.substring(ConfigData.WINDOW_PREFIX.length));
+        if (n > 0) {
+          return n;
+        }
+      }
+    } catch (eWid) {
+    }
+    return rawWid;
+  }
+
   // 设置/刷新 launch ability——播控卡片点击时唤起"当前播放窗"（而不是 second-instance 拉起主窗）。
-  // want 带 bpcLaunchTarget='player' 标记：系统把这次启动交给 EntryAbility 的 onNewWant 后，
-  // WebAbility 识别标记 → 调 focusPlayerWindowOnLaunch() 激活播放窗并跳过 second-instance。
-  // 刻意不带 instanceKey：AbilityIdController 的实例键队列（cacheUniqueId/getUniqueId）只在
-  // CPF 自身创建窗口链路里配对使用，外部启动往里塞键可能让后续无 xcomponentId 的 Ability
-  // 弹出陈旧键（窗口 id 撞车），不值当。
+  // want 带 bpcLaunchTarget='player'：WebAbility.onNewWant 识别后调 focusPlayerWindowOnLaunch()
+  // 激活播放窗并跳过 second-instance。
+  // want 还带 bpcTargetWindow='browserN'：WebAbilityStage.onAcceptWant 直接把它作为实例键返回，
+  // 系统就会把 onNewWant 交给播放窗对应的 Ability 并前置它的窗口，而不是落到"最后活跃"的
+  // 主窗实例（第二轮播放窗最小化时卡片拉起主窗的根因）。
+  // 刻意不写 want.parameters.instanceKey：AbilityIdController 的实例键队列
+  // （cacheUniqueId/getUniqueId）只在 CPF 自身创建窗口链路里配对使用，外部启动往里塞键
+  // 可能让后续无 xcomponentId 的 Ability 弹出陈旧键（窗口 id 撞车），不值当。
   // 当前无活跃播放窗（未上报 wid / 已关闭）时退回普通 want（主窗），保持默认行为。
   private async refreshLaunchAbility(): Promise<void> {
     if (this.session === undefined) {
@@ -266,7 +301,8 @@ export class MediaSessionAdapter extends BaseAdapter {
       };
       if (wid > 0) {
         target.parameters = {
-          'bpcLaunchTarget': 'player'
+          'bpcLaunchTarget': 'player',
+          'bpcTargetWindow': ConfigData.WINDOW_PREFIX + wid
         };
       }
       const agent: WantAgent = await wantAgent.getWantAgent({
@@ -278,9 +314,22 @@ export class MediaSessionAdapter extends BaseAdapter {
       await this.session.setLaunchAbility(agent);
       this.launchAbilitySet = true;
       this.launchAbilityWindowId = wid;
-      LogUtil.info(TAG, `setLaunchAbility ok (playerWid=${wid}, bpcLaunchTarget=${wid > 0 ? 'player' : 'none'})`);
+      LogUtil.info(TAG, `setLaunchAbility ok (playerWid=${wid}, ` +
+        `bpcLaunchTarget=${wid > 0 ? 'player' : 'none'}, ` +
+        `bpcTargetWindow=${wid > 0 ? (ConfigData.WINDOW_PREFIX + wid) : 'none'})`);
     } catch (err) {
       LogUtil.error(TAG, 'setLaunchAbility failed: ' + JSON.stringify(err));
+    }
+  }
+
+  // 把指定播放窗拉到前台（AppWindowAdapter.activateWindow：showAbility；窗口最小化时先 restore）。
+  private bringPlayerWindowToFront(wid: number, phase: string): void {
+    try {
+      const appWin: AppWindowAdapter = Inject.getOrCreate(AppWindowAdapter);
+      appWin.activateWindow(wid);
+      LogUtil.info(TAG, `session card launch[${phase}] -> activate player window id=${wid}`);
+    } catch (err) {
+      LogUtil.warn(TAG, `session card launch[${phase}] failed: ` + JSON.stringify(err));
     }
   }
 
@@ -291,25 +340,34 @@ export class MediaSessionAdapter extends BaseAdapter {
     if (wid <= 0) {
       return false;
     }
-    try {
-      const appWin: AppWindowAdapter = Inject.getOrCreate(AppWindowAdapter);
-      // 可见/非焦点窗口 → activateWindow（showAbility 激活）；隐藏窗口 → showAbility 恢复显示；
-      // 最小化窗口 → restore（API 14+，window.restore 官方语义即"从最小化恢复到前台"）。
-      appWin.activateWindow(wid);
-      appWin.restore(wid);
-      LogUtil.info(TAG, `session card launch -> activate player window id=${wid}`);
-      return true;
-    } catch (err) {
-      LogUtil.warn(TAG, 'focus player window on launch failed: ' + JSON.stringify(err));
-      return false;
-    }
+    // 立即拉一次；系统在 onNewWant 之后仍可能把主窗提到前台（第二轮实测约 5ms 后主窗
+    // WINDOW_SHOWN / ACTIVE），再延迟兜底两次，确保最终停在前台播放窗。
+    // activateWindow 幂等；若播放窗在这期间被关闭（activePlayerWindowId 变化）则放弃重试。
+    this.bringPlayerWindowToFront(wid, 'now');
+    setTimeout(() => {
+      if (this.activePlayerWindowId === wid) {
+        this.bringPlayerWindowToFront(wid, 't+150ms');
+      }
+    }, 150);
+    setTimeout(() => {
+      if (this.activePlayerWindowId === wid) {
+        this.bringPlayerWindowToFront(wid, 't+450ms');
+      }
+    }, 450);
+    return true;
   }
 
   // AppWindowAdapter.hideWindow(id) 调用：播放窗被关闭（Electron 关窗在 CPF 里是 hideAbility，
   // 页面实例仍在、隐藏后可能继续上报）。此时释放播控中心内容（销毁 AVSession 会话），
   // 并记住该 wid 忽略其后续上报，直到该窗口重新显示（onWindowShown）或再次被唤起。
   onWindowHidden(id: number): void {
-    if (this.activePlayerWindowId !== id) {
+    // id 来自 AppWindowAdapter（窗口键 browserN 的数字，如 4）；activePlayerWindowId 已映射为同口径；
+    // 若仍是未映射的系统窗口 id（如 611），再解析一次做兜底匹配。
+    let matched: boolean = (this.activePlayerWindowId === id);
+    if (!matched && this.activePlayerWindowId > 0) {
+      matched = (this.resolveWindowKey(this.activePlayerWindowId) === id);
+    }
+    if (!matched) {
       return;
     }
     LogUtil.info(TAG, `player window id=${id} hidden/closed -> release AVSession content`);
@@ -354,16 +412,18 @@ export class MediaSessionAdapter extends BaseAdapter {
       const isShellWin: boolean = MediaSessionAdapter.isShellUrl(urlEarly);
       const titleRaw: string | undefined = payload.title;
       const title: string = (titleRaw !== undefined && titleRaw.length > 0) ? titleRaw : '哔哩哔哩';
+      // 窗口 id（>0 有效）：preload 报系统窗口 id（如 611），这里映射成窗口键 browserN 的数字（如 4）。
+      const widRaw: number = payload.wid !== undefined ? payload.wid : 0;
+      const widVal: number = this.resolveWindowKey(widRaw);
       LogUtil.info(TAG, `status received: state=${payload.state ?? 'unknown'}, iid=${payload.iid ?? ''}, ` +
         `title=${title}, pos=${payload.position ?? 0}, ` +
-        `cover=${payload.cover !== undefined && payload.cover.length > 0 ? '1' : '0'}` +
+        `cover=${payload.cover !== undefined && payload.cover.length > 0 ? '1' : '0'}, ` +
+        `wid=${widRaw}${widVal !== widRaw ? ('->' + widVal) : ''}, eid=${payload.eid ?? 0}` +
         (isShellWin ? ', shell=1(skip-avsession)' : ''));
       // 主窗预览 video 到此为止——不碰元数据/播放状态/命令目标。
       if (isShellWin) {
         return;
       }
-      // 窗口 id（>0 有效）：记录活跃播放窗，用于卡片点击唤起与关闭释放。
-      const widVal: number = payload.wid !== undefined ? payload.wid : 0;
       // 已关闭（隐藏）的播放窗仍可能继续上报（页面未销毁）：重新显示前忽略，避免播控内容被建回来。
       if (widVal > 0 && widVal === this.hiddenPlayerWindowId) {
         return;
