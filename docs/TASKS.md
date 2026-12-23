@@ -39,10 +39,11 @@
 - [x] P1-1 取上游最新 B 站 asar：最新 release 为 **v1.21.2-1**（2026-12-17）；`bilibili-asar-v1.21.2-1.tar.gz`（63,174,485 B，sha256 `337acdf7…`）已下载校验；asar 79,069,690 B / 7,842 文件 / sha256 `33e69726…` / version 1.21.2
 - [x] P1-2 用上游 `app.asar`（v1.21.2-1，未打补丁）替换默认 app；signed HAP 构建成功（310,008,674 B；HAP 内 asar sha 一致）
 - [x] P1-3a 真机验证：启动、首页、点视频/播放正常（2026-12-23 主人反馈）
-- [~] P1-3b 登录后登录状态不刷新：根因=`webContents.loadURL(同 URL)` 不重载；已打 `fix(window-replace v1)`（同 URL 改 `reload()`）并构建 HAP，待主人验证
-- [ ] P1-4 暂停→等几分钟→恢复；切后台/回前台；全屏；小窗
-- [x] P1-5 静态检查 7 个 `.node`：全部 N-API；win-x64 / mac-universal / linux-x64 ELF，无 OHOS-arm64；启动路径预计不加载（仅在 IS_WIN / IS_MAC / mouse/keyboard 访问时 require）；真机行为待日志确认
-- [ ] P1-6 汇总日志/探针，写 Go/No-Go 报告；若 v40 有阻塞问题，改用 v37.2.0 做同样 spike
+- [x] P1-3b 登录后登录状态不刷新：根因=`webContents.loadURL(同 URL)` 不重载；已打 `fix(window-replace v1)`（同 URL 改 `reload()`）；主人 2026-12-23 验证通过
+- [x] P1-4a 全屏、小窗：主人 2026-12-23 验证通过
+- [ ] P1-4b 暂停几分钟→恢复；切后台/回前台：**待验收**（主人后续测）
+- [x] P1-5 静态检查 7 个 `.node`：全部 N-API；win-x64 / mac-universal / linux-x64 ELF，无 OHOS-arm64；启动路径不加载（仅在 IS_WIN / IS_MAC / mouse/keyboard 访问时 require）；真机日志未见加载报错
+- [x] P1-6 Go/No-Go 报告（Go）：[docs/reports/PHASE1-GoNoGo.md](reports/PHASE1-GoNoGo.md)；v40 无阻塞问题，不需要回退 v37
 - **验收**：播放链路通过或明确阻塞点 + 回退方案。
 
 ## 五、Phase 2 · 壳功能迁移（按优先级）
@@ -67,6 +68,11 @@
 - [ ] P4-2 仅在需要修改内核时启动构建；产出可复现构建记录
 - [ ] P4-3 建立内核版本升级机制（v40 → v46/48/49/51）
 
-## 八、阻塞 / 风险
+## 八、待验收（不阻塞后续开发）
 
-- 2026-12-23：Phase 1 启动/首页/播放通过；登录不刷新根因定位并修复（待主人验证）。
+- [ ] P1-A 暂停几分钟后恢复播放
+- [ ] P1-B 切后台 / 回前台（主窗/播放窗）
+
+## 九、阻塞 / 风险
+
+- 2026-12-23：Phase 1 **Go**（启动/登录/首页/播放/全屏/小窗通过；登录不刷新已修；暂停恢复/前后台待验收）；Phase 2 开始。

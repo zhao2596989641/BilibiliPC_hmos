@@ -50,5 +50,19 @@
       "note": "Linux 启动脚本，不用于 HAP"
     }
   ],
-  "default_app_archived": "vendor/cpf/v40/default-app/app（CPF v40 官方默认 app 3 个文件，替换前归档）"
+  "default_app_archived": "vendor/cpf/v40/default-app/app（CPF v40 官方默认 app 3 个文件，替换前归档）",
+  "local_build": {
+    "upstream_sha256": "33e69726ef2b09bab6464ffd6183b2eb1b7544f383eb63f6b1bab43c04d1177a",
+    "upstream_md5": "d044af22a1b557de8e3bece70bf0343f",
+    "patches": [
+      "patches/fixes/2026-12-23-window-replace-reload/apply.py (fix(window-replace v1): main/app.js replaceWindowUrl 同 URL 改 reload())"
+    ],
+    "result": {
+      "path": "web_engine/src/main/resources/resfile/resources/app.asar",
+      "size": 79070019,
+      "sha256": "a763634a706e94b0afc144a4543e4a410091666d2dd7fc7cfb891b96bbc0d5b9",
+      "md5": "6eba83c9eb5fe4dfca9dcb47b85a450b"
+    },
+    "note": "诊断 preload 已移除；当前 asar 只含 fix(window-replace v1) 一个补丁。HAP 310,008,342 B（2026-12-23 15:37 构建）。"
+  }
 }

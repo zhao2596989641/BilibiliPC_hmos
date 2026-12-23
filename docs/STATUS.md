@@ -1,11 +1,11 @@
 # STATUS · bilibili_PC 当前状态（唯一真相源）
 
-> 最后更新：**2026-12-23 15:3x**（Phase 1：登录不刷新根因已定位为 `webContents.loadURL(同 URL)` 不重载；已打 fix(window-replace v1) 并构建 HAP，待主人验证）
+> 最后更新：**2026-12-23 15:4x**（Phase 1 **Go**：启动/登录/首页/播放/全屏/小窗真机通过；暂停恢复/前后台待验收；进入 Phase 2）
 > 修改规则：动过工程/版本/决策后立即更新本文件；过程细节放 `sessions/`。
 
 ## 一、当前阶段
 
-**Phase 0 ✅ 完成**（2026-12-23）。**Phase 1（进行中）**：上游 v1.21.2-1 asar（未打补丁）已替换默认 app；主人真机验证：**启动、首页、播放正常**；发现 **登录完成后主窗口登录状态不刷新（需重启才显示）**。根因已定位（`[pcdiag]` 日志：事件送达、渲染层调用了 `window/replace`、主进程 handler 正常返回，但 `webContents.loadURL(同 URL 含 hash)` 不触发重载）；已打 `fix(window-replace v1)`（同 URL 改 `reload()`）+ 保留诊断 preload，构建新 HAP 待主人验证。
+**Phase 0 ✅ 完成**。**Phase 1 ✅ Go**（2026-12-23）：上游 v1.21.2-1 asar + `fix(window-replace v1)` 一个补丁；真机验证 **启动、登录（登录后立即刷新）、首页、点视频、播放、全屏、小窗** 通过；**暂停几分钟恢复 / 前后台切换待主人验收**。7 个 `.node` 静态检查：全为 N-API、无 OHOS/arm64 版本但条件加载（启动未见异常）。报告：[PHASE1-GoNoGo.md](reports/PHASE1-GoNoGo.md)。下一步 **Phase 2（壳功能重建）**。
 
 ## 二、核心事实
 
@@ -27,7 +27,7 @@
 | 签名 | 已配置（主人 2026-12-22 在 DevEco 自动签名，写回 `build-profile.json5` 的 signingConfigs；材料在 `~/.ohos/config/default_bilibili_PC*.{p12,p7b,cer}`，不入库） |
 | 签名构建 | `electron-default-signed.hap` 220,399,091 B（sha256 `6685aae3…`）；`hap-sign-tool verify-app` → `hap verify successed!`；profile: debug / bundle-name `com.lyldeer.bilibiliPC` |
 | 设备验证 | Phase 0：✅ 默认 app 启动/加载网页正常。Phase 1（v1.21.2-1 asar）：✅ 启动/首页/播放正常；❌ **登录后状态不刷新**（需重启；详见 `docs/sessions/2026-12-23-phase1-login-refresh-issue.md`） |
-| 当前构建（修复候选） | resfile `app.asar` = 上游 v1.21.2-1 + `fix(window-replace v1)`（main/app.js）+ 诊断 preload（bili-preload.js）；md5 `7274fe62…` / sha256 `2b7348ff…` / 79,072,745 B；上游原包备份 `/tmp/app.asar.upstream-v1.21.2-1`（sha256 `33e69726…`）；signed HAP 310,013,810 B |
+| 当前构建（Phase 1 最终） | resfile `app.asar` = 上游 v1.21.2-1 + **仅** `fix(window-replace v1)`（诊断 preload 已移除）；md5 `6eba83c9eb5fe4dfca9dcb47b85a450b` / sha256 `a763634a706e94b0afc144a4543e4a410091666d2dd7fc7cfb891b96bbc0d5b9` / 79,070,019 B；signed HAP 310,008,342 B；上游原包备份 `/tmp/app.asar.upstream-v1.21.2-1`（sha256 `33e69726…`）；记录见 `vendor/asar/v1.21.2-1/manifest.json` 的 `local_build` |
 | git | 本地 `main` 已推送远端 `gitcode`：`git@gitcode.com:zhao2596989641/BilibiliPC_hmos.git` |
 | 旧仓库 | `../bilibili-electron-HarmonyOS`（根迁移提交 `c3b0b5a`，已推 gitcode；旧内容完整保留） |
 
@@ -62,10 +62,16 @@ Phase 0 全部通过：
 - [x] DevEco 自动签名 + signed HAP 构建（220,399,091 B，`verify-app` 通过）；
 - [x] 真机安装启动通过（默认 app 加载 `https://cn.bing.com`）。
 
-Phase 1（进行中）：
-- [x] 下载校验上游 `bilibili-asar-v1.21.2-1.tar.gz`（63,174,485 B，sha256 `337acdf7…`；GitHub 直连被截断，用 `ghfast.top` 镜像下全并校验一致）；
-- [x] 上游 `app.asar`（+ `app.asar.unpacked` / `extensions` / `app-update.yml` / `transcribe.py`）放入 `web_engine/src/main/resources/resfile/resources/`；默认 app 归档到 `vendor/cpf/v40/default-app/`；
-- [x] signed HAP 构建成功（310,008,674 B；HAP 内 asar sha256 一致；签名校验通过）；
-- [x] `.node` 静态检查：7 个均为 N-API（`napi_register_module_v1` / `napi_*`）；平台/架构分别为 win-x64（keep_pc_alive、libnut-win32）、mac-universal（mission-control arm64+x64、libnut-darwin、permissions）、linux-x64 ELF（libnut-linux）；**无 OHOS/arm64 版本**，但仅在 `IS_WIN`/`IS_MAC` 或 mouse/keyboard 访问时才 require（启动阶段预计不加载）；
-- [ ] 真机验证：启动/首页/播放已通过（2026-12-23）；登录后状态不刷新待修；暂停恢复/前后台/全屏/小窗待验；
-- [ ] Go/No-Go 报告。
+Phase 1（✅ Go，2026-12-23）：
+- [x] 下载校验上游 `bilibili-asar-v1.21.2-1.tar.gz`（63,174,485 B，sha256 `337acdf7…`）；
+- [x] 上游 `app.asar` + 配套资源放入 resfile；默认 app 归档到 `vendor/cpf/v40/default-app/`；
+- [x] 真机：启动/首页/点视频/播放/全屏/小窗通过；登录后状态不刷新已修复（`fix(window-replace v1)`，同 URL 改 `reload()`）；
+- [x] `.node` 静态检查（7 个 N-API，条件加载，无 OHOS/arm64 版本；启动日志无加载报错）；
+- [x] Phase 1 Go/No-Go 报告：[docs/reports/PHASE1-GoNoGo.md](reports/PHASE1-GoNoGo.md)；
+- [ ] 待验收：暂停几分钟恢复、切后台/回前台（主人后续测）。
+
+Phase 2（开始）：
+- [ ] P2-X 旧壳 430 处补丁分类迁移表（业务必需/平台适配/历史绕过丢弃/废弃）；
+- [ ] P2-P0 窗口/三键/主题/深色开屏/preload 注入/托盘/小窗/全屏；
+- [ ] P2-P1 AVSession/媒体播控/后台音频/前后台暂停恢复/状态同步；
+- [ ] P2-P2 碰一碰/接续分享/截图/剪贴板/快捷栏等。

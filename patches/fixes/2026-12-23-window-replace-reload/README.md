@@ -34,7 +34,13 @@
 - 已打补丁的 asar：`main/app.js`（fix）+ `main/assets/bili-preload.js`（诊断前置块，`patches/diag/2026-12-23-preload-login-diag.js`）→ md5 `7274fe62…` / sha256 `2b7348ff…` / 79,072,745 B。
 - signed HAP：`electron/build/default/outputs/default/electron-default-signed.hap` 310,013,810 B（HAP 内 asar sha 一致）。
 
-## 验证步骤（待主人）
+## 验证结果（2026-12-23 主人反馈）
+
+✅ 修复生效：启动、登录（登录后主窗立即刷新为已登录）、首页、点视频、播放、全屏、小窗均正常；暂停恢复/前后台留待后续验收。
+
+当前正式构建：上游 asar + **仅本补丁**（诊断 preload 已移除）→ asar 79,070,019 B / md5 `6eba83c9eb5fe4dfca9dcb47b85a450b` / sha256 `a763634a706e94b0afc144a4543e4a410091666d2dd7fc7cfb891b96bbc0d5b9`；signed HAP 310,008,342 B。
+
+## 验证步骤（历史）
 
 ```bash
 hdc uninstall com.lyldeer.bilibiliPC
