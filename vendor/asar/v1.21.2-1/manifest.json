@@ -1,0 +1,54 @@
+{
+  "component": "bilibili-linux upstream app (Electron application)",
+  "upstream": "https://github.com/msojocs/bilibili-linux",
+  "release_tag": "v1.21.2-1",
+  "released_at": "2026-12-17",
+  "asset": "bilibili-asar-v1.21.2-1.tar.gz",
+  "asset_size": 63174485,
+  "asset_sha256": "337acdf75746b35f5c292ea5e64faf9b0e14aa1a3d007a70162625491bc68de2",
+  "asset_url": "https://github.com/msojocs/bilibili-linux/releases/download/v1.21.2-1/bilibili-asar-v1.21.2-1.tar.gz",
+  "downloaded_at": "2026-12-23",
+  "app_version_in_package_json": "1.21.2",
+  "asar": {
+    "path": "web_engine/src/main/resources/resfile/resources/app.asar",
+    "size": 79069690,
+    "sha256": "33e69726ef2b09bab6464ffd6183b2eb1b7544f383eb63f6b1bab43c04d1177a",
+    "md5": "d044af22a1b557de8e3bece70bf0343f",
+    "files": 7842,
+    "unpacked_entries": 0,
+    "note": "上游 tarball 自带 app-asar.sha256 记录为 560ca77c…，与实际 app.asar 计算值 33e69726… 不一致（上游校验文件未随包更新）；本 manifest 以实际计算值为准。"
+  },
+  "runtime_companions": [
+    {
+      "path": "web_engine/src/main/resources/resfile/resources/app.asar.unpacked",
+      "files": 25,
+      "size": 1970889,
+      "note": "asar 无 unpacked 节点，历史配套；随上游包原样放置"
+    },
+    {
+      "path": "web_engine/src/main/resources/resfile/resources/extensions",
+      "files": 4,
+      "size": 8603391,
+      "note": "app 通过 registerExtension 加载 resources/extensions/bilibili"
+    },
+    {
+      "path": "web_engine/src/main/resources/resfile/resources/app-update.yml",
+      "size": 110
+    },
+    {
+      "path": "web_engine/src/main/resources/resfile/resources/transcribe.py",
+      "size": 1127
+    }
+  ],
+  "not_included": [
+    {
+      "path": "app/",
+      "note": "上游 tar 内的 7842 文件解包副本（~100MB）；运行时用 app.asar，不入 HAP/仓库"
+    },
+    {
+      "path": "bin/bilibili",
+      "note": "Linux 启动脚本，不用于 HAP"
+    }
+  ],
+  "default_app_archived": "vendor/cpf/v40/default-app/app（CPF v40 官方默认 app 3 个文件，替换前归档）"
+}

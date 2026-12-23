@@ -5,7 +5,7 @@
 
 ⚠️ **非官方项目**，与哔哩哔哩官方无关。客户端本体版权归上海宽娱数码科技有限公司所有；许可与第三方声明见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
 
-> 📌 **当前阶段（2026-12-22，Phase 0 进行中）**：CPF v40 官方 `ohos_hap` 壳已导入（electron / web_engine / account_quick_login），默认 app 的 **signed HAP 已构建成功**（210 MB，签名校验通过）；**待真机安装启动验证**。当前无自研业务代码，壳为官方基线。
+> 📌 **当前阶段（2026-12-23，Phase 1 进行中）**：Phase 0 真机验证通过。已用上游 B 站 **v1.21.2-1** `app.asar`（未打任何补丁）替换默认 app，signed HAP 构建成功（310,008,674 B，HAP 内 asar sha256 已核对）；**待主人安装验证播放链路**（启动→登录→首页→点视频→播放）。
 > 旧项目保留在同级 [`../bilibili-electron-HarmonyOS`](../bilibili-electron-HarmonyOS)（已独立为旧仓库根），只作参考与回退，不再在新项目里继续缝补。
 
 ---
@@ -33,7 +33,7 @@
 | 应用层 | `msojocs/bilibili-linux` 的 `app.asar`（旧仓当前基线 v1.21.1-1；新项目以届时最新版为准） |
 | 旧仓库 | `../bilibili-electron-HarmonyOS`（根迁移提交 `c3b0b5a`） |
 
-> 待主人协助：真机安装启动验证（见 [docs/STATUS.md](docs/STATUS.md) §四）。
+> 真机安装/启动由主人执行（DSH 沙箱内 hdc 不可用）；命令见 [docs/STATUS.md](docs/STATUS.md) §四。
 
 ---
 
@@ -59,10 +59,13 @@
 bilibili_PC/
 ├── AppScope/                 应用配置（bundleName com.lyldeer.bilibiliPC / 显示名 哔哩哔哩 / 0.0.1）
 ├── electron/                 entry 模块（CPF v40 官方 ohos_hap 基线；libs/ 下 3 个 so 不入库）
-├── web_engine/               HAR 模块（CPF v40 官方基线；resfile 内含默认 Electron 示例 app）
+├── web_engine/               HAR 模块（CPF v40 官方基线；resfile/resources 放上游 B 站 app.asar 等，不入库）
 ├── account_quick_login/      HAR 模块（CPF v40 官方基线，华为账号快捷登录）
 ├── docs/                     文档中枢
-├── vendor/cpf/v40/           CPF v40 来源与 so 哈希 manifest
+├── vendor/cpf/v40/           CPF v40 来源与 so 哈希 manifest（另含默认 app 归档）
+├── vendor/asar/v1.21.2-1/    上游 B 站 app.asar 来源/哈希 manifest
+├── scripts/                  fetch-asar.sh / verify_asar.py
+├── tools/                    gather-logs.sh（真机日志导出）
 ├── logs/                     真机日志（不入库）
 ├── hvigor/ hvigorfile.ts     构建配置
 ├── build-profile.json5       工程配置（deviceTypes=2in1；签名由 DevEco 自动生成）

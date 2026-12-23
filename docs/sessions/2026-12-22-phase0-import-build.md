@@ -74,3 +74,10 @@ node /storage/Users/currentUser/.deveco/bin/devecocli build --product default --
   hdc install -r "/storage/Users/currentUser/Documents/codes/bilibili_hmos/codes/bilibili_PC/electron/build/default/outputs/default/electron-default-signed.hap"
   ```
   可选启动：`hdc shell aa start -a EntryAbility -b com.lyldeer.bilibiliPC`。
+
+
+## 七、Phase 0 收尾（2026-12-23）
+
+- 主人 2026-12-23 反馈：`hdc install -r` 安装成功，应用启动正常，默认 app 能正常加载 `https://cn.bing.com`。
+- Phase 0 验收全部通过：官方 v40 壳 + 默认 app 能构建、签名、安装、启动、加载网页。
+- 下一步：Phase 1（用上游 B 站 `app.asar` 替换默认 app，跑播放链路 Go/No-Go）。

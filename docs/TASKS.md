@@ -31,16 +31,17 @@
 - [x] P0-4b DevEco 自动签名（主人 2026-12-22 完成；签名材料在 `~/.ohos/config/`，不入库）
 - [x] P0-5 默认 app 构建成功（signed HAP 220,399,091 B；`hap-sign-tool verify-app` 通过；HAP 内包名/版本/2in1/so/默认 app 已核对）；**真机安装启动待主人**
 - [x] P0-6 记录 Phase 0（session + UPSTREAM/LOGBOOK）+ so manifest（`vendor/cpf/v40/manifest.json`：来源/sha256/大小）
-- [~] P0-7 签名后 HAP 复核完成；真机安装启动 + 主窗口验证（待主人安装反馈）
+- [x] P0-7 签名后 HAP 复核完成；真机安装启动 + 主窗口验证通过（2026-12-23 主人确认能正常加载网页）
 - **验收**：官方壳 + 默认 app 在设备上能构建、安装、启动。
 
 ## 四、Phase 1 · 播放链路 Go/No-Go
 
-- [ ] P1-1 取上游最新 B 站 asar（先核对 `msojocs/bilibili-linux` 最新 release；旧仓基线 v1.21.1-1）
-- [ ] P1-2 替换默认 app，最小运行：启动→登录→首页→点视频→播放
-- [ ] P1-3 暂停→等几分钟→恢复；切后台/回前台；全屏；小窗
-- [ ] P1-4 检查 7 个 `.node` 原生模块在 Node 24 下能否加载（keep-pc-alive / mission-control / libnut 等）
-- [ ] P1-5 汇总日志/探针，写 Go/No-Go 报告；若 v40 有阻塞问题，改用 v37.2.0 做同样 spike
+- [x] P1-1 取上游最新 B 站 asar：最新 release 为 **v1.21.2-1**（2026-12-17）；`bilibili-asar-v1.21.2-1.tar.gz`（63,174,485 B，sha256 `337acdf7…`）已下载校验；asar 79,069,690 B / 7,842 文件 / sha256 `33e69726…` / version 1.21.2
+- [x] P1-2 用上游 `app.asar`（v1.21.2-1，未打补丁）替换默认 app；signed HAP 构建成功（310,008,674 B；HAP 内 asar sha 一致）
+- [~] P1-3 真机验证：启动→登录→首页→点视频→播放（待主人安装后反馈）
+- [ ] P1-4 暂停→等几分钟→恢复；切后台/回前台；全屏；小窗
+- [x] P1-5 静态检查 7 个 `.node`：全部 N-API；win-x64 / mac-universal / linux-x64 ELF，无 OHOS-arm64；启动路径预计不加载（仅在 IS_WIN / IS_MAC / mouse/keyboard 访问时 require）；真机行为待日志确认
+- [ ] P1-6 汇总日志/探针，写 Go/No-Go 报告；若 v40 有阻塞问题，改用 v37.2.0 做同样 spike
 - **验收**：播放链路通过或明确阻塞点 + 回退方案。
 
 ## 五、Phase 2 · 壳功能迁移（按优先级）
@@ -67,4 +68,4 @@
 
 ## 八、阻塞 / 风险
 
-- 2026-12-22：签名已完成并构建出 signed HAP；**真机验证**待主人自行 `hdc install -r` 后反馈（DSH 沙箱 hdc 不可用）。
+- 2026-12-23：Phase 0 真机验证通过；Phase 1：上游 v1.21.2-1 asar 已替换并构建 signed HAP，**待主人安装验证**（可能需按现象决定是否补 IS_OHOS 等最小补丁）。

@@ -22,6 +22,8 @@
 /tools/backups/
 # CPF so 库不入库（见 vendor/cpf/v40/manifest.json）
 /electron/libs/
+# 上游 B 站 app.asar 及配套运行资源不入库（见 vendor/asar/v1.21.2-1/manifest.json）
+/web_engine/src/main/resources/resfile/resources/
 
 # Python 缓存 / 备份 / 临时文件
 __pycache__/

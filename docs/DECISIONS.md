@@ -16,3 +16,4 @@
 | D-010 | 2026-12-21 | 新项目本地 `git init -b main`，远端 `gitcode` = `git@gitcode.com:zhao2596989641/BilibiliPC_hmos.git`，已推送 | 已完成 | 主人 2026-12-21 提供远端地址并完成首次推送 |
 | D-011 | 2026-12-21 | 主人确认新项目字段：显示名 `哔哩哔哩`、vendor `lyldeer`、版本 `0.0.1`/`1000000`、保留应用分身、DevEco 自动签名、LICENSE 与 linux 上游一致（不涉及 5-Super-Rookie-5） | 已定 | 主人 2026-12-21 回复；vendor 为开发厂商名称字段（≤255 字节，可缺省，关于页展示） |
 | D-012 | 2026-12-22 | Phase 0 原样导入 CPF v40 官方 ohos_hap（electron / web_engine / account_quick_login）；全部模块 deviceTypes 仅 `2in1`；`electron/libs/` 三个 so 不入库（由 `vendor/cpf/v40/manifest.json` 记录来源与哈希）；`BuildProfile.ets`、lock 文件处理：BuildProfile 忽略、lock 入库 | 已执行 | 最小改动验证官方壳；官方零补丁保持可升级；与 D-008 一致 |
+| D-013 | 2026-12-23 | Phase 1 先用**上游原始 app.asar（未打任何补丁）**做最小运行；上游 asar 及配套资源（~90MB）不入库，放 `resfile/resources/` 由 `.gitignore` 忽略，manifest 记 sha256/来源；默认 app 归档到 `vendor/cpf/v40/default-app/` | 已执行 | 先验证 v40 官方壳 + 上游 asar 的基础链路；补丁按需再加（IS_OHOS 等）；避免仓库/ LFS 大文件 |
