@@ -1,0 +1,166 @@
+# feat(media-bridge v1) — preload 媒体桥（AVSession 播控，2026-12-23）
+
+## 背景
+
+P2-1（AVSession 媒体播控）里，壳层新写的 `web_engine/src/main/ets/adapter/MediaSessionAdapter.ets` 在
+`127.0.0.1:23333`（分身 N 为 `23333 + N*10`）起本地 HTTP server，负责 `AVSession` 的元数据/状态与系统播控命令。
+渲染层还需要一个 preload 侧"媒体桥"把页面 `video` 状态报给 ArkTS、并执行播控中心发来的命令。
+
+旧仓的 `media-bridge-snippet.js`（125 KB）混有大量旧壳功能（播放自愈、隐藏/平板暂停、分享、快捷栏、托盘、
+开屏、装饰、小窗、未读、通知、下载等）。本补丁只保留 **P2-1 播控最小闭环**：状态上报、命令长轮询、诊断探针。
+
+## 产出（本目录）
+
+| 文件 | 大小 | 作用 |
+|---|---|---|
+| `media-bridge-snippet.js` | 28,106 B | 追加到 `main/assets/bili-preload.js` 末尾的 IIFE（`__biliMediaBridgeV1` 幂等标记） |
+| `patch.json` | 229 B | `{"mode":"append","inner":"main/assets/bili-preload.js","new":"media-bridge-snippet.js",...}` |
+| `README.md` | 本文件 | 说明与验证记录 |
+
+配套（同一任务）：
+
+- `patches/features/2026-12-23-sendkey/`：`index.js` 末尾追加 `window/sendKey` IPC（播控上一集/下一集注入真实按键）；
+- `patches/apply_patch.py`：新增 `"mode":"append"` 支持（`old.txt` 可不存在；`new` 按 UTF-8 字节追加到 inner 末尾；
+  幂等检查为 `new in text`；原有 replace 模式、校验、备份与原子替换逻辑不变）。
+
+## 应用
+
+```bash
+python3 patches/apply_patch.py patches/features/2026-12-23-media-bridge
+python3 patches/apply_patch.py patches/features/2026-12-23-sendkey
+```
+
+- 两个补丁相互独立、顺序不限；**`next/prev` 想走真实按键需要 `sendkey` 补丁**（否则回退点击播放器按钮）。
+- 备份会生成在 asar 同目录（`<asar>.bak-<md5前8>`）：**必须立即移出 resfile**，否则会被打进 HAP。
+- 子任务期间**没有改仓库 `app.asar`**（应用测试都在 `/tmp` 副本上做）；随后主对话已按本节顺序应用本补丁与 sendkey 并构建 HAP：最终 asar 79,098,737 B / md5 `af78193be7c2a664220ed8d7610739cd` / sha256 `48e480568dcd18de5d75357d52d4aa848448db84ce7ca3fc94f524368dac6015`，signed HAP 310,122,721 B；补丁内日期标记统一为 2026-12-23（首次临时版为 12-24，备份 `/tmp/bpc-backups/` 可查）。详见 `docs/sessions/2026-12-23-p2-1-avsession.md` §五。
+
+## 协议（与 `MediaSessionAdapter.ets` 对齐）
+
+| 方向 | 请求 | 说明 |
+|---|---|---|
+| preload → ArkTS | `POST /media/status` | JSON body：`iid,title,artist,cover,duration(秒),position(秒),state:"playing"\|"paused",hasPrev,hasNext,url`；响应 `{"ok":true}`（preload 只 `resume`） |
+| ArkTS → preload | `GET /media/commands?iid=<iid>&ack=<lastExecId>&wait=25` | 响应 `{target,cmds:[{id,cmd}],lp:1}`；长轮询无命令时服务端挂起，命令到达或超时返回 |
+| preload → ArkTS | `GET /probe?event=<event>&id=..&top=..&href=..&title=..&frames=..[&extra]` | 仅诊断日志；失败静默 |
+
+命令处理：
+
+- 只处理 `id > lastExecId` 的条目，处理前推进 `lastExecId`（原地去重）。
+- `target` 非空且不等于本窗口 `IID`：**只推进 `lastExecId`、不执行**（避免 ack 停滞导致服务端忙轮询）。
+- 支持：`play` / `pause` / `seek:<秒>` / `forward15` / `backward15` / `next` / `prev`。
+- 旧服务端（响应无 `lp`）：连续 3 次秒回空响应后降级为 `wait=0`、1s 轮询；连接错误 1.5~2s 重试。
+
+### 端口发现顺序
+
+1. `process.env.BILI_BRIDGE_PORT`
+2. `ipcRenderer.sendSync('bili/bridgePortInfo')`（try/catch；期望 `{port,idx}`）
+3. 固定文件（两行：第 1 行端口、第 2 行 appIndex）：
+   `/data/storage/el2/base/files/bridge_port.txt`、`/data/storage/el2/base/haps/electron/files/bridge_port.txt`
+4. `app.getPath('userData')/bridge_port.txt`、`app.getPath('temp')/bridge_port.txt`
+5. `/proc/self/{cmdline,cgroup,maps}` 反推分身序号（`appclone_N` 或 `/base/<dir>/<N>/`）
+6. 默认 `23333`
+
+HTTP 用共享 keep-alive Agent（`keepAliveMsecs:30000, maxSockets:4, maxFreeSockets:2`）。
+
+### 状态上报
+
+- 触发：`video` 的 `play` / `pause` / `seeked` / `durationchange` 事件 → 立即强制上报；
+  1s 主循环 `ensureHook()` + `report(false)`；每 15 个 tick 做一次未挂钩 DOM 诊断。
+- 节流：播放中 5s、暂停 30s；`navigator.mediaSession.metadata.artwork` 变化（`coverNew`）可提前触发。
+- 字段：
+  - `title`：`navigator.mediaSession.metadata.title`，否则页面标题（去掉 ` - 哔哩哔哩…` 后缀；
+    空/泛化标题时回退 `.bpx-player-top-title, .bpx-player-title, .video-title, h1[title]`）。
+  - `artist`：固定 `哔哩哔哩`。
+  - `cover`：mediaSession artwork → `video.poster` → `.bpx-player-video-poster img` →
+    `.bpx-player-video-poster` 背景图（`style.backgroundImage` / `getComputedStyle`）。
+  - `hasPrev` / `hasNext`：`.bpx-player-ctrl-prev` / `.bpx-player-ctrl-next` 是否存在。
+  - `url`：video 所属文档 URL，截 300 字。
+  - `duration` / `position`：秒（非有限值归 0）；`state`：`playing` / `paused`。
+- DOM 探测（封面回退、前后集按钮）固定 10s 节流；mediaSession metadata 每轮上报时廉价读取。
+
+### 查找 video 与挂钩
+
+- 轻量路径：`document.querySelectorAll('video')`。
+- **仅当轻量落空**（`deep && out.length === 0`）才深扫：open shadowRoot（深度 ≤6）+ 同源 iframe（深度 ≤3）；
+  跨域 iframe 访问 `document` 抛错被 try/catch 跳过。
+- 选择：在播（`!paused && !ended`）优先，其次 `videoWidth*videoHeight` 面积最大。
+- 已挂钩：1s `isConnected` 存活检查；每 10s 走一次 `findVideo(true)` 安全网（主文档有 video 时仍是轻量，
+  仅轻量落空才深扫——与旧壳 perf-v10 语义一致）。
+- 未挂钩：轻量每 1s；轻量落空后每 2s 深扫一次。
+- 挂钩后重置封面/按钮缓存并强制上报一次；未挂钩时 `diag` 探针 30s 一次。
+
+### 命令执行
+
+- `next` / `prev`：优先 `ipcRenderer.invoke('window/sendKey', {key: ']' | '['})`（主进程 `webContents.sendInputEvent`
+  注入真实按键，等价物理按压）；`invoke` 拒绝/不可用时回退点击 video 所属文档里的
+  `.bpx-player-ctrl-next` / `.bpx-player-ctrl-prev`。
+- `seek:<秒>`：`parseFloat`；若 `duration > 0` 且 `t > duration*10` 视为毫秒 → `t/1000`；再夹到 `[0, duration]`。
+- `forward15` / `backward15`：改 `currentTime`，夹到 `[0, duration]`。
+- `play` / `pause`：调用 `video.play()`（Promise 拒绝静默）/ `video.pause()`。
+- 每条命令执行后 `report(true)`；探针 `exec` 记录 `via=keyinj|btnfallback|btnonly|nohook|unknown|err`。
+
+### 探针事件
+
+`bridgeport`（启动，`src/port/aidx`）、`hello`（每秒重试，最多 20 次）、`hooked`、`found`（10s 节流）、
+`diag`（未挂钩 30s 节流）、`exec`、`httperr`（`/media/status` POST 失败）。
+
+## 与旧壳片段的差异 / 未搬功能
+
+- **未搬**：播放自愈、隐藏暂停、平板暂停、分享/页面上报、快捷栏、托盘、开屏就绪、装饰主题、小窗三键、未读、
+  通知、下载、应用分身端口诊断/路径诊断、`/proc` 性能采样、媒体能力探测、空白诊断等旧功能。
+- 新增 `window/globalThis.__biliMediaBridgeV1` 幂等标记（旧片段没有）。
+- 挂钩新 video 时清空封面缓存，并每轮重读 mediaSession artwork；旧片段 `lastCover` 可能在换集后残留旧封面。
+- DOM 探测严格 10s 节流；旧片段 `probeDue = force || ...` 会在事件强制上报时绕过 10s 节流。
+- `findVideo` 深扫条件按旧壳 perf-v10（仅轻量落空时深扫），按 lead 评审意见修正。
+- 依赖：`require('http')` / `require('fs')` / `require('electron')`，要求 preload 运行于 `sandbox:false`（当前壳如此）；
+  不依赖 `Buffer`，`Content-Length` 用 `TextEncoder` 计算 UTF-8 字节数。
+
+## 验证记录（2026-12-23，全部在 `/tmp` 副本上，仓库 asar 未动）
+
+环境：`node v26.15.0`、`python3 3.15.2`、`unset NODE_OPTIONS`。
+
+1. `node --check patches/features/2026-12-23-media-bridge/media-bridge-snippet.js` → OK
+2. `node --check` 对 sendkey `new.txt`：Node 不认 `.txt` 扩展名（`ERR_UNKNOWN_FILE_EXTENSION`），
+   复制为 `/tmp/sendkey-new.js` 后 `node --check` → OK
+3. `/tmp` 拼接校验（从仓库 asar 只读抽出，追加片段）：
+   - `main/assets/bili-preload.js`：35,354 + 28,106 = **63,460 B** → `node --check` OK
+   - `index.js`：3,134,394 + 602 = **3,134,996 B** → `node --check` OK
+4. asar 副本（`/tmp/app.final.asar` = 当前仓库 asar 79,070,029 B + 本补丁 + sendkey 补丁）：
+   - 依次运行 `apply_patch.py ... media-bridge`、`... sendkey`，各跑两次：
+     第一次 `applied ...`，第二次 `already applied (...)`（幂等，exit 0）
+   - 结果：**79,098,737 B** / md5 `7d309a3d4f4a8559a5091e39ab2d9bb2` /
+     sha256 `2cd76194caf27e941d61906dbe8f61887b5004a2c417b1823b7743521981b540`
+   - 全量核对：7,842 个文件，仅 `/index.js`（3,134,394→3,134,996）与
+     `/main/assets/bili-preload.js`（35,354→63,460）变化；其余文件逐字节一致；
+     全部 `integrity` 校验通过；offset 连续；两个目标文件 `== 原文 + 追加段` 且各只出现 1 次；
+     抽出后 `node --check` 均通过。
+   - 备份：`/tmp/app.final.asar.bak-ebedae32`（补丁前）、`/tmp/app.final.asar.bak-ab2d576d`（仅 media-bridge 后）。
+   - 仓库 asar md5 前后均为 `ebedae32f110bca6b3938f1722adb49e`（未改）。
+5. replace 模式回归（合成小 asar + 合成补丁）：第一次 `applied`、第二次 `already applied`，
+   其他文件不变；非法 `mode` 返回 `ERROR: unsupported mode=...`、exit 1。
+6. 功能冒烟（`/tmp/smoke-bridge.js`，mock DOM/video + 本地假 HTTP 桥，`BILI_BRIDGE_PORT` 指定端口）：
+   29 项断言全过 —— 状态字段（iid/title/artist/cover/duration/position/state/hasPrev/hasNext/url）、
+   play/pause 事件强制上报、`pause`/`seek:150`/`seek:150000`（毫秒兼容）/`forward15`/`backward15`、
+   `next` 走 `window/sendKey {key:']'}`、`prev` invoke 拒绝时回退点击按钮、`target` 不匹配只推进 ack 不执行、
+   随后匹配命令可执行、probe（bridgeport/hello/hooked/found/exec）、二次加载不重复挂钩。
+7. 端口发现冒烟（`/tmp/smoke-port.js`）：cpu 文件候选 `/data/storage/el2/base/files/bridge_port.txt`（aidx=0）
+   与 `/data/storage/el2/base/haps/electron/files/bridge_port.txt`（aidx=3）均命中 `src=file`；
+   模拟 `bili/bridgePortInfo` 返回 `{port,idx:2}` 时命中 `src=ipc`；9 项断言全过。
+
+## 风险 / 注意事项
+
+- **`bili/bridgePortInfo` 目前无主进程 handler**：当前 `index.js`（上游 + P2-0）里没有注册（旧仓是在 `index.js`
+  里加了 `ipcMain.on("bili/bridgePortInfo")`）。按 Electron 行为，无监听时 `sendSync` 会返回 `undefined` 并在
+  渲染进程 console 打一条警告；本片段 try/catch 后继续走固定端口文件。新 ArkTS 会把端口双写到
+  `/data/storage/el2/base/files/bridge_port.txt` 与 `/data/storage/el2/base/haps/electron/files/bridge_port.txt`，
+  所以实际发现路径是第 3 级。若后续需要 IPC 路径生效，需要另加主进程 handler（不在本任务范围）。
+- **`next/prev` 的按键注入依赖 sendkey 补丁**；不应用时 `invoke` 会拒绝并回退按钮点击，而合集模式下可能没有
+  `prev` 按钮 → 上一集可能无效。两补丁应一起应用。
+- **append 幂等是"整段 new 精确出现"**：以后升级片段内容时，`new` 不再匹配旧文本，会再追加一份；而旧片段已设置
+  `__biliMediaBridgeV1`，新片段会被 marker 挡住不执行。升级前必须从 asar 移除旧段（重建 asar）再追加。
+- **深扫语义**：按旧壳 perf-v10，主文档有 video 时 10s 安全网不会深扫 shadowRoot/iframe；仅轻量落空才深扫。
+- **DOM 探测 10s 节流**：换集后 `hasPrev/hasNext` 与封面回退最多滞后 10s（mediaSession metadata 不受影响）。
+- **`httperr` 只覆盖 `/media/status`**；长轮询错误静默重试（1.5~2s），不刷探针。
+- 片段追加在混淆后的 preload 末尾（原文件以 `P(),Q();` 结束、无尾换行；片段以换行开头并包在 IIFE 内）；
+  上游 preload 若大幅变化，需重跑第 3 步拼接 `node --check` 与真机验证。
+- 端口发现若固定文件读不到（沙箱/时序），会落到默认 23333；ArkTS 端口 +1 重试（如 23334）时可能连错。
+- 待真机验收：播控中心标题/封面/进度、暂停/播放/拖条/快进快退、上一集/下一集、切集后状态刷新、长时间播放稳定性。

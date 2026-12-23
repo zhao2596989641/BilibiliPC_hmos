@@ -1,0 +1,5 @@
+
+// ===== feat(sendkey v1, 2026-12-23): window/sendKey IPC（播控上一集/下一集注入真实按键） =====
+// 供 preload 媒体桥的 next/prev 命令调用：webContents.sendInputEvent 注入 [ / ] 键，
+// 与用户物理按压等价（页面合成 KeyboardEvent 不被 B 站播放器接受）。
+require("electron").ipcMain.handle('window/sendKey',(r,e)=>{try{const wc=r.sender;const k=(e&&e.key)||'[';try{wc.focus()}catch(_e0){}wc.sendInputEvent({type:'keyDown',keyCode:k});wc.sendInputEvent({type:'char',keyCode:k});wc.sendInputEvent({type:'keyUp',keyCode:k});}catch(_e1){}return 'ok'});

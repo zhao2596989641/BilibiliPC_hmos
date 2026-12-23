@@ -1,0 +1,6 @@
+{
+  "mode": "append",
+  "inner": "main/assets/bili-preload.js",
+  "new": "media-bridge-snippet.js",
+  "desc": "feat(media-bridge v1): preload 末尾追加 AVSession 媒体桥（状态上报 / 命令长轮询 / 诊断探针）"
+}

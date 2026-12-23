@@ -15,6 +15,8 @@ import lazy { MultiInputAdapter } from '../adapter/MultiInputAdapter';
 import lazy { NativeThemeAdapter } from '../adapter/NativeThemeAdapter';
 import lazy { PermissionManagerAdapter } from '../adapter/PermissionManagerAdapter';
 import lazy { ShareAdapter } from '../adapter/ShareAdapter';
+// feat(avsession): 媒体桥 + 系统播控中心转译层
+import lazy { MediaSessionAdapter } from '../adapter/MediaSessionAdapter';
 
 // Only the adapters which used in WebAbility or WebWindow should be added here.
 export const adapterModule = new ContainerModule((bind) => {
@@ -28,4 +30,5 @@ export const adapterModule = new ContainerModule((bind) => {
   bind(NativeThemeAdapter).toSelf();
   bind(PermissionManagerAdapter).toSelf();
   bind(ShareAdapter).toSelf();
+  bind(MediaSessionAdapter).toSelf();
 });

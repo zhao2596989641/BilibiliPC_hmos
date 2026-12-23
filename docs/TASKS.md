@@ -49,8 +49,13 @@
 ## 五、Phase 2 · 壳功能重建（2026-12-23 开始）
 
 - [x] P2-X 旧壳 477 处补丁分类迁移表 + v40 官方壳差距清单 → `docs/reports/PHASE2-shell-feature-inventory.md`
-- [~] P2-0 `feat(is-ohos v1)`：index.js `app/getInitInfo` 注入 IS_OHOS/platform=ohos；已构建（asar md5 `ebedae32…` / HAP 310,008,333 B）；**待主人真机验证无回归**
-- [ ] P2-1 AVSession/媒体播控（旧壳 `MediaSessionAdapter.ets` 86KB 移植 + 接入 v40 壳；系统播控/上一集下一集/封面/后台音频）
+- [x] P2-0 `feat(is-ohos v1)`：index.js `app/getInitInfo` 注入 IS_OHOS/platform=ohos；主人 2026-12-23 回归通过（启动/登录/首页/播放/全屏/小窗无回归；三键/主题/托盘/阴影未见异常）
+- [~] P2-1 AVSession/媒体播控（**精简重建**，待真机验收）：
+  - [x] P2-1a ArkTS：新建 `web_engine/src/main/ets/adapter/MediaSessionAdapter.ets`（AVSession 会话/命令/元数据/封面 + 本地 HTTP 媒体桥 keep-alive/长轮询，40,438 B）；`AdapterModule` 绑定 + `WebAbility.onWindowStageCreate` 启动（start 幂等）
+  - [x] P2-1b preload 桥：`patches/features/2026-12-23-media-bridge/`（28,106 B 精简桥段，append 模式；状态上报/命令长轮询/探针，不含旧壳 guard/warm-show/share/quickbar 等）；`patches/features/2026-12-23-sendkey/`（index.js 末尾 `window/sendKey` IPC）；`patches/apply_patch.py` 支持 append
+  - [x] P2-1c 应用两补丁并构建：asar md5 `af78193b…` / sha256 `48e48056…` / 79,098,737 B；signed HAP 310,122,721 B（HAP 内 asar 一致；相对上游仅 3 文件变）
+  - [ ] P2-1d 主人真机验收（系统播控显示/控制、上一集下一集、封面、点卡片拉起、换视频刷新、无回归）
+  - 说明：旧壳 `MediaSessionAdapter` 里混着的下载通知/碰一碰/快捷栏/托盘/开屏/主题/迷你控制等**未搬**，后续任务按需加路由与钩子；应用分身端口分段（23333 + appIndex*10）已带入但尚不分身验证
 - [ ] P2-2 接续/分享/碰一碰（先验证 v40 自带 ShareAdapter + ContinueAbility；再补旧壳 share-card/share-rect/ShareMetaService 定制）
 - [ ] P2-3 剪贴板/截图/快捷栏/弹窗（旧壳 PasteBoardApadter/ScreenshotAdapter/QuickBar*/PopupWindow*/MessageBox）
 - [ ] P2-4 窗口/三键/托盘/主题/深色开屏/preload 注入（v40 已有基础：全屏/小窗已验证；补托盘菜单、关窗行为、主题三态、深色开屏、三键配色；**丢弃 win-show-early/warmshow/guard 等历史绕过**）
@@ -75,7 +80,9 @@
 
 - [ ] P1-A 暂停几分钟后恢复播放
 - [ ] P1-B 切后台 / 回前台（主窗/播放窗）
+- [ ] P2-A 系统播控中心：标题/封面/进度显示；播放/暂停、上一集/下一集、±15s、拖条、点卡片拉起主窗
+- [ ] P2-B 换视频/切集后元数据刷新；主窗 hover 预览不串台；直播页表现记录
 
 ## 九、阻塞 / 风险
 
-- 2026-12-23：Phase 1 **Go**（暂停恢复/前后台待验收）；Phase 2 开始：P2-X 清单完成，P2-0 IS_OHOS 注入待真机验证。
+- 2026-12-23：Phase 1 **Go**（暂停恢复/前后台待验收）；Phase 2：P2-0 IS_OHOS 回归通过；P2-1 播控已构建待真机验收；暂无阻塞。

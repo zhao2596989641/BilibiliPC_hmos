@@ -1,0 +1,663 @@
+
+// ===== feat(media-bridge v1, 2026-12-23): AVSession 媒体桥（P2-1 精简版） =====
+// 追加到上游 main/assets/bili-preload.js 末尾（patches/apply_patch.py 的 append 模式）。
+// 只做三件事，协议对端为 ArkTS MediaSessionAdapter（127.0.0.1:23333，按 appIndex*10 分段）：
+//   1) 状态上报：video 事件（play/pause/seeked/durationchange）强制上报 + 1s 主循环按
+//      播放中 5s / 暂停 30s 节流 → POST /media/status。
+//   2) 播控命令：GET /media/commands?iid=..&ack=..&wait=25 长轮询 → play / pause /
+//      seek:<秒> / forward15 / backward15 / next / prev；next/prev 优先经主进程
+//      window/sendKey 注入真实按键（失败回退点击播放器按钮）。
+//   3) 诊断探针：GET /probe?event=..（bridgeport / hello / hooked / found / diag / exec / httperr）。
+// 运行环境：preload（sandbox:false），require('http')/require('fs')/require('electron') 可用；
+// 不依赖 Node 的字节缓冲对象（字节数用 TextEncoder）。
+// 不包含旧壳的播放自愈、隐藏暂停、平板暂停、分享、快捷栏、托盘、开屏、装饰、小窗、未读、通知、下载等旧功能。
+// 幂等：window/globalThis.__biliMediaBridgeV1 标记，重复加载直接退出。
+(function () {
+  try {
+    var bridgeLog = function (msg) { try { console.log('[media-bridge] ' + msg); } catch (e) {} };
+    var G = (typeof globalThis !== 'undefined') ? globalThis
+      : (typeof window !== 'undefined' ? window : null);
+    if (G && G.__biliMediaBridgeV1) { return; }
+    if (G) { G.__biliMediaBridgeV1 = true; }
+    if (typeof require !== 'function') {
+      bridgeLog('require unavailable (sandbox?)');
+      return;
+    }
+    var http;
+    try { http = require('http'); } catch (eHttp) { bridgeLog('require(http) failed: ' + eHttp); return; }
+    var TOP = 1;
+    try { TOP = (window.top === window.self) ? 1 : 0; } catch (eTop) { TOP = 0; }
+
+    // ===== 端口发现（主应用 23333，分身 N = 23333 + N*10） =====
+    // 顺序：env → 主进程 IPC → 固定端口文件 → electron userData/temp → /proc 反推 → 默认 23333。
+    var PORT_INFO = (function () {
+      var DEFAULT_PORT = 23333;
+      var STEP = 10;
+      var info = { port: DEFAULT_PORT, src: 'default', idx: -1 };
+      var fsMod = null;
+      try { fsMod = require('fs'); } catch (eFs) {}
+      var num = function (v) {
+        var n = parseInt(String(v === undefined || v === null ? '' : v).trim(), 10);
+        return (n > 0 && n < 65536) ? n : 0;
+      };
+      // 1) 显式环境变量（调试 / 特殊部署）
+      try {
+        if (process && process.env) {
+          var pEnv = num(process.env.BILI_BRIDGE_PORT);
+          if (pEnv) { info.port = pEnv; info.src = 'env'; return info; }
+        }
+      } catch (e1) {}
+      // 2) 同步 IPC 问主进程（无 handler 返回 undefined 或抛错都走下一级）
+      try {
+        var eIpc = require('electron');
+        if (eIpc && eIpc.ipcRenderer && typeof eIpc.ipcRenderer.sendSync === 'function') {
+          var ipcInfo = eIpc.ipcRenderer.sendSync('bili/bridgePortInfo');
+          if (ipcInfo && num(ipcInfo.port)) {
+            info.port = num(ipcInfo.port);
+            info.idx = (typeof ipcInfo.idx === 'number') ? ipcInfo.idx : -1;
+            info.src = 'ipc';
+            return info;
+          }
+        }
+      } catch (e2) {}
+      if (fsMod) {
+        // 3) 固定端口文件：ArkTS 监听成功后双写 filesDir 与 haps/electron/files。
+        //    内容两行：第 1 行端口、第 2 行 appIndex。
+        var cands = [];
+        try { cands.push('/data/storage/el2/base/files/bridge_port.txt'); } catch (eF1) {}
+        try { cands.push('/data/storage/el2/base/haps/electron/files/bridge_port.txt'); } catch (eF2) {}
+        // 4) Electron 侧 userData/temp（旧版本兜底；拿不到 app.getPath 就跳过）
+        try {
+          var eApp = require('electron');
+          if (eApp && eApp.app && typeof eApp.app.getPath === 'function') {
+            var ud = eApp.app.getPath('userData');
+            if (ud) { cands.push(String(ud).replace(/\/+$/, '') + '/bridge_port.txt'); }
+            try {
+              var tp = eApp.app.getPath('temp');
+              if (tp) { cands.push(String(tp).replace(/\/+$/, '') + '/bridge_port.txt'); }
+            } catch (eTmp) {}
+          }
+        } catch (e3) {}
+        for (var ci = 0; ci < cands.length; ci++) {
+          if (!cands[ci]) { continue; }
+          try {
+            var txt = String(fsMod.readFileSync(cands[ci], 'utf8') || '');
+            var parts = txt.split('\n');
+            var pFile = num(parts[0]);
+            var idxRaw = parseInt(String(parts[1] === undefined ? '' : parts[1]).trim(), 10);
+            if (pFile) {
+              info.port = pFile;
+              info.idx = (isFinite(idxRaw) && idxRaw >= 0) ? idxRaw : -1;
+              info.src = 'file';
+              return info;
+            }
+          } catch (e4) {}
+        }
+        // 5) /proc 反推分身序号（无端口文件时的兜底）
+        var procFiles = ['/proc/self/cmdline', '/proc/self/cgroup', '/proc/self/maps'];
+        for (var pi = 0; pi < procFiles.length; pi++) {
+          try {
+            var raw = String(fsMod.readFileSync(procFiles[pi], 'utf8') || '');
+            var mm = /appclone[_-]?(\d+)/i.exec(raw);
+            if (!mm) { mm = /\/base\/[^\/]+\/(\d+)\//.exec(raw); }
+            if (mm) {
+              var idxProc = parseInt(mm[1], 10);
+              if (idxProc > 0) {
+                info.port = DEFAULT_PORT + idxProc * STEP;
+                info.idx = idxProc;
+                info.src = 'proc';
+                return info;
+              }
+            }
+          } catch (e5) {}
+        }
+      }
+      // 6) 默认 23333
+      return info;
+    })();
+    var PORT = PORT_INFO.port;
+    // keep-alive 连接池：状态 / 探针 / 长轮询共用，避免每请求建连。
+    var agent;
+    try {
+      agent = new http.Agent({ keepAlive: true, keepAliveMsecs: 30000, maxSockets: 4, maxFreeSockets: 2 });
+    } catch (eAgent) { agent = undefined; }
+    // 实例标识：每窗口一个，上报给 ArkTS 用于命令目标化（target 只发给最后上报状态的窗口）。
+    var IID = (function () {
+      try {
+        return Math.random().toString(36).slice(2, 8) + '.' + Date.now().toString(36).slice(-4);
+      } catch (eIid) { return 'anon'; }
+    })();
+
+    function envQuery() {
+      var href = '', title = '', frames = 0;
+      try { href = (location.href || '').slice(0, 180); } catch (e) {}
+      try { title = (document.title || '').slice(0, 90); } catch (e) {}
+      try { frames = window.frames.length; } catch (e) {}
+      return 'id=' + encodeURIComponent(IID) + '&top=' + TOP +
+        '&href=' + encodeURIComponent(href) + '&title=' + encodeURIComponent(title) + '&frames=' + frames;
+    }
+
+    // 诊断探针：只发日志，不参与业务；失败静默（桥未起时不打扰页面）。
+    function probe(event, extra) {
+      try {
+        var q = 'event=' + encodeURIComponent(event) + '&' + envQuery() + (extra ? '&' + extra : '');
+        // URL 里混入空格/非可打印字符会让 Node http 抛 ERR_UNESCAPED_CHARACTERS，统一替换。
+        q = q.replace(/[^\x21-\x7e]/g, '_');
+        var req = http.get({ host: '127.0.0.1', port: PORT, path: '/probe?' + q, agent: agent }, function (res) {
+          try { res.resume(); } catch (eRes) {}
+        });
+        req.on('error', function () {});
+        req.setTimeout(1500, function () { try { req.destroy(); } catch (eT) {} });
+      } catch (e) {}
+    }
+
+    // UTF-8 字节数（Content-Length 用；不依赖 Node 的字节缓冲对象）。
+    function byteLen(s) {
+      s = String(s);
+      try { if (typeof TextEncoder !== 'undefined') { return new TextEncoder().encode(s).length; } } catch (e) {}
+      var n = 0;
+      for (var i = 0; i < s.length; i++) {
+        var c = s.charCodeAt(i);
+        if (c < 0x80) { n += 1; }
+        else if (c < 0x800) { n += 2; }
+        else if (c >= 0xD800 && c <= 0xDBFF) { n += 4; i += 1; }
+        else { n += 3; }
+      }
+      return n;
+    }
+
+    // hello：桥可达性探针，最多重试 20 次（每秒 1 次），成功后停止。
+    var helloTries = 0;
+    var helloOk = false;
+    function tryHello() {
+      if (helloOk || helloTries >= 20) { return; }
+      helloTries += 1;
+      try {
+        var q = 'event=hello&' + envQuery() + '&try=' + helloTries;
+        var req = http.get({ host: '127.0.0.1', port: PORT, path: '/probe?' + q, agent: agent }, function (res) {
+          helloOk = true;
+          bridgeLog('hello ok (try ' + helloTries + ')');
+          try { res.resume(); } catch (eRes) {}
+        });
+        req.on('error', function () { bridgeLog('hello try ' + helloTries + ' failed'); });
+        req.setTimeout(1500, function () { try { req.destroy(); } catch (e) {} });
+      } catch (e) {}
+    }
+
+    // ===== video 查找 =====
+    // 轻量路径 querySelectorAll('video')；深扫只走 open shadowRoot 与同源 iframe
+    // （跨域 iframe 访问 document 会抛错，try/catch 跳过）。深度上限防止异常 DOM 递归。
+    function collectFrom(root, out, depth) {
+      if (!root || !root.querySelectorAll || depth > 6) { return; }
+      var list = null;
+      try { list = root.querySelectorAll('video'); } catch (e) { return; }
+      for (var i = 0; i < list.length; i++) { out.push(list[i]); }
+      var all = null;
+      try { all = root.querySelectorAll('*'); } catch (e) { return; }
+      for (var j = 0; j < all.length; j++) {
+        var el = all[j];
+        try { if (el.shadowRoot) { collectFrom(el.shadowRoot, out, depth + 1); } } catch (e2) {}
+      }
+    }
+    function collectFrames(win, out, depth) {
+      if (!win || depth > 3) { return; }
+      var fs = null;
+      try { fs = win.frames; } catch (e) { return; }
+      if (!fs) { return; }
+      for (var i = 0; i < fs.length; i++) {
+        try {
+          var fw = fs[i];
+          var d = fw.document;
+          if (d) { collectFrom(d, out, 0); collectFrames(fw, out, depth + 1); }
+        } catch (e2) {}
+      }
+    }
+    function collectLight(out) {
+      try {
+        var list = document.querySelectorAll('video');
+        for (var i = 0; i < list.length; i++) { out.push(list[i]); }
+      } catch (e) {}
+    }
+    // 选"在播优先、面积最大"（主窗预览/小窗同时存在时锁定真正在播的那个）。
+    function pickBest(out) {
+      var best = null;
+      for (var i = 0; i < out.length; i++) {
+        var v = out[i];
+        var area = (v.videoWidth || 1) * (v.videoHeight || 1);
+        var playing = !v.paused && !v.ended;
+        if (!best) { best = v; continue; }
+        var bArea = (best.videoWidth || 1) * (best.videoHeight || 1);
+        var bPlaying = !best.paused && !best.ended;
+        if (playing && !bPlaying) { best = v; }
+        else if (playing === bPlaying && area > bArea) { best = v; }
+      }
+      return best;
+    }
+    // 轻量 querySelectorAll('video') 落空时才做 shadowRoot/iframe 深扫（旧壳 perf-v10 语义）；
+    // 已挂钩后的 10s 安全网也走这里——主文档有 video 时只做轻量检查，不全量扫 DOM。
+    function findVideo(deep) {
+      var out = [];
+      collectLight(out);
+      if (deep && out.length === 0) {
+        collectFrom(document, out, 0);
+        collectFrames(window, out, 0);
+      }
+      return pickBest(out);
+    }
+
+    // ===== 状态上报 =====
+    var hooked = null;
+    var lastPostAt = 0;
+    var lastProbeAt = 0;
+    var lastCover = '';
+    var lastHasPrev = false;
+    var lastHasNext = false;
+    var POS_INTERVAL_PLAYING = 5000;
+    var POS_INTERVAL_PAUSED = 30000;
+    var COVER_PROBE_INTERVAL = 10000;
+
+    function pageTitle() {
+      var doc = document;
+      try { if (hooked && hooked.ownerDocument) { doc = hooked.ownerDocument; } } catch (e) {}
+      var t = '';
+      try { t = (doc.title || document.title || ''); } catch (e2) {}
+      t = t.replace(/ - 哔哩哔哩[\s\S]*$/, '').trim();
+      if (!t || t === '播放' || t === '哔哩哔哩' || t === '哔哩哔哩 (゜-゜)つロ 干杯~-bilibili') {
+        try {
+          var el = doc.querySelector('.bpx-player-top-title, .bpx-player-title, .video-title, h1[title]');
+          if (el) {
+            var tt = (el.getAttribute && el.getAttribute('title')) || el.textContent || '';
+            tt = String(tt).trim();
+            if (tt) { return tt.slice(0, 100); }
+          }
+        } catch (e3) {}
+        t = '哔哩哔哩';
+      }
+      return String(t).slice(0, 100);
+    }
+
+    // 当前文档 URL（video 所属文档优先）——供 ArkTS 提取 bvid / 识别页面，截 300 字。
+    function pageUrl() {
+      var doc = document;
+      try { if (hooked && hooked.ownerDocument) { doc = hooked.ownerDocument; } } catch (e) {}
+      try {
+        var u = doc.URL || (doc.location && doc.location.href) || '';
+        return String(u).slice(0, 300);
+      } catch (e2) { return ''; }
+    }
+
+    // force=true：事件驱动立即上报；force=false：按播放/暂停节流。
+    // 封面/前后集按钮等 DOM 探测固定 10s 一次；mediaSession metadata 每轮廉价读取。
+    function report(force) {
+      var v = hooked;
+      if (!v) { return; }
+      var now = Date.now();
+      var paused = false;
+      try { paused = !!(v.paused || v.ended); } catch (eP) {}
+      var cadence = paused ? POS_INTERVAL_PAUSED : POS_INTERVAL_PLAYING;
+
+      var msTitle = '';
+      var cover = '';
+      try {
+        var msObj = navigator.mediaSession;
+        var md = msObj && msObj.metadata;
+        if (md) {
+          if (md.title) { msTitle = String(md.title).slice(0, 120); }
+          var artArr = md.artwork;
+          if (artArr && artArr.length) {
+            for (var ai = 0; ai < artArr.length; ai++) {
+              var aSrc = artArr[ai] && artArr[ai].src;
+              if (aSrc) { cover = String(aSrc); break; }
+            }
+          }
+        }
+      } catch (eMs) {}
+      var coverNew = !!(cover && cover !== lastCover);
+      if (!force && !coverNew && (now - lastPostAt) < cadence) { return; }
+
+      var probeDue = (now - lastProbeAt >= COVER_PROBE_INTERVAL);
+      var hasPrevBtn = lastHasPrev;
+      var hasNextBtn = lastHasNext;
+      if (probeDue) {
+        lastProbeAt = now;
+        if (!cover) {
+          try { cover = v.poster || (v.getAttribute && v.getAttribute('poster')) || ''; } catch (ePoster) {}
+        }
+        if (!cover) {
+          try {
+            var pDoc = v.ownerDocument || document;
+            var pImg = pDoc.querySelector('.bpx-player-video-poster img');
+            if (pImg && pImg.src) { cover = pImg.src; }
+            if (!cover) {
+              var pEl = pDoc.querySelector('.bpx-player-video-poster');
+              if (pEl) {
+                var bgImg = (pEl.style && pEl.style.backgroundImage) || '';
+                if (!bgImg) { try { bgImg = getComputedStyle(pEl).backgroundImage || ''; } catch (e10) {} }
+                var mB = /url\(["']?(.*?)["']?\)/.exec(bgImg);
+                if (mB && mB[1]) { cover = mB[1]; }
+              }
+            }
+          } catch (e11) {}
+        }
+        try {
+          var bDoc = v.ownerDocument || document;
+          hasPrevBtn = !!bDoc.querySelector('.bpx-player-ctrl-prev');
+          hasNextBtn = !!bDoc.querySelector('.bpx-player-ctrl-next');
+        } catch (e18) {}
+      }
+      if (!cover) { cover = lastCover; }
+
+      var duration = 0;
+      var position = 0;
+      try { duration = isFinite(v.duration) ? v.duration : 0; } catch (eD) {}
+      try { position = isFinite(v.currentTime) ? v.currentTime : 0; } catch (ePos) {}
+      var body = JSON.stringify({
+        iid: IID,
+        title: msTitle || pageTitle(),
+        artist: '哔哩哔哩',
+        cover: cover || '',
+        duration: duration,
+        position: position,
+        state: paused ? 'paused' : 'playing',
+        hasPrev: hasPrevBtn,
+        hasNext: hasNextBtn,
+        url: pageUrl()
+      });
+      lastPostAt = now;
+      lastCover = cover;
+      lastHasPrev = hasPrevBtn;
+      lastHasNext = hasNextBtn;
+      try {
+        var req = http.request({
+          host: '127.0.0.1', port: PORT, path: '/media/status', method: 'POST', agent: agent,
+          headers: { 'Content-Type': 'application/json', 'Content-Length': byteLen(body) }
+        }, function (res) { try { res.resume(); } catch (eRes) {} });
+        req.on('error', function () { probe('httperr', 'w=status'); });
+        req.setTimeout(5000, function () { try { req.destroy(); } catch (eT) {} });
+        req.end(body);
+      } catch (e) {
+        probe('httperr', 'w=status&throw=' + encodeURIComponent(String((e && e.message) || e || '')));
+      }
+    }
+
+    function onState() { report(true); }
+
+    function unhook(prev) {
+      try {
+        prev.removeEventListener('play', onState);
+        prev.removeEventListener('pause', onState);
+        prev.removeEventListener('seeked', onState);
+        prev.removeEventListener('durationchange', onState);
+      } catch (e) {}
+    }
+
+    function hook(v) {
+      if (!v || v === hooked) { return; }
+      if (hooked) { unhook(hooked); }
+      hooked = v;
+      // 换视频/换实例：清掉上一视频的封面与按钮缓存，首报立即重新探测。
+      lastCover = '';
+      lastHasPrev = false;
+      lastHasNext = false;
+      lastProbeAt = 0;
+      try {
+        v.addEventListener('play', onState);
+        v.addEventListener('pause', onState);
+        v.addEventListener('seeked', onState);
+        v.addEventListener('durationchange', onState);
+      } catch (e) {}
+      probe('hooked', 'n=1');
+      bridgeLog('hooked');
+      onState();
+    }
+
+    // ===== 查找挂钩（1s 主循环调用） =====
+    // 已挂钩：1s 存活检查；每 10s 走一次 findVideo(true) 安全网（主文档有 video 时仍是轻量，
+    // 仅轻量落空才深扫 shadowRoot/iframe）。未挂钩：轻量 1s；轻量落空后每 2s 深扫一次。
+    var lastFoundBeat = 0;
+    var lastDeepAt = 0;
+    var DEEP_WHILE_HOOKED = 10000;
+    var DEEP_WHEN_EMPTY = 2000;
+    function ensureHook() {
+      var now = Date.now();
+      if (hooked) {
+        var alive = true;
+        try { alive = hooked.isConnected; } catch (e) { alive = true; }
+        if (alive) {
+          if (now - lastDeepAt < DEEP_WHILE_HOOKED) { return; }
+          lastDeepAt = now;
+          var better = findVideo(true);
+          if (better && better !== hooked) {
+            var bP = !better.paused && !better.ended;
+            var hP = !hooked.paused && !hooked.ended;
+            var bA = (better.videoWidth || 1) * (better.videoHeight || 1);
+            var hA = (hooked.videoWidth || 1) * (hooked.videoHeight || 1);
+            if ((bP && !hP) || (bP === hP && bA > hA)) { hook(better); }
+          }
+          return;
+        }
+        unhook(hooked);
+        hooked = null;
+      }
+      var fast = findVideo(false);
+      if (fast) {
+        if (now - lastFoundBeat > 10000) {
+          lastFoundBeat = now;
+          var out = [];
+          try { collectFrom(document, out, 0); collectFrames(window, out, 0); } catch (e2) {}
+          probe('found', 'n=' + out.length);
+        }
+        hook(fast);
+        return;
+      }
+      if (now - lastDeepAt >= DEEP_WHEN_EMPTY) {
+        lastDeepAt = now;
+        var deepF = findVideo(true);
+        if (deepF) {
+          if (now - lastFoundBeat > 10000) { lastFoundBeat = now; probe('found', 'n=deep'); }
+          hook(deepF);
+        }
+      }
+    }
+
+    // 未挂钩时的 DOM 快照诊断（30s 节流，避免刷探针）。
+    var lastDiag = 0;
+    function diagnoseNow() {
+      if (hooked) { return; }
+      var now = Date.now();
+      if (now - lastDiag < 30000) { return; }
+      lastDiag = now;
+      try {
+        var all = document.querySelectorAll('*');
+        var total = all.length;
+        var shadow = 0;
+        for (var i = 0; i < total; i++) {
+          try { if (all[i].shadowRoot) { shadow += 1; } } catch (e) {}
+        }
+        var canvas = 0, bpx = 0, vc = 0, frames = 0;
+        try { canvas = document.querySelectorAll('canvas').length; } catch (e2) {}
+        try { bpx = document.querySelectorAll('[class*="bpx"],[class*="player"]').length; } catch (e3) {}
+        try { vc = document.querySelectorAll('video').length; } catch (e4) {}
+        try { frames = window.frames.length; } catch (e5) {}
+        probe('diag', 'total=' + total + '&shadow=' + shadow + '&canvas=' + canvas +
+          '&bpx=' + bpx + '&video=' + vc + '&ff=' + frames);
+      } catch (e) {}
+    }
+
+    // ===== 命令执行 =====
+    var lastExecId = 0;
+    function execCommand(item) {
+      var cmd = (item && item.cmd) ? String(item.cmd) : '';
+      var v = hooked;
+      if (!v) {
+        probe('exec', 'cmd=' + encodeURIComponent(cmd) + '&nohook=1');
+        return;
+      }
+      try {
+        if (cmd === 'play') {
+          try {
+            var pr = v.play();
+            if (pr && typeof pr.catch === 'function') { pr.catch(function () {}); }
+          } catch (ePlay) {}
+          probe('exec', 'cmd=play');
+        } else if (cmd === 'pause') {
+          try { v.pause(); } catch (ePause) {}
+          probe('exec', 'cmd=pause');
+        } else if (cmd.indexOf('seek:') === 0) {
+          var t = parseFloat(cmd.substring(5));
+          if (isFinite(t)) {
+            var dur = 0;
+            try { dur = v.duration || 0; } catch (eDur) {}
+            // 单位兼容：系统播控回调可能给毫秒（AVSession 惯例），currentTime 需要秒。
+            if (dur > 0 && t > dur * 10) { t = t / 1000; }
+            if (t < 0) { t = 0; }
+            if (isFinite(dur) && dur > 0 && t > dur) { t = dur; }
+            v.currentTime = t;
+            probe('exec', 'cmd=seek&t=' + t);
+          }
+        } else if (cmd === 'forward15' || cmd === 'backward15') {
+          try {
+            var tNow = v.currentTime || 0;
+            if (cmd === 'forward15') {
+              var tMax = (isFinite(v.duration) && v.duration > 0) ? v.duration : (tNow + 15);
+              v.currentTime = Math.min(tNow + 15, tMax);
+            } else {
+              v.currentTime = Math.max(tNow - 15, 0);
+            }
+          } catch (eSeek) {}
+          probe('exec', 'cmd=' + cmd);
+        } else if (cmd === 'next' || cmd === 'prev') {
+          // 优先经主进程 sendInputEvent 注入真实按键（与物理按压等价，页面合成事件无效）；
+          // invoke 失败（旧主进程无 handler）或不可用时回退点击播放器按钮。
+          var kChar = (cmd === 'next') ? ']' : '[';
+          var injSent = false;
+          try {
+            var elC = require('electron');
+            if (elC && elC.ipcRenderer && typeof elC.ipcRenderer.invoke === 'function') {
+              injSent = true;
+              elC.ipcRenderer.invoke('window/sendKey', { key: kChar }).then(function () {
+                probe('exec', 'cmd=' + cmd + '&via=keyinj');
+              }).catch(function () {
+                try {
+                  var selF = (cmd === 'next') ? '.bpx-player-ctrl-next' : '.bpx-player-ctrl-prev';
+                  var bDocF = (hooked && hooked.ownerDocument) || document;
+                  var bF = bDocF.querySelector(selF);
+                  if (bF) { bF.click(); }
+                  probe('exec', 'cmd=' + cmd + '&via=btnfallback&found=' + (bF ? 1 : 0));
+                } catch (e22) {}
+              });
+            }
+          } catch (e20) {}
+          if (!injSent) {
+            var sel2 = (cmd === 'next') ? '.bpx-player-ctrl-next' : '.bpx-player-ctrl-prev';
+            var bDoc2 = (hooked && hooked.ownerDocument) || document;
+            var b2 = bDoc2.querySelector(sel2);
+            if (b2) { b2.click(); }
+            probe('exec', 'cmd=' + cmd + '&via=btnonly&found=' + (b2 ? 1 : 0));
+          }
+        } else {
+          probe('exec', 'cmd=' + encodeURIComponent(cmd) + '&unknown=1');
+        }
+        report(true);
+      } catch (e) {
+        probe('exec', 'cmd=' + encodeURIComponent(cmd) + '&err=1');
+      }
+    }
+
+    // ===== 命令长轮询 =====
+    // 空闲时服务端挂起 25s（wait=25），有命令立即返回；按 id > lastExecId 去重。
+    // 旧服务端（无 lp 标记）自动降级 1s 轮询；连接错误 1.5~2s 后重试。
+    var pollInFlight = false;
+    var pollDegraded = false;
+    var fastEmptyStreak = 0;
+    var LONGPOLL_WAIT = 25;
+    function pollOnce() {
+      if (pollInFlight) { return; }
+      pollInFlight = true;
+      var t0 = Date.now();
+      // 单次请求只允许"落定"一次（end/error/timeout 三路竞争；destroy 可能不触发 error）。
+      var settled = false;
+      function settle(ms) {
+        if (settled) { return; }
+        settled = true;
+        pollInFlight = false;
+        scheduleNextPoll(ms);
+      }
+      try {
+        var path = '/media/commands?iid=' + encodeURIComponent(IID) +
+          '&ack=' + lastExecId + '&wait=' + (pollDegraded ? 0 : LONGPOLL_WAIT);
+        var req = http.get({ host: '127.0.0.1', port: PORT, path: path, agent: agent }, function (res) {
+          var data = '';
+          res.on('data', function (c) { data += c; });
+          res.on('end', function () {
+            var took = Date.now() - t0;
+            var executed = false;
+            var hasLp = false;
+            try {
+              var obj = JSON.parse(data);
+              if (obj && obj.lp) { hasLp = true; }
+              var target = obj && obj.target;
+              var arr = obj && obj.cmds;
+              if (!target || target === IID) {
+                if (Array.isArray(arr)) {
+                  for (var i = 0; i < arr.length; i++) {
+                    var item = arr[i];
+                    if (item && typeof item.id === 'number' && item.id > lastExecId) {
+                      lastExecId = item.id;
+                      executed = true;
+                      execCommand(item);
+                    }
+                  }
+                }
+              } else if (Array.isArray(arr)) {
+                // 目标不是本窗口：只推进已见 id（否则 ack 停滞会让长轮询退化成忙轮询）。
+                for (var j = 0; j < arr.length; j++) {
+                  var it2 = arr[j];
+                  if (it2 && typeof it2.id === 'number' && it2.id > lastExecId) { lastExecId = it2.id; }
+                }
+              }
+            } catch (eParse) {}
+            if (!pollDegraded && !hasLp) {
+              // 旧服务端（无 lp 标记）：秒回空响应连续 3 次 → 降级 1s 轮询。
+              if (!executed && took < 1200) {
+                fastEmptyStreak += 1;
+                if (fastEmptyStreak >= 3) { pollDegraded = true; bridgeLog('poll degraded to 1s (legacy server)'); }
+              } else { fastEmptyStreak = 0; }
+            }
+            settle(executed ? 120 : (pollDegraded ? 1000 : 60));
+          });
+        });
+        req.on('error', function () { settle(pollDegraded ? 2000 : 1500); });
+        req.setTimeout((LONGPOLL_WAIT + 15) * 1000, function () {
+          try { req.destroy(); } catch (e) {}
+          settle(2000);
+        });
+      } catch (e) {
+        settle(2000);
+      }
+    }
+    function scheduleNextPoll(ms) {
+      setTimeout(function () { try { pollOnce(); } catch (e) {} }, ms);
+    }
+
+    // ===== 启动 =====
+    // 端口发现结果（和 ArkTS 的 listening / persisted 日志对账）。
+    probe('bridgeport', 'src=' + PORT_INFO.src + '&port=' + PORT_INFO.port + '&aidx=' + PORT_INFO.idx);
+    tryHello();
+    var helloTimer = setInterval(function () {
+      tryHello();
+      if (helloOk || helloTries >= 20) { clearInterval(helloTimer); }
+    }, 1000);
+    try { ensureHook(); } catch (eHook0) {}
+    var tick = 0;
+    setInterval(function () {
+      tick += 1;
+      try { ensureHook(); } catch (eT1) {}
+      try { report(false); } catch (eT2) {}
+      if (tick % 15 === 0) { try { diagnoseNow(); } catch (eT3) {} }
+    }, 1000);
+    scheduleNextPoll(80);
+  } catch (e) {
+    try { console.warn('[media-bridge] init failed', e); } catch (e2) {}
+  }
+})();

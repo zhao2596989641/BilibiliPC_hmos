@@ -1,0 +1,1058 @@
+// Copyright (c) 2024 Huawei Device Co., Ltd. All rights reserved.
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+// feat(avsession v1, 2026-12-23): 系统播控中心接入（转译层 · 精简重建）。
+// 与旧壳 MediaSessionAdapter 同协议，只保留 P2-1 所需能力:
+//   preload 媒体桥 --POST /media/status--> 本 adapter --> AVSession --> 系统播控中心
+//   播控中心命令 --GET /media/commands(长轮询)--> preload 执行 video.play/pause/currentTime
+// 服务端要点:
+//   1) keep-alive + 请求缓冲解析（TCP 分片安全）+ 长轮询（空闲 25s 一次请求）
+//   2) 命令带自增 id（preload 按 id 去重），target=最后上报状态的窗口 iid
+//   3) setAVMetadata / setAVPlaybackState 两步独立容错；空字段一律不带（官方强校验，
+//      空值会抛 401 并中断后续调用链）
+//   4) 播放状态变化检测 + 5s 节流（避免 AVSession SetAVPlaybackState in syncExecutor timeout）
+//   5) 封面自己下载解码成 PixelMap（AVMetadata.mediaImage 只认 PixelMap/本地 uri）
+//   6) 端口按分身分段 23333 + appIndex*10，并落盘 filesDir（preload 据此发现端口）
+// 不含: 下载通知/碰一碰分享/快捷栏/托盘/开屏/主题等（P2-2 起按需加路由与钩子）。
+
+import { injectable } from 'inversify';
+import { BaseAdapter } from '../common/BaseAdapter';
+import LogUtil from '../utils/LogUtil';
+import common from '@ohos.app.ability.common';
+import { avSession as AVSessionManager } from '@kit.AVSessionKit';
+import { image } from '@kit.ImageKit';
+import { fileIo } from '@kit.CoreFileKit';
+import { http } from '@kit.NetworkKit';
+import { wantAgent, WantAgent } from '@kit.AbilityKit';
+import socket from '@ohos.net.socket';
+import util from '@ohos.util';
+import { BusinessError } from '@kit.BasicServicesKit';
+
+const TAG: string = 'MediaSession';
+const LISTEN_PORT: number = 23333;
+const PORT_RETRY: number = 8;
+// feat(appclone): 应用分身 —— 每个分身独占一段端口（主应用 23333，分身 N = 23333 + N*10）。
+// 127.0.0.1 是全机共享的，不会因为沙箱不同而隔离；错开端口后 preload 才能连回自己的 server。
+const APPCLONE_PORT_STEP: number = 10;
+const APPCLONE_PORT_FILE: string = '/bridge_port.txt';
+// 命令历史保留条数（命令带自增 id，preload 端点按 id 去重执行）
+const CMD_HISTORY_MAX: number = 60;
+// 长轮询单次挂起上限(秒)
+const LONGPOLL_MAX_WAIT: number = 60;
+// 连接缓冲硬上限——超出视为异常流量，丢弃整段防内存无限增长
+const CONN_BUF_LIMIT: number = 131072;
+
+interface MediaStatusPayload {
+  // 上报实例标识（preload 端生成，用于区分窗口来源与命令目标）
+  iid?: string;
+  title?: string;
+  artist?: string;
+  cover?: string;
+  duration?: number; // 秒
+  position?: number; // 秒
+  state?: string;    // playing / paused
+  // 分P 前后集可用性（preload 探测播放器按钮存在性）→ AVMetadata.previousAssetId/nextAssetId
+  hasPrev?: boolean;
+  hasNext?: boolean;
+  // 当前页面 URL（用于识别主窗预览 video 与提取 bvid/直播 id）
+  url?: string;
+}
+
+interface CommandItem {
+  id: number;
+  cmd: string;
+}
+
+interface CommandsResponse {
+  target: string;              // 活跃实例 id(空串=无指定, 任何实例可执行)
+  cmds: Array<CommandItem>;    // 最近命令历史(preload 按 id 去重)
+  lp?: number;                 // 长轮询能力标记
+}
+
+interface ConnState {
+  client: socket.TCPSocketConnection;
+  buf: Uint8Array;        // 尚未消费的字节(可能含半个请求)
+  holding: boolean;       // 该连接有长轮询请求挂起中(解析循环暂停)
+  lastActive: number;
+}
+
+interface Waiter {
+  connId: number;
+  timer: number;
+}
+
+interface ParsedRequest {
+  consumed: number;
+  method: string;
+  path: string;
+  body: string;
+  closeRequested: boolean;
+}
+
+@injectable()
+export class MediaSessionAdapter extends BaseAdapter {
+  private context: common.Context | undefined = undefined;
+  private session: AVSessionManager.AVSession | undefined = undefined;
+  private tcpServer: socket.TCPSocketServer | undefined = undefined;
+  private port: number = LISTEN_PORT;
+  // 当前分身索引（0 = 主应用）。只用于端口分段与日志，不影响任何业务逻辑。
+  private appIndex: number = 0;
+  // 命令 id 自增序号 + 最近命令历史(preload 端按 id 去重执行)
+  private cmdSeq: number = 0;
+  private recentCommands: Array<CommandItem> = [];
+  // 最后上报状态的实例 id(命令目标)
+  private lastActiveIid: string = '';
+  private launchAbilitySet: boolean = false;
+  // AVSession 调用节流缓存——原实现每 status(约1次/秒)全量调用系统 API,
+  // 导致 AVSession 服务 "SetAVPlaybackState in syncExecutor timeout" 频发。
+  private lastMetaSig: string = '';
+  private lastPlayState: boolean = false;
+  private lastPosRounded: number = -1;
+  private lastPosAt: number = 0;
+  private encoder: util.TextEncoder = new util.TextEncoder();
+  // keep-alive 连接表 + 长轮询等待表 + 自增连接号
+  private conns: Map<number, ConnState> = new Map<number, ConnState>();
+  private waiters: Array<Waiter> = [];
+  private connSeq: number = 0;
+
+  // ===== feat(avcover): 播控中心封面 =====
+  // AVMetadata.mediaImage 的 string 形态只接受本地 uri；网页给的是 https://i0.hdslb.com/… 远端地址，
+  // 系统播控进程不联网。正确做法是自己把图取回来解码成 image.PixelMap 再交给系统。
+  private coverPixel: image.PixelMap | undefined = undefined;   // 当前生效的封面（交给系统的那份）
+  private coverKey: string = '';        // coverPixel 对应的封面源标识（http url）
+  private coverPendingKey: string = ''; // 正在下载/解码中的源（并发去重）
+  private coverTryAt: number = 0;       // 上次发起时间（重试节流）
+  private coverTrySrc: string = '';     // 上次发起的源（只对同一个源节流）
+  // 封面晚到时要"用同一份字段重投"——所以把元数据快照下来
+  private metaTitle: string = '';
+  private metaArtist: string = '';
+  private metaDuration: number = 0;
+  private metaHasPrev: boolean = false;
+  private metaHasNext: boolean = false;
+  private metaIid: string = '';
+  private metaTag: string = '';       // 封面文件 tag：bvid（视频）或 'live<roomId>'（直播）
+  private metaCoverSrc: string = '';  // 当前元数据期望的封面源（丢弃过期解析结果用）
+
+  // 启动入口: WebAbility.onWindowStageCreate 调用一次（start 内幂等）
+  start(context: common.Context): void {
+    if (this.context !== undefined) {
+      return;
+    }
+    this.context = context;
+    // 读当前分身索引。0 = 主应用，1..4 = 分身（上限 5 含主应用）。
+    // ApplicationInfo.appIndex 是 API 12 起的系统字段；取不到就按 0 处理。
+    try {
+      const idx: number = context.applicationInfo.appIndex;
+      this.appIndex = (idx !== undefined && idx !== null && idx > 0) ? idx : 0;
+    } catch (eIdx) {
+      this.appIndex = 0;
+    }
+    this.startHttpServer();
+  }
+
+  // ==================== AVSession ====================
+
+  private async ensureSession(): Promise<void> {
+    if (this.session !== undefined || this.context === undefined) {
+      return;
+    }
+    try {
+      LogUtil.info(TAG, 'createAVSession begin (tag=bilibili_media, type=video)');
+      const session = await AVSessionManager.createAVSession(this.context, 'bilibili_media', 'video');
+      // 转译层: 命令经长轮询推送 → 网页 video 执行, 播控中心按钮全部有效(延迟 ~0ms)。
+      session.on('play', () => {
+        this.enqueueCommand('play');
+      });
+      session.on('pause', () => {
+        this.enqueueCommand('pause');
+      });
+      session.on('seek', (time: number) => {
+        this.enqueueCommand(`seek:${time}`);
+      });
+      session.on('playNext', () => {
+        this.enqueueCommand('next');
+      });
+      session.on('playPrevious', () => {
+        this.enqueueCommand('prev');
+      });
+      // 前进/后退 15s——播控中心对应按钮的显隐由"是否注册该命令"决定。
+      session.on('fastForward', () => {
+        this.enqueueCommand('forward15');
+      });
+      session.on('rewind', () => {
+        this.enqueueCommand('backward15');
+      });
+      await session.activate();
+      this.session = session;
+      LogUtil.info(TAG, 'AVSession created and activated');
+      // 设置 launch ability——播控卡片点击可拉起应用(官方实践)
+      await this.setLaunchAbilityIfNeeded();
+    } catch (err) {
+      LogUtil.error(TAG, 'createAVSession failed: ' + JSON.stringify(err));
+    }
+  }
+
+  // 包名不硬编码——从应用上下文读真实 bundleName，免得 getWantAgent 指向不存在的包。
+  private selfBundleName(): string {
+    const ctx: common.Context | undefined = this.context;
+    if (ctx !== undefined) {
+      try {
+        const n: string = ctx.applicationInfo.name;
+        if (n.length > 0) {
+          return n;
+        }
+      } catch (e) {
+      }
+    }
+    return 'com.lyldeer.bilibiliPC';
+  }
+
+  // 点击播控卡片拉起应用主窗
+  private async setLaunchAbilityIfNeeded(): Promise<void> {
+    if (this.session === undefined || this.launchAbilitySet) {
+      return;
+    }
+    try {
+      const agent: WantAgent = await wantAgent.getWantAgent({
+        wants: [
+          {
+            bundleName: this.selfBundleName(),
+            abilityName: 'EntryAbility'
+          }
+        ],
+        actionType: wantAgent.OperationType.START_ABILITY,
+        requestCode: 0,
+        actionFlags: [wantAgent.WantAgentFlags.UPDATE_PRESENT_FLAG]
+      });
+      await this.session.setLaunchAbility(agent);
+      this.launchAbilitySet = true;
+      LogUtil.info(TAG, 'setLaunchAbility ok');
+    } catch (err) {
+      LogUtil.error(TAG, 'setLaunchAbility failed: ' + JSON.stringify(err));
+    }
+  }
+
+  private enqueueCommand(cmd: string): void {
+    this.cmdSeq += 1;
+    const item: CommandItem = { id: this.cmdSeq, cmd: cmd };
+    this.recentCommands.push(item);
+    if (this.recentCommands.length > CMD_HISTORY_MAX) {
+      this.recentCommands.shift();
+    }
+    LogUtil.info(TAG, `enqueue command #${item.id}: ${cmd} (target=${this.lastActiveIid !== '' ? this.lastActiveIid : 'any'})`);
+    // 长轮询——命令到达时立即唤醒全部挂起请求(转译延迟从 ≤1s 降至 ~0ms)
+    this.flushWaiters();
+  }
+
+  private async handleMediaStatus(payload: MediaStatusPayload): Promise<void> {
+    try {
+      const urlEarly: string = payload.url !== undefined ? payload.url : '';
+      // 播控元数据是全局单例（整个应用只有一个 AVSession），谁最后上报谁赢。
+      // 主窗（index.html#/page/…）里 hover 预览用的 <video> 同样会走媒体桥，必须先挡在播控之外。
+      const isShellWin: boolean = MediaSessionAdapter.isShellUrl(urlEarly);
+      const titleRaw: string | undefined = payload.title;
+      const title: string = (titleRaw !== undefined && titleRaw.length > 0) ? titleRaw : '哔哩哔哩';
+      LogUtil.info(TAG, `status received: state=${payload.state ?? 'unknown'}, iid=${payload.iid ?? ''}, ` +
+        `title=${title}, pos=${payload.position ?? 0}, ` +
+        `cover=${payload.cover !== undefined && payload.cover.length > 0 ? '1' : '0'}` +
+        (isShellWin ? ', shell=1(skip-avsession)' : ''));
+      // 主窗预览 video 到此为止——不碰元数据/播放状态/命令目标。
+      if (isShellWin) {
+        return;
+      }
+      // 记录活跃实例(命令目标)
+      const iidVal: string | undefined = payload.iid;
+      if (iidVal !== undefined && iidVal.length > 0) {
+        this.lastActiveIid = iidVal;
+      }
+      await this.ensureSession();
+      if (this.session === undefined) {
+        return;
+      }
+
+      const durationSec: number = payload.duration ?? 0;
+      const positionSec: number = payload.position ?? 0;
+      const playing: boolean = payload.state === 'playing';
+      const artistStr: string | undefined = payload.artist;
+      const coverRaw: string = payload.cover !== undefined ? payload.cover : '';
+      const hasPrevF: boolean = payload.hasPrev === true;
+      const hasNextF: boolean = payload.hasNext === true;
+      const bvid: string = MediaSessionAdapter.extractBvid(urlEarly);
+      const liveId: string = bvid.length === 0 ? MediaSessionAdapter.extractLiveId(urlEarly) : '';
+      // 封面文件的 tag（视频= bvid，直播= 'live'+roomId），用于 assetId
+      const coverTag: string = bvid.length > 0 ? bvid : (liveId.length > 0 ? ('live' + liveId) : '');
+      const coverSrc: string = coverRaw;
+      const metaSig: string = title + '|' + coverSrc + '|' + Math.round(durationSec) + '|' +
+        (artistStr ?? '') + (hasPrevF ? '|p' : '') + (hasNextF ? '|n' : '');
+      if (metaSig !== this.lastMetaSig) {
+        this.lastMetaSig = metaSig;
+        // 快照：封面晚到时要用同一份字段重投（见 setCoverPixel → applyMetadata）
+        this.metaTitle = title;
+        this.metaArtist = artistStr !== undefined ? artistStr : '';
+        this.metaDuration = durationSec;
+        this.metaHasPrev = hasPrevF;
+        this.metaHasNext = hasNextF;
+        this.metaIid = payload.iid !== undefined ? payload.iid : '';
+        this.metaTag = coverTag;
+        this.metaCoverSrc = coverSrc;
+        // 换视频（封面源变了）→ 先撤掉旧图。否则新封面解码完之前，
+        // 播控卡片会显示"新标题 + 上一个视频的封面"，比暂时没图更误导。
+        if (coverSrc !== this.coverKey) {
+          this.dropCoverPixel();
+        }
+        this.applyMetadata();
+      }
+      // 封面异步解析：不在状态上报路径上等网络/解码（否则 5s 的上报节流会被撑爆）
+      if (coverSrc.length > 0 && coverSrc !== this.coverKey && coverSrc !== this.coverPendingKey) {
+        this.requestCover(coverSrc, coverTag, false);
+      }
+
+      // 播放状态独立容错 + 变化检测/节流上报
+      const nowMs: number = Date.now();
+      const posRounded: number = Math.round(positionSec);
+      const stateChanged: boolean = this.lastPlayState !== playing;
+      const jumped: boolean = Math.abs(posRounded - this.lastPosRounded) > 15;
+      if (stateChanged || jumped || (nowMs - this.lastPosAt) > 5000) {
+        this.lastPlayState = playing;
+        this.lastPosRounded = posRounded;
+        this.lastPosAt = nowMs;
+        try {
+          await this.session.setAVPlaybackState({
+            state: playing ? AVSessionManager.PlaybackState.PLAYBACK_STATE_PLAY
+              : AVSessionManager.PlaybackState.PLAYBACK_STATE_PAUSE,
+            position: {
+              elapsedTime: Math.round(positionSec * 1000),
+              updateTime: nowMs
+            }
+          });
+          LogUtil.info(TAG, `setAVPlaybackState ok: state=${playing ? 'PLAY' : 'PAUSE'}, pos=${posRounded}s`);
+        } catch (stateErr) {
+          LogUtil.error(TAG, 'setAVPlaybackState failed: ' + JSON.stringify(stateErr));
+        }
+      }
+    } catch (err) {
+      LogUtil.error(TAG, 'handleMediaStatus failed: ' + JSON.stringify(err));
+    }
+  }
+
+  // ==================== 播控封面 ====================
+
+  // 主窗壳页面（index.html#/page/…）：页面里的 <video> 都是 hover 预览，不是"正在看的视频"
+  private static isShellUrl(url: string): boolean {
+    if (url.length === 0) {
+      return false;
+    }
+    if (url.indexOf('player.html') >= 0) {
+      return false;   // 播放窗（视频/番剧/影视都在这里播）
+    }
+    return url.indexOf('index.html') >= 0;
+  }
+
+  private static extractBvid(url: string): string {
+    try {
+      const m = /BV[0-9A-Za-z]{10}/.exec(url);
+      if (m !== null) {
+        return m[0];
+      }
+    } catch (e) {
+    }
+    return '';
+  }
+
+  // 直播间 id（live.bilibili.com/<id>，也覆盖 /desktop|blanc|h5/<id> 形态）
+  private static extractLiveId(url: string): string {
+    try {
+      const m = /live\.bilibili\.com\/(?:desktop\/|blanc\/|h5\/)?(\d+)/.exec(url);
+      if (m !== null) {
+        return m[1];
+      }
+    } catch (e) {
+    }
+    return '';
+  }
+
+  // 统一出口：用当前快照 + 当前封面投一次 AVMetadata。
+  // 空字段一律不带（官方对 AVMetadata 做强类型校验，空值/非法值抛 401 并中断后续调用链）。
+  private async applyMetadata(): Promise<void> {
+    if (this.session === undefined) {
+      return;
+    }
+    try {
+      const metadata: AVSessionManager.AVMetadata = {
+        // assetId 按内容变化（官方语义：唯一标识当前媒体）。
+        assetId: 'bili:' + (this.metaTag.length > 0 ? this.metaTag : 'current'),
+        title: this.metaTitle
+      };
+      if (this.metaArtist.length > 0) {
+        metadata.artist = this.metaArtist;
+      }
+      if (this.metaDuration > 0) {
+        metadata.duration = Math.round(this.metaDuration * 1000);
+      }
+      // 关键：传 PixelMap（不是 url）。系统播控进程只认这个。
+      const pmNow: image.PixelMap | undefined = this.coverPixel;
+      if (pmNow !== undefined) {
+        metadata.mediaImage = pmNow;
+      }
+      const iidTag: string = this.metaIid.length > 0 ? this.metaIid : 'x';
+      if (this.metaHasPrev) {
+        metadata.previousAssetId = 'bilibili-prev-' + iidTag;
+      }
+      if (this.metaHasNext) {
+        metadata.nextAssetId = 'bilibili-next-' + iidTag;
+      }
+      await this.session.setAVMetadata(metadata);
+      LogUtil.info(TAG, `setAVMetadata ok: title=${this.metaTitle}, cover=` +
+        `${this.coverPixel !== undefined ? ('pixel:' + this.coverKey) : 'none'}, dur=${Math.round(this.metaDuration)}s`);
+    } catch (metaErr) {
+      LogUtil.error(TAG, 'setAVMetadata failed: ' + JSON.stringify(metaErr));
+    }
+  }
+
+  // 发起封面解析（异步、去重、失败静默——封面不该影响播控主功能）
+  private requestCover(src: string, tag: string, force: boolean): void {
+    if (src.length === 0 || this.session === undefined) {
+      return;
+    }
+    if (src === this.coverKey || src === this.coverPendingKey) {
+      return;
+    }
+    const now = Date.now();
+    // 重试节流：同一个源 1.5s 内不重复拉
+    if (!force && src === this.coverTrySrc && now - this.coverTryAt < 1500) {
+      return;
+    }
+    this.coverTrySrc = src;
+    this.coverTryAt = now;
+    this.coverPendingKey = src;
+    this.resolveCover(src, tag).then((pm: image.PixelMap | undefined) => {
+      if (this.coverPendingKey === src) {
+        this.coverPendingKey = '';
+      }
+      if (pm === undefined) {
+        return;
+      }
+      this.setCoverPixel(src, pm);
+    }).catch((err: Error) => {
+      if (this.coverPendingKey === src) {
+        this.coverPendingKey = '';
+      }
+      LogUtil.warn(TAG, 'requestCover failed: ' + JSON.stringify(err));
+    });
+  }
+
+  // 撤掉当前封面（换视频时用）。延迟释放：系统侧可能还在读这张 PixelMap。
+  private dropCoverPixel(): void {
+    const old: image.PixelMap | undefined = this.coverPixel;
+    this.coverPixel = undefined;
+    this.coverKey = '';
+    if (old !== undefined) {
+      setTimeout(() => {
+        try {
+          old.release().catch(() => {
+          });
+        } catch (eOld) {
+        }
+      }, 2000);
+    }
+  }
+
+  private setCoverPixel(src: string, pm: image.PixelMap): void {
+    // 过期结果（期间已经换了视频/换了封面源）→ 直接丢弃，别让旧封面盖上去
+    if (this.metaCoverSrc.length > 0 && src !== this.metaCoverSrc) {
+      try {
+        pm.release().catch(() => {
+        });
+      } catch (eStale) {
+      }
+      return;
+    }
+    if (src === this.coverKey && this.coverPixel !== undefined) {
+      // 并发重复到达 → 丢弃新的，保留已在用的那份
+      try {
+        pm.release().catch(() => {
+        });
+      } catch (eR) {
+      }
+      return;
+    }
+    const old: image.PixelMap | undefined = this.coverPixel;
+    this.coverPixel = pm;
+    this.coverKey = src;
+    // 封面变了 → 用同一份快照重投元数据（标题等保持不变）
+    this.applyMetadata();
+    if (old !== undefined) {
+      // 系统侧可能还在读，延迟释放，避免 use-after-release
+      setTimeout(() => {
+        try {
+          old.release().catch(() => {
+          });
+        } catch (eOld) {
+        }
+      }, 5000);
+    }
+  }
+
+  // 封面源 → PixelMap。支持：file:// 或绝对路径 / http(s) 图片地址
+  private async resolveCover(src: string, tag: string): Promise<image.PixelMap | undefined> {
+    if (src.indexOf('file://') === 0) {
+      // file://<bundle>/data/storage/el2/base/files/… → 取其后的绝对路径
+      const idx = src.indexOf('/data/');
+      if (idx < 0) {
+        return undefined;
+      }
+      return await this.decodeCoverFile(src.substring(idx), src);
+    }
+    if (src.indexOf('/') === 0) {
+      return await this.decodeCoverFile(src, src);
+    }
+    let url: string = src;
+    if (url.indexOf('//') === 0) {
+      url = 'https:' + url;
+    } else if (url.indexOf('http://') === 0) {
+      url = 'https://' + url.substring(7);
+    }
+    const buf = await this.downloadCover(url);
+    if (buf === undefined) {
+      return undefined;
+    }
+    return await this.decodeCoverBuffer(buf, src);
+  }
+
+  private async downloadCover(url: string): Promise<ArrayBuffer | undefined> {
+    let req: http.HttpRequest | undefined = undefined;
+    try {
+      req = http.createHttp();
+      const options: http.HttpRequestOptions = {
+        method: http.RequestMethod.GET,
+        expectDataType: http.HttpDataType.ARRAY_BUFFER,
+        connectTimeout: 5000,
+        readTimeout: 8000,
+        header: {
+          'User-Agent': 'Mozilla/5.0 (HarmonyOS) bilibili-electron',
+          'Referer': 'https://www.bilibili.com/'
+        }
+      };
+      const resp: http.HttpResponse = await req.request(url, options);
+      if (resp.responseCode !== 200 || resp.result === undefined) {
+        LogUtil.warn(TAG, 'cover http ' + resp.responseCode + ' for ' + url.substring(0, 90));
+        return undefined;
+      }
+      return resp.result as ArrayBuffer;
+    } catch (e) {
+      LogUtil.warn(TAG, 'cover download failed: ' + JSON.stringify(e));
+      return undefined;
+    } finally {
+      if (req !== undefined) {
+        try {
+          req.destroy();
+        } catch (eD) {
+        }
+      }
+    }
+  }
+
+  private async decodeCoverBuffer(buf: ArrayBuffer, tag: string): Promise<image.PixelMap | undefined> {
+    let src: image.ImageSource | undefined = undefined;
+    try {
+      src = image.createImageSource(buf);
+      return await this.scaleToPixel(src, tag);
+    } catch (e) {
+      LogUtil.warn(TAG, 'decode cover buffer failed: ' + JSON.stringify(e));
+      return undefined;
+    } finally {
+      if (src !== undefined) {
+        try {
+          await src.release();
+        } catch (eS) {
+        }
+      }
+    }
+  }
+
+  private async decodeCoverFile(path: string, tag: string): Promise<image.PixelMap | undefined> {
+    let file: fileIo.File | undefined = undefined;
+    let src: image.ImageSource | undefined = undefined;
+    try {
+      file = fileIo.openSync(path, fileIo.OpenMode.READ_ONLY);
+      src = image.createImageSource(file.fd);
+      return await this.scaleToPixel(src, tag);
+    } catch (e) {
+      LogUtil.warn(TAG, 'decode cover file failed: ' + JSON.stringify(e));
+      return undefined;
+    } finally {
+      if (src !== undefined) {
+        try {
+          await src.release();
+        } catch (eS) {
+        }
+      }
+      if (file !== undefined) {
+        try {
+          fileIo.closeSync(file);
+        } catch (eF) {
+        }
+      }
+    }
+  }
+
+  // 等比缩到长边 ≤800（官方播控模板：方形 800×800 上限 / 视频横向 16:9，超出由系统再裁切），
+  // 统一 RGBA_8888 —— 避免把 4K 原图整块塞进 IPC。
+  private async scaleToPixel(src: image.ImageSource, tag: string): Promise<image.PixelMap | undefined> {
+    const info: image.ImageInfo = await src.getImageInfo();
+    const sw: number = info.size.width;
+    const sh: number = info.size.height;
+    if (sw <= 0 || sh <= 0) {
+      return undefined;
+    }
+    let tw: number = sw;
+    let th: number = sh;
+    const maxSide: number = 800;
+    if (sw > maxSide || sh > maxSide) {
+      const scale: number = Math.min(maxSide / sw, maxSide / sh);
+      tw = Math.round(sw * scale);
+      th = Math.round(sh * scale);
+    }
+    const dec: image.DecodingOptions = {
+      desiredSize: { width: tw, height: th },
+      desiredPixelFormat: image.PixelMapFormat.RGBA_8888
+    };
+    const pm: image.PixelMap = await src.createPixelMap(dec);
+    LogUtil.info(TAG, `cover decoded: ${sw}x${sh} -> ${tw}x${th} <- ${tag.substring(0, 90)}`);
+    return pm;
+  }
+
+  private async destroySession(): Promise<void> {
+    if (this.session !== undefined) {
+      try {
+        await this.session.destroy();
+      } catch (err) {
+        LogUtil.warn(TAG, 'destroy session failed: ' + JSON.stringify(err));
+      }
+      this.session = undefined;
+      this.launchAbilitySet = false;
+      // 会话没了，封面也释放；元数据签名清空，下次重建时会重投
+      this.lastMetaSig = '';
+      this.coverKey = '';
+      this.coverPendingKey = '';
+      const pmOld: image.PixelMap | undefined = this.coverPixel;
+      this.coverPixel = undefined;
+      if (pmOld !== undefined) {
+        try {
+          await pmOld.release();
+        } catch (ePm) {
+        }
+      }
+    }
+  }
+
+  // ==================== 本地 HTTP server (keep-alive) ====================
+
+  private startHttpServer(): void {
+    // API 24 起 TCPSocketServer 经工厂方法创建(类本身不再直接导出)
+    const server = socket.constructTCPSocketServerInstance();
+    this.tcpServer = server;
+    // 按分身索引错开端口段（主应用 23333，分身 N = 23333 + N*10）。
+    // 段内仍保留 PORT_RETRY 次 +1 重试：端口被系统占用时不至于整套失联。
+    const basePort: number = LISTEN_PORT + this.appIndex * APPCLONE_PORT_STEP;
+    LogUtil.info(TAG, `app clone: index=${this.appIndex}, basePort=${basePort}, ` +
+      `filesDir=${this.context !== undefined ? this.context.filesDir : 'unknown'}`);
+    this.tryListen(server, basePort, PORT_RETRY);
+  }
+
+  private tryListen(server: socket.TCPSocketServer, port: number, retry: number): void {
+    // 使用 promise 形态的 listen(callback 形态返回 void,不可链式 .catch)
+    server.listen({ address: '127.0.0.1', port: port, family: 1 }).then(() => {
+      this.port = port;
+      LogUtil.info(TAG, `media bridge listening on 127.0.0.1:${port} (keep-alive + long-poll)`);
+      // 把实际监听端口落盘（不是 basePort，因为可能有 +1 重试），preload 读文件就知道连哪。
+      this.persistBridgePort(port);
+      server.on('connect', (client: socket.TCPSocketConnection) => {
+        // 自增连接号(不依赖 clientId 语义), 连接级解析状态闭包持有
+        this.connSeq += 1;
+        const cid: number = this.connSeq;
+        const st: ConnState = {
+          client: client,
+          buf: new Uint8Array(0),
+          holding: false,
+          lastActive: Date.now()
+        };
+        this.conns.set(cid, st);
+        LogUtil.info(TAG, `media bridge conn opened id=${cid}, total=${this.conns.size}`);
+        client.on('message', (value: socket.SocketMessageInfo) => {
+          this.onConnData(cid, value);
+        });
+        client.on('close', () => {
+          this.cleanupConn(cid, 'peer-close');
+        });
+      });
+    }).catch((err: BusinessError) => {
+      LogUtil.warn(TAG, `listen ${port} failed: ${JSON.stringify(err)}`);
+      if (retry > 0) {
+        // 段内 +1 重试；因为 STEP=10 > PORT_RETRY=8，永远不会越界撞进下一个分身的端口段
+        this.tryListen(server, port + 1, retry - 1);
+      }
+    });
+  }
+
+  // 端口落盘 —— preload 跑在 renderer 进程里，拿不到 ArkTS 的 appIndex，
+  // 但能读同一个沙箱里的文件（filesDir 按分身隔离，不会串）。
+  // 内容两行：第 1 行端口，第 2 行分身索引（供 preload 打日志对账）。
+  private persistBridgePort(port: number): void {
+    if (this.context === undefined) {
+      return;
+    }
+    const content: string = port.toString() + '\n' + this.appIndex.toString() + '\n';
+    const path: string = this.context.filesDir + APPCLONE_PORT_FILE;
+    this.writeBridgePortFile(path, content);
+    // ArkTS 的 filesDir 在 haps/electron/files，而 preload 在 renderer 里拿不到
+    // app.getPath('userData')；应用级 filesDir 就是 Electron 的 userData
+    // （/data/storage/el2/base/files），renderer 可直接读；两个路径都在分身沙箱内。
+    try {
+      const appFilesPath: string = this.context.getApplicationContext().filesDir + APPCLONE_PORT_FILE;
+      if (appFilesPath !== path) {
+        this.writeBridgePortFile(appFilesPath, content);
+      }
+    } catch (eApp) {
+      LogUtil.warn(TAG, 'persist bridge port to application filesDir failed: ' + JSON.stringify(eApp));
+    }
+  }
+
+  private writeBridgePortFile(path: string, content: string): void {
+    try {
+      const file = fileIo.openSync(path,
+        fileIo.OpenMode.CREATE | fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.TRUNC);
+      try {
+        fileIo.writeSync(file.fd, content);
+      } finally {
+        fileIo.closeSync(file);
+      }
+      LogUtil.info(TAG, `bridge port persisted: ${path}`);
+    } catch (e) {
+      LogUtil.warn(TAG, 'persist bridge port failed: ' + path + ', ' + JSON.stringify(e));
+    }
+  }
+
+  // 连接收包 —— 累积字节, 组包完整请求后逐个处理
+  private onConnData(cid: number, value: socket.SocketMessageInfo): void {
+    const st = this.conns.get(cid);
+    if (st === undefined) {
+      return;
+    }
+    try {
+      st.lastActive = Date.now();
+      const chunk = new Uint8Array(value.message as ArrayBuffer);
+      st.buf = this.concatU8(st.buf, chunk);
+      this.processBuffer(cid, st);
+    } catch (err) {
+      LogUtil.error(TAG, 'onConnData failed: ' + JSON.stringify(err));
+    }
+  }
+
+  private processBuffer(cid: number, st: ConnState): void {
+    // guard 仅防御性上限(每步 consumed ≥ 4, 理论必收敛); 128 足以覆盖真实场景的成批请求
+    let guard = 0;
+    while (!st.holding && guard < 128) {
+      guard += 1;
+      const parsed = this.tryParseRequest(st.buf);
+      if (parsed === undefined) {
+        break;
+      }
+      st.buf = this.sliceFrom(st.buf, parsed.consumed);
+      this.dispatchRequest(cid, st, parsed.method, parsed.path, parsed.body, parsed.closeRequested);
+    }
+  }
+
+  // 从缓冲中尝试解析一条完整请求(header \r\n\r\n + Content-Length body)
+  private tryParseRequest(buf: Uint8Array): ParsedRequest | undefined {
+    const n = buf.length;
+    if (n < 4) {
+      return undefined;
+    }
+    let headerEnd = -1;
+    for (let i = 0; i + 3 < n; i++) {
+      if (buf[i] === 13 && buf[i + 1] === 10 && buf[i + 2] === 13 && buf[i + 3] === 10) {
+        headerEnd = i;
+        break;
+      }
+    }
+    if (headerEnd < 0) {
+      // 头部未收齐; 超出硬上限视为异常流量, 整段消费并要求关闭
+      if (n > CONN_BUF_LIMIT) {
+        const junk: ParsedRequest = {
+          consumed: n, method: 'BAD', path: '/bad', body: '', closeRequested: true
+        };
+        return junk;
+      }
+      return undefined;
+    }
+    const headerText = this.decodeBytes(this.sliceRange(buf, 0, headerEnd));
+    const firstLineEnd = headerText.indexOf('\r\n');
+    const requestLine = firstLineEnd >= 0 ? headerText.substring(0, firstLineEnd) : headerText;
+    const parts = requestLine.split(' ');
+    if (parts.length < 2) {
+      const bad: ParsedRequest = {
+        consumed: headerEnd + 4, method: 'BAD', path: '/bad', body: '', closeRequested: true
+      };
+      return bad;
+    }
+    const method = parts[0];
+    const path = parts[1];
+    let needBody = 0;
+    const clMatch = /\r\nContent-Length:\s*(\d+)/i.exec(headerText);
+    if (clMatch) {
+      needBody = parseInt(clMatch[1]);
+    }
+    const total = headerEnd + 4 + needBody;
+    if (n < total) {
+      // body 未收齐(TCP 分片)——等下一片
+      return undefined;
+    }
+    let body = '';
+    if (needBody > 0) {
+      body = this.decodeBytes(this.sliceRange(buf, headerEnd + 4, total));
+    }
+    const closeRequested = /Connection:\s*close/i.test(headerText);
+    const req: ParsedRequest = {
+      consumed: total,
+      method: method,
+      path: path,
+      body: body,
+      closeRequested: closeRequested
+    };
+    return req;
+  }
+
+  private dispatchRequest(cid: number, st: ConnState, method: string, path: string, body: string, closeRequested: boolean): void {
+    if (method === 'POST' && path.startsWith('/media/status')) {
+      let payload: MediaStatusPayload = {};
+      try {
+        payload = JSON.parse(body) as MediaStatusPayload;
+      } catch (e) {
+        LogUtil.error(TAG, `bad json (${body.length}B): ${body.substring(0, 150)}`);
+        this.respond(cid, st.client, 400, '{"error":"bad json"}', closeRequested);
+        return;
+      }
+      this.handleMediaStatus(payload);
+      this.respond(cid, st.client, 200, '{"ok":true}', closeRequested);
+    } else if (method === 'GET' && path.startsWith('/probe')) {
+      // 诊断探针：只记日志，不参与任何业务（hello/hooked/found/diag/exec/httperr/bridgeport）
+      const qIdxP = path.indexOf('?');
+      const qText = qIdxP >= 0 ? path.substring(qIdxP + 1) : '';
+      const shown = qText.length > 500 ? qText.substring(0, 500) : qText;
+      LogUtil.info(TAG, 'probe: ' + shown);
+      this.respond(cid, st.client, 200, '{"ok":true}', closeRequested);
+    } else if (method === 'GET' && path.startsWith('/media/commands')) {
+      // 目标化命令响应——附活跃实例 id + 长轮询
+      const qIdx = path.indexOf('?');
+      const query = qIdx >= 0 ? path.substring(qIdx + 1) : '';
+      let ackVal = -1;
+      let waitVal = 0;
+      const parts = query.split('&');
+      for (let i = 0; i < parts.length; i++) {
+        const kv = parts[i];
+        const eq = kv.indexOf('=');
+        if (eq < 0) {
+          continue;
+        }
+        const k = kv.substring(0, eq);
+        const v = kv.substring(eq + 1);
+        if (k === 'ack') {
+          if (/^\d+$/.test(v)) {
+            ackVal = parseInt(v);
+          }
+        } else if (k === 'wait') {
+          if (/^\d+$/.test(v)) {
+            waitVal = parseInt(v);
+          }
+        }
+      }
+      if (waitVal > LONGPOLL_MAX_WAIT) {
+        waitVal = LONGPOLL_MAX_WAIT;
+      }
+      const hasNew = this.cmdSeq > ackVal;
+      if (waitVal > 0 && !hasNew && !closeRequested) {
+        // 长轮询——无新命令时挂起该连接, 命令到达(flushWaiters)或超时后响应
+        st.holding = true;
+        const holdMs: number = waitVal * 1000;
+        const timerId: number = setTimeout(() => {
+          this.releaseWaiter(cid);
+        }, holdMs);
+        this.waiters.push({ connId: cid, timer: timerId });
+      } else {
+        this.respondCommands(cid, st);
+      }
+    } else {
+      // 未匹配路由可见化——诊断"请求到达但路由未命中"类问题
+      LogUtil.info(TAG, 'unhandled request: ' + method + ' ' + path);
+      this.respond(cid, st.client, 404, '{}', closeRequested);
+    }
+  }
+
+  // 组装命令响应(带长轮询能力标记)
+  private respondCommands(cid: number, st: ConnState): void {
+    const resp: CommandsResponse = {
+      target: this.lastActiveIid,
+      cmds: this.recentCommands,
+      lp: 1
+    };
+    this.respond(cid, st.client, 200, JSON.stringify(resp), false);
+  }
+
+  // 长轮询超时释放
+  private releaseWaiter(cid: number): void {
+    let idxFound = -1;
+    for (let i = 0; i < this.waiters.length; i++) {
+      if (this.waiters[i].connId === cid) {
+        idxFound = i;
+        break;
+      }
+    }
+    if (idxFound >= 0) {
+      this.waiters.splice(idxFound, 1);
+    }
+    const st = this.conns.get(cid);
+    if (st !== undefined) {
+      st.holding = false;
+      this.respondCommands(cid, st);
+      this.processBuffer(cid, st);
+    }
+  }
+
+  // 命令到达时立即唤醒全部挂起请求(目标过滤由 preload 端做, 与旧协议一致)
+  private flushWaiters(): void {
+    if (this.waiters.length === 0) {
+      return;
+    }
+    const list = this.waiters;
+    this.waiters = [];
+    for (let i = 0; i < list.length; i++) {
+      const w = list[i];
+      try {
+        clearTimeout(w.timer);
+      } catch (e) {
+      }
+      const st = this.conns.get(w.connId);
+      if (st !== undefined) {
+        st.holding = false;
+        this.respondCommands(w.connId, st);
+        this.processBuffer(w.connId, st);
+      }
+    }
+  }
+
+  // 连接清理(对端关闭 / 发送失败 / 主动关闭)
+  private cleanupConn(cid: number, reason: string): void {
+    const st = this.conns.get(cid);
+    if (st === undefined) {
+      return;
+    }
+    let idxFound = -1;
+    for (let i = 0; i < this.waiters.length; i++) {
+      if (this.waiters[i].connId === cid) {
+        idxFound = i;
+        break;
+      }
+    }
+    if (idxFound >= 0) {
+      try {
+        clearTimeout(this.waiters[idxFound].timer);
+      } catch (e) {
+      }
+      this.waiters.splice(idxFound, 1);
+    }
+    this.conns.delete(cid);
+    LogUtil.info(TAG, `media bridge conn closed id=${cid} (${reason}), total=${this.conns.size}`);
+  }
+
+  // 响应(keep-alive 语义; closeAfter=true 时发送完成后关闭连接)
+  private respond(cid: number, client: socket.TCPSocketConnection, code: number, body: string, closeAfter: boolean): void {
+    const bodyBytes = this.encodeUtf8(body);
+    const header =
+      `HTTP/1.1 ${code} ${code === 200 ? 'OK' : 'ERR'}\r\n` +
+      'Content-Type: application/json; charset=utf-8\r\n' +
+      `Content-Length: ${bodyBytes.byteLength}\r\n` +
+      'Access-Control-Allow-Origin: *\r\n' +
+      `Connection: ${closeAfter ? 'close' : 'keep-alive'}\r\n\r\n`;
+    const merged = this.concatBytes(this.encodeUtf8(header), bodyBytes);
+    client.send({ data: merged }).then(() => {
+      if (closeAfter) {
+        this.closeConn(cid);
+      }
+    }).catch((err: Error) => {
+      LogUtil.warn(TAG, 'respond send failed: ' + JSON.stringify(err));
+      // 发送失败说明连接已不可用——兜底清理, 释放等待表
+      this.closeConn(cid);
+    });
+  }
+
+  private closeConn(cid: number): void {
+    const st = this.conns.get(cid);
+    if (st !== undefined) {
+      try {
+        st.client.close().catch(() => {
+        });
+      } catch (e) {
+      }
+    }
+    this.cleanupConn(cid, 'local-close');
+  }
+
+  // 字节工具 —— 连接解码(每调用新建 decoder, 流式接口在本实现中只用于一次性完整切片)
+  private decodeBytes(u8: Uint8Array): string {
+    const td = util.TextDecoder.create('utf-8');
+    return td.decodeWithStream(u8);
+  }
+
+  private concatU8(a: Uint8Array, b: Uint8Array): Uint8Array {
+    const merged = new Uint8Array(a.length + b.length);
+    merged.set(a, 0);
+    merged.set(b, a.length);
+    return merged;
+  }
+
+  // [from, to) 手动拷贝(避免依赖 TypedArray.slice 的引擎实现差异)
+  private sliceRange(buf: Uint8Array, from: number, to: number): Uint8Array {
+    const out = new Uint8Array(to - from);
+    for (let i = 0; i < out.length; i++) {
+      out[i] = buf[from + i];
+    }
+    return out;
+  }
+
+  private sliceFrom(buf: Uint8Array, from: number): Uint8Array {
+    return this.sliceRange(buf, from, buf.length);
+  }
+
+  private encodeUtf8(text: string): ArrayBuffer {
+    // ArkTS 无全局 TextEncoder,使用 @ohos.util.TextEncoder
+    const u8: Uint8Array = this.encoder.encodeInto(text);
+    return u8.buffer as ArrayBuffer;
+  }
+
+  private concatBytes(a: ArrayBuffer, b: ArrayBuffer): ArrayBuffer {
+    const ua = new Uint8Array(a);
+    const ub = new Uint8Array(b);
+    const merged = new Uint8Array(ua.length + ub.length);
+    merged.set(ua, 0);
+    merged.set(ub, ua.length);
+    return merged.buffer as ArrayBuffer;
+  }
+
+  stop(): void {
+    if (this.tcpServer !== undefined) {
+      this.tcpServer.close();
+      this.tcpServer = undefined;
+    }
+    for (let i = 0; i < this.waiters.length; i++) {
+      try {
+        clearTimeout(this.waiters[i].timer);
+      } catch (e) {
+      }
+    }
+    this.waiters = [];
+    this.conns.clear();
+    this.destroySession();
+  }
+}

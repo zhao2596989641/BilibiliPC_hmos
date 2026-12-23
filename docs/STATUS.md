@@ -1,11 +1,11 @@
 # STATUS · bilibili_PC 当前状态（唯一真相源）
 
-> 最后更新：**2026-12-23 15:4x**（Phase 1 **Go** + 暂停恢复/前后台待验收；**Phase 2 开始**：P2-X 清单完成、P2-0 IS_OHOS 注入已构建待主人验证）
+> 最后更新：**2026-12-23 16:1x**（Phase 2：P2-0 IS_OHOS 主人回归通过；**P2-1 AVSession 播控精简重建已构建，待主人真机验收**）
 > 修改规则：动过工程/版本/决策后立即更新本文件；过程细节放 `sessions/`。
 
 ## 一、当前阶段
 
-**Phase 0 ✅ 完成**。**Phase 1 ✅ Go**（2026-12-23）：上游 v1.21.2-1 asar + `fix(window-replace v1)` 一个补丁；真机验证 **启动、登录（登录后立即刷新）、首页、点视频、播放、全屏、小窗** 通过；**暂停几分钟恢复 / 前后台切换待主人验收**。7 个 `.node` 静态检查：全为 N-API、无 OHOS/arm64 版本但条件加载（启动未见异常）。报告：[PHASE1-GoNoGo.md](reports/PHASE1-GoNoGo.md)。下一步 **Phase 2（壳功能重建）**：已开始——P2-X 旧壳 477 处补丁分类清单（`docs/reports/PHASE2-shell-feature-inventory.md`）；P2-0 `feat(is-ohos v1)` 已打并构建待验证。
+**Phase 0 ✅ 完成**。**Phase 1 ✅ Go**（2026-12-23）：上游 v1.21.2-1 asar + `fix(window-replace v1)`；真机验证 **启动、登录（立即刷新）、首页、点视频、播放、全屏、小窗** 通过；**暂停几分钟恢复 / 前后台切换仍待主人验收**（不阻塞）。7 个 `.node` 静态检查：全为 N-API、无 OHOS/arm64 版本但条件加载（启动未见异常）。报告：[PHASE1-GoNoGo.md](reports/PHASE1-GoNoGo.md)。**Phase 2（壳功能重建）进行中**：P2-X 旧壳 477 处补丁分类清单完成（`docs/reports/PHASE2-shell-feature-inventory.md`）；P2-0 `feat(is-ohos v1)` 主人回归通过；**P2-1 AVSession/媒体播控** 按“精简重建”落地（新 ArkTS `MediaSessionAdapter.ets` + preload 媒体桥 + `window/sendKey` IPC），已构建 signed HAP，**待主人真机验收播控中心**。
 
 ## 二、核心事实
 
@@ -26,8 +26,8 @@
 | 构建（signed，Phase 1） | `devecocli build --product default --build-mode debug` 成功（55.7s）；`electron-default-signed.hap` **310,008,674 B**（sha256 待记）；HAP 内 `resources/resfile/resources/app.asar` sha256 = `33e69726…`；`hap-sign-tool verify-app` 通过 |
 | 签名 | 已配置（主人 2026-12-22 在 DevEco 自动签名，写回 `build-profile.json5` 的 signingConfigs；材料在 `~/.ohos/config/default_bilibili_PC*.{p12,p7b,cer}`，不入库） |
 | 签名构建 | `electron-default-signed.hap` 220,399,091 B（sha256 `6685aae3…`）；`hap-sign-tool verify-app` → `hap verify successed!`；profile: debug / bundle-name `com.lyldeer.bilibiliPC` |
-| 设备验证 | Phase 0：✅ 默认 app 启动/加载网页正常。Phase 1（v1.21.2-1 asar）：✅ 启动/首页/播放正常；❌ **登录后状态不刷新**（需重启；详见 `docs/sessions/2026-12-23-phase1-login-refresh-issue.md`） |
-| 当前构建（Phase 2 起点） | resfile `app.asar` = 上游 v1.21.2-1 + `fix(window-replace v1)`（main/app.js）+ `feat(is-ohos v1)`（index.js）；md5 `ebedae32f110bca6b3938f1722adb49e` / sha256 `9800f1f333900b0e819c2e10f587959486939e4448310c74ed6d4e3af41619dd` / 79,070,029 B；signed HAP 310,008,333 B；上游原包备份 `/tmp/app.asar.upstream-v1.21.2-1`（sha256 `33e69726…`）；记录见 `vendor/asar/v1.21.2-1/manifest.json` 的 `local_build` |
+| 设备验证 | Phase 0：✅ 默认 app 启动/加载网页正常。Phase 1（v1.21.2-1 asar）：✅ 启动/登录（修复后立即刷新）/首页/播放/全屏/小窗。Phase 2：P2-0 `feat(is-ohos v1)` 主人回归通过（2026-12-23：启动/登录/首页/播放/全屏/小窗无回归，三键/主题/托盘/阴影未见异常）；P2-1 播控待验收 |
+| 当前构建（P2-1） | resfile `app.asar` = 上游 v1.21.2-1 + `fix(window-replace v1)`（main/app.js）+ `feat(is-ohos v1)`（index.js）+ `feat(media-bridge v1)`（main/assets/bili-preload.js 末尾追加 28,106 B）+ `feat(sendkey v1)`（index.js 末尾 `window/sendKey`）；相对上游仅 **3 个文件**变化（index.js / main/app.js / main/assets/bili-preload.js）；md5 `af78193be7c2a664220ed8d7610739cd` / sha256 `48e480568dcd18de5d75357d52d4aa848448db84ce7ca3fc94f524368dac6015` / 79,098,737 B；signed HAP `electron-default-signed.hap` **310,122,721 B**（sha256 `e171edb4ba42714897bb211dffa85460c79f5eff374eb9fa2dac11e6c5f35241`，HAP 内 asar 已核对）；补丁备份在 `/tmp/bpc-backups/`（临时）；上游原包备份 `/tmp/app.asar.upstream-v1.21.2-1`；记录见 `vendor/asar/v1.21.2-1/manifest.json` 的 `local_build` |
 | git | 本地 `main` 已推送远端 `gitcode`：`git@gitcode.com:zhao2596989641/BilibiliPC_hmos.git` |
 | 旧仓库 | `../bilibili-electron-HarmonyOS`（根迁移提交 `c3b0b5a`，已推 gitcode；旧内容完整保留） |
 
@@ -46,11 +46,13 @@
 - [x] **DevEco 自动签名**：已完成（2026-12-22 21:25）；
 - [x] **真机安装启动**：已完成（2026-12-23）；
 - [x] **登录后状态不刷新**：已修复（`fix(window-replace v1)`），主人 2026-12-23 验证通过；
-- [ ] **待验收**：暂停几分钟后恢复播放、切后台/回前台（主人后续测；当前最终 HAP 310,008,342 B 可用于测试）。
-- 安装命令（如需重装）：
+- [ ] **待验收 P1**：暂停几分钟后恢复播放、切后台/回前台（不阻塞；可与 P2-1 一起测）。
+- [ ] **待验收 P2-1（系统播控中心）**：播放视频后系统播控/媒体卡片显示标题、封面、进度；播放/暂停、上一集/下一集、±15s、拖条、点卡片拉起应用主窗；换视频/切集后标题封面刷新；主窗 hover 预览不串台。当前 HAP **310,122,721 B**（asar md5 `af78193b…`）。
+- 安装命令（同签名覆盖安装即可）：
   ```bash
   hdc install -r "/storage/Users/currentUser/Documents/codes/bilibili_hmos/codes/bilibili_PC/electron/build/default/outputs/default/electron-default-signed.hap"
   ```
+  验证后如异常，导出 hilog 到 `codes/bilibili_PC/logs/`，并告知现象与时间点。
 
 已确认（2026-12-21）：应用显示名 `哔哩哔哩`；vendor `lyldeer`；版本 `0.0.1` / versionCode `1000000`；应用分身保留（appClone / maxCount 5）；签名用 DevEco 自动签名；LICENSE 与 linux 上游一致（MIT，Copyright (c) 2022 msojocs），不涉及 5-Super-Rookie-5 项目内容。
 
@@ -72,8 +74,8 @@ Phase 1（✅ Go，2026-12-23）：
 
 Phase 2（开始）：
 - [x] P2-X 旧壳 **477** 处补丁分类迁移表 + 官方 v40 壳差距清单：[docs/reports/PHASE2-shell-feature-inventory.md](reports/PHASE2-shell-feature-inventory.md)；
-- [ ] P2-0 `feat(is-ohos v1)`：已打补丁并构建 HAP（310,008,333 B），**待主人验证无回归**；
-- [ ] P2-1 AVSession/媒体播控（旧 `MediaSessionAdapter` 86KB 移植，最高优先）；
+- [x] P2-0 `feat(is-ohos v1)`：已打并构建；主人 2026-12-23 回归通过（启动/登录/首页/播放/全屏/小窗无回归；三键/主题/托盘/阴影未见异常）；
+- [~] P2-1 AVSession/媒体播控：**精简重建**已落地并构建（待真机验收）——新 `web_engine/src/main/ets/adapter/MediaSessionAdapter.ets`（AVSession 会话/命令/元数据/封面 + 本地 HTTP 媒体桥 keep-alive/长轮询，40,438 B）；`patches/features/2026-12-23-media-bridge/`（preload 末尾追加 28,106 B 精简桥段）；`patches/features/2026-12-23-sendkey/`（index.js 末尾 `window/sendKey` IPC，供上一集/下一集注入真实按键）；`patches/apply_patch.py` 新增 append 模式；详见 `docs/sessions/2026-12-23-p2-1-avsession.md`；
 - [ ] P2-2 接续/分享（先验证 v40 自带 ShareAdapter/ContinueAbility，再补定制）；
 - [ ] P2-3 剪贴板/截图/快捷栏/弹窗；
 - [ ] P2-4 窗口/三键/托盘/主题/深色开屏/preload 注入；

@@ -39,5 +39,5 @@
 
 ## 四、后续第一步（已开始）
 
-- [ ] P2-0 `feat(is-ohos v1)`：`patches/features/2026-12-23-is-ohos-inject/`，应用到 `index.js` 并构建 HAP 待主人验证。
-- [ ] P2-1 AVSession：对比旧 `MediaSessionAdapter.ets` 与 v40 壳接口，出移植方案。
+- [x] P2-0 `feat(is-ohos v1)`：`patches/features/2026-12-23-is-ohos-inject/`，已应用并构建；主人 2026-12-23 回归通过。
+- [~] P2-1 AVSession：已按“精简重建”落地（新 `MediaSessionAdapter.ets` + preload 媒体桥 + `window/sendKey`），已构建待真机验收；详见 `docs/sessions/2026-12-23-p2-1-avsession.md`。

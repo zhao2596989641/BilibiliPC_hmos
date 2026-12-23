@@ -1,0 +1,6 @@
+{
+  "mode": "append",
+  "inner": "index.js",
+  "new": "new.txt",
+  "desc": "feat(sendkey v1): index.js 末尾注册 window/sendKey IPC（webContents.sendInputEvent 注入 [ / ] 键，供播控上一集/下一集）"
+}

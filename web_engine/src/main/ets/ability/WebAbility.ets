@@ -24,6 +24,8 @@ import { ConfigurationConstant } from '@kit.AbilityKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import lazy { GlobalThisHelper } from '../utils/GlobalThisHelper';
 import { CmdArgsHelper } from '../utils/CmdArgsHelper';
+// feat(avsession): 系统播控中心转译层入口
+import { MediaSessionAdapter } from '../adapter/MediaSessionAdapter';
 
 const TAG: string = 'WebAbility';
 
@@ -98,6 +100,14 @@ export class WebAbility extends WebBaseAbility {
   onWindowStageCreate(windowStage: window.WindowStage) {
     LogUtil.info(TAG, '[ohoswindow] in WebAbility onWindowStageCreate.');
     super.onWindowStageCreate(windowStage);
+
+    // feat(avsession): 转译层入口——本地媒体桥 server 随首个 ability 启动(start 内幂等)。
+    // 失败只记日志，绝不影响窗口创建与页面加载。
+    try {
+      Inject.get(MediaSessionAdapter).start(this.context);
+    } catch (err) {
+      LogUtil.error(TAG, 'MediaSessionAdapter start failed: ' + JSON.stringify(err));
+    }
 
     if (this.checkSingleInstance()) {
       LogUtil.warn(TAG, 'repeat launch from desktop, need terminate');

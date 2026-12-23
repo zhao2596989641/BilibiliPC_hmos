@@ -56,14 +56,36 @@
     "upstream_md5": "d044af22a1b557de8e3bece70bf0343f",
     "patches": [
       "patches/fixes/2026-12-23-window-replace-reload (fix(window-replace v1): main/app.js replaceWindowUrl 同 URL 改 reload())",
-      "patches/features/2026-12-23-is-ohos-inject (feat(is-ohos v1): index.js app/getInitInfo IS_OHOS:!0 / platform:\"ohos\")"
+      "patches/features/2026-12-23-is-ohos-inject (feat(is-ohos v1): index.js app/getInitInfo IS_OHOS:!0 / platform:\"ohos\")",
+      "patches/features/2026-12-23-media-bridge (feat(media-bridge v1): main/assets/bili-preload.js 末尾追加 28,106 B 精简媒体桥，append 模式)",
+      "patches/features/2026-12-23-sendkey (feat(sendkey v1): index.js 末尾追加 window/sendKey IPC，append 模式)"
     ],
     "result": {
       "path": "web_engine/src/main/resources/resfile/resources/app.asar",
-      "size": 79070029,
-      "sha256": "9800f1f333900b0e819c2e10f587959486939e4448310c74ed6d4e3af41619dd",
-      "md5": "ebedae32f110bca6b3938f1722adb49e"
+      "size": 79098737,
+      "sha256": "48e480568dcd18de5d75357d52d4aa848448db84ce7ca3fc94f524368dac6015",
+      "md5": "af78193be7c2a664220ed8d7610739cd",
+      "files_changed_vs_upstream": [
+        {
+          "file": "index.js",
+          "size": 3134996,
+          "delta": 612,
+          "note": "is-ohos + sendkey"
+        },
+        {
+          "file": "main/app.js",
+          "size": 959808,
+          "delta": 461,
+          "note": "window-replace"
+        },
+        {
+          "file": "main/assets/bili-preload.js",
+          "size": 63460,
+          "delta": 28106,
+          "note": "media-bridge"
+        }
+      ]
     },
-    "note": "2026-12-23 15:40：在 fix 基础上叠加 feat(is-ohos v1)；诊断 preload 已移除。signed HAP 310,008,333 B。上一个（仅 fix）版本：79,070,019 B / md5 6eba83c9… / sha256 a763634a… / HAP 310,008,342 B。"
+    "note": "2026-12-23 16:05：叠加 feat(media-bridge v1) + feat(sendkey v1)；相对上游 7,842 文件中仅 3 个文件变化。signed HAP 310,122,721 B（sha256 e171edb4…），HAP 内 asar sha256 一致。补丁备份（临时）在 /tmp/bpc-backups/：app.asar.bak-ebedae32（仅 fix+is-ohos，79,070,029 B / md5 ebedae32…）、app.asar.bak-9b1f8bd7（+media-bridge，79,098,135 B）。更早仅 fix 版本：79,070,019 B / md5 6eba83c9… / HAP 310,008,342 B。"
   }
 }
