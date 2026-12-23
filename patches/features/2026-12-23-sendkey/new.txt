@@ -3,3 +3,7 @@
 // 供 preload 媒体桥的 next/prev 命令调用：webContents.sendInputEvent 注入 [ / ] 键，
 // 与用户物理按压等价（页面合成 KeyboardEvent 不被 B 站播放器接受）。
 require("electron").ipcMain.handle('window/sendKey',(r,e)=>{try{const wc=r.sender;const k=(e&&e.key)||'[';try{wc.focus()}catch(_e0){}wc.sendInputEvent({type:'keyDown',keyCode:k});wc.sendInputEvent({type:'char',keyCode:k});wc.sendInputEvent({type:'keyUp',keyCode:k});}catch(_e1){}return 'ok'});
+// ===== feat(avsession-v2, 2026-12-23): bpc/windowId IPC =====
+// 供 preload 媒体桥查询本窗口的 Electron 窗口 id（= ArkTS AppWindowAdapter 的窗口 id）：
+// 播控卡片点击时据此唤起播放窗，播放窗关闭时据此释放播控中心内容。
+require("electron").ipcMain.handle('bpc/windowId',(e)=>{try{const w=require("electron").BrowserWindow.fromWebContents(e.sender);return (w&&typeof w.id==='number')?w.id:0}catch(_e){return 0}});

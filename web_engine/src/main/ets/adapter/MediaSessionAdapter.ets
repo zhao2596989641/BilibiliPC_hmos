@@ -25,9 +25,12 @@ import { image } from '@kit.ImageKit';
 import { fileIo } from '@kit.CoreFileKit';
 import { http } from '@kit.NetworkKit';
 import { wantAgent, WantAgent } from '@kit.AbilityKit';
+import Want from '@ohos.app.ability.Want';
 import socket from '@ohos.net.socket';
 import util from '@ohos.util';
 import { BusinessError } from '@kit.BasicServicesKit';
+import Inject from '../common/InjectModule';
+import lazy { AppWindowAdapter } from './AppWindowAdapter';
 
 const TAG: string = 'MediaSession';
 const LISTEN_PORT: number = 23333;
@@ -46,6 +49,10 @@ const CONN_BUF_LIMIT: number = 131072;
 interface MediaStatusPayload {
   // 上报实例标识（preload 端生成，用于区分窗口来源与命令目标）
   iid?: string;
+  // 上报窗口的 Electron/AppWindow 窗口 id（preload 经 bpc/windowId 取得）：
+  //   1) 播控卡片点击时据此唤起对应播放窗（setLaunchAbility 的 instanceKey）
+  //   2) 该窗口被关闭（hideWindow）时据此释放播控中心内容
+  wid?: number;
   title?: string;
   artist?: string;
   cover?: string;
@@ -57,6 +64,27 @@ interface MediaStatusPayload {
   hasNext?: boolean;
   // 当前页面 URL（用于识别主窗预览 video 与提取 bvid/直播 id）
   url?: string;
+}
+
+// feat(avcover-api): B 站网页侧从不上报封面（旧项目 2026-10-18 实测 cover 恒为 0），
+// 封面由壳层按 bvid / 直播房号调官方接口取图再解码（旧壳 ShareMetaService 同源思路）。
+interface ViewResp {
+  code?: number;
+  data?: ViewData;
+}
+
+interface ViewData {
+  pic?: string;
+}
+
+interface LiveResp {
+  code?: number;
+  data?: LiveData;
+}
+
+interface LiveData {
+  user_cover?: string;
+  keyframe?: string;
 }
 
 interface CommandItem {
@@ -103,7 +131,13 @@ export class MediaSessionAdapter extends BaseAdapter {
   private recentCommands: Array<CommandItem> = [];
   // 最后上报状态的实例 id(命令目标)
   private lastActiveIid: string = '';
+  // 当前活跃播放窗的窗口 id（>0 有效；0 = 尚未上报/已关闭）
+  private activePlayerWindowId: number = 0;
+  // 已通过 hideWindow(关闭/隐藏) 的播放窗 id：在其重新显示前忽略它继续上报的状态，
+  // 避免已"关闭"的隐藏页面把播控中心内容又建回来。
+  private hiddenPlayerWindowId: number = 0;
   private launchAbilitySet: boolean = false;
+  private launchAbilityWindowId: number = -1;
   // AVSession 调用节流缓存——原实现每 status(约1次/秒)全量调用系统 API,
   // 导致 AVSession 服务 "SetAVPlaybackState in syncExecutor timeout" 频发。
   private lastMetaSig: string = '';
@@ -133,6 +167,8 @@ export class MediaSessionAdapter extends BaseAdapter {
   private metaIid: string = '';
   private metaTag: string = '';       // 封面文件 tag：bvid（视频）或 'live<roomId>'（直播）
   private metaCoverSrc: string = '';  // 当前元数据期望的封面源（丢弃过期解析结果用）
+  // feat(avcover-api): tag → 封面图 URL 缓存（避免重复调 view/live 接口）
+  private coverPicCache: Map<string, string> = new Map<string, string>();
 
   // 启动入口: WebAbility.onWindowStageCreate 调用一次（start 内幂等）
   start(context: common.Context): void {
@@ -187,7 +223,7 @@ export class MediaSessionAdapter extends BaseAdapter {
       this.session = session;
       LogUtil.info(TAG, 'AVSession created and activated');
       // 设置 launch ability——播控卡片点击可拉起应用(官方实践)
-      await this.setLaunchAbilityIfNeeded();
+      await this.refreshLaunchAbility();
     } catch (err) {
       LogUtil.error(TAG, 'createAVSession failed: ' + JSON.stringify(err));
     }
@@ -208,28 +244,93 @@ export class MediaSessionAdapter extends BaseAdapter {
     return 'com.lyldeer.bilibiliPC';
   }
 
-  // 点击播控卡片拉起应用主窗
-  private async setLaunchAbilityIfNeeded(): Promise<void> {
-    if (this.session === undefined || this.launchAbilitySet) {
+  // 设置/刷新 launch ability——播控卡片点击时唤起"当前播放窗"（而不是 second-instance 拉起主窗）。
+  // want 带 bpcLaunchTarget='player' 标记：系统把这次启动交给 EntryAbility 的 onNewWant 后，
+  // WebAbility 识别标记 → 调 focusPlayerWindowOnLaunch() 激活播放窗并跳过 second-instance。
+  // 刻意不带 instanceKey：AbilityIdController 的实例键队列（cacheUniqueId/getUniqueId）只在
+  // CPF 自身创建窗口链路里配对使用，外部启动往里塞键可能让后续无 xcomponentId 的 Ability
+  // 弹出陈旧键（窗口 id 撞车），不值当。
+  // 当前无活跃播放窗（未上报 wid / 已关闭）时退回普通 want（主窗），保持默认行为。
+  private async refreshLaunchAbility(): Promise<void> {
+    if (this.session === undefined) {
+      return;
+    }
+    const wid: number = this.activePlayerWindowId;
+    if (this.launchAbilitySet && this.launchAbilityWindowId === wid) {
       return;
     }
     try {
+      const target: Want = {
+        bundleName: this.selfBundleName(),
+        abilityName: 'EntryAbility'
+      };
+      if (wid > 0) {
+        target.parameters = {
+          'bpcLaunchTarget': 'player'
+        };
+      }
       const agent: WantAgent = await wantAgent.getWantAgent({
-        wants: [
-          {
-            bundleName: this.selfBundleName(),
-            abilityName: 'EntryAbility'
-          }
-        ],
+        wants: [target],
         actionType: wantAgent.OperationType.START_ABILITY,
         requestCode: 0,
         actionFlags: [wantAgent.WantAgentFlags.UPDATE_PRESENT_FLAG]
       });
       await this.session.setLaunchAbility(agent);
       this.launchAbilitySet = true;
-      LogUtil.info(TAG, 'setLaunchAbility ok');
+      this.launchAbilityWindowId = wid;
+      LogUtil.info(TAG, `setLaunchAbility ok (playerWid=${wid}, bpcLaunchTarget=${wid > 0 ? 'player' : 'none'})`);
     } catch (err) {
       LogUtil.error(TAG, 'setLaunchAbility failed: ' + JSON.stringify(err));
+    }
+  }
+
+  // WebAbility.onNewWant 调用：播控卡片点击（bpcLaunchTarget=player）时唤起当前播放窗。
+  // 返回 true=已处理（调用方跳过 second-instance，避免拉起主窗）；false=无活跃播放窗，走默认路径。
+  focusPlayerWindowOnLaunch(): boolean {
+    const wid: number = this.activePlayerWindowId;
+    if (wid <= 0) {
+      return false;
+    }
+    try {
+      const appWin: AppWindowAdapter = Inject.getOrCreate(AppWindowAdapter);
+      // 可见/非焦点窗口 → activateWindow（showAbility 激活）；隐藏窗口 → showAbility 恢复显示；
+      // 最小化窗口 → restore（API 14+，window.restore 官方语义即"从最小化恢复到前台"）。
+      appWin.activateWindow(wid);
+      appWin.restore(wid);
+      LogUtil.info(TAG, `session card launch -> activate player window id=${wid}`);
+      return true;
+    } catch (err) {
+      LogUtil.warn(TAG, 'focus player window on launch failed: ' + JSON.stringify(err));
+      return false;
+    }
+  }
+
+  // AppWindowAdapter.hideWindow(id) 调用：播放窗被关闭（Electron 关窗在 CPF 里是 hideAbility，
+  // 页面实例仍在、隐藏后可能继续上报）。此时释放播控中心内容（销毁 AVSession 会话），
+  // 并记住该 wid 忽略其后续上报，直到该窗口重新显示（onWindowShown）或再次被唤起。
+  onWindowHidden(id: number): void {
+    if (this.activePlayerWindowId !== id) {
+      return;
+    }
+    LogUtil.info(TAG, `player window id=${id} hidden/closed -> release AVSession content`);
+    this.hiddenPlayerWindowId = id;
+    this.activePlayerWindowId = 0;
+    this.lastActiveIid = '';
+    this.lastMetaSig = '';
+    this.lastPlayState = false;
+    this.lastPosRounded = -1;
+    this.lastPosAt = 0;
+    this.launchAbilityWindowId = -1;
+    this.destroySession().catch(() => {
+    });
+  }
+
+  // AppWindowAdapter.showWindow(id) 调用：窗口重新显示 → 解除对该 wid 的忽略，
+  // 下一次状态上报会重建 AVSession（launchAbility 随新的 wid 重新设置）。
+  onWindowShown(id: number): void {
+    if (this.hiddenPlayerWindowId === id) {
+      this.hiddenPlayerWindowId = 0;
+      LogUtil.info(TAG, `player window id=${id} shown again -> accept media status`);
     }
   }
 
@@ -261,6 +362,15 @@ export class MediaSessionAdapter extends BaseAdapter {
       if (isShellWin) {
         return;
       }
+      // 窗口 id（>0 有效）：记录活跃播放窗，用于卡片点击唤起与关闭释放。
+      const widVal: number = payload.wid !== undefined ? payload.wid : 0;
+      // 已关闭（隐藏）的播放窗仍可能继续上报（页面未销毁）：重新显示前忽略，避免播控内容被建回来。
+      if (widVal > 0 && widVal === this.hiddenPlayerWindowId) {
+        return;
+      }
+      if (widVal > 0) {
+        this.activePlayerWindowId = widVal;
+      }
       // 记录活跃实例(命令目标)
       const iidVal: string | undefined = payload.iid;
       if (iidVal !== undefined && iidVal.length > 0) {
@@ -270,6 +380,8 @@ export class MediaSessionAdapter extends BaseAdapter {
       if (this.session === undefined) {
         return;
       }
+      // wid 可能比首个 status 晚到：每次 status 都按需刷新 launchAbility 的 target 窗口。
+      await this.refreshLaunchAbility();
 
       const durationSec: number = payload.duration ?? 0;
       const positionSec: number = payload.position ?? 0;
@@ -282,7 +394,8 @@ export class MediaSessionAdapter extends BaseAdapter {
       const liveId: string = bvid.length === 0 ? MediaSessionAdapter.extractLiveId(urlEarly) : '';
       // 封面文件的 tag（视频= bvid，直播= 'live'+roomId），用于 assetId
       const coverTag: string = bvid.length > 0 ? bvid : (liveId.length > 0 ? ('live' + liveId) : '');
-      const coverSrc: string = coverRaw;
+      // 封面源优先级：网页上报的 artwork URL（实测基本拿不到）→ 壳层按 tag 调接口取图（主路径）
+      const coverSrc: string = coverRaw.length > 0 ? coverRaw : (coverTag.length > 0 ? ('api:' + coverTag) : '');
       const metaSig: string = title + '|' + coverSrc + '|' + Math.round(durationSec) + '|' +
         (artistStr ?? '') + (hasPrevF ? '|p' : '') + (hasNextF ? '|n' : '');
       if (metaSig !== this.lastMetaSig) {
@@ -496,6 +609,10 @@ export class MediaSessionAdapter extends BaseAdapter {
 
   // 封面源 → PixelMap。支持：file:// 或绝对路径 / http(s) 图片地址
   private async resolveCover(src: string, tag: string): Promise<image.PixelMap | undefined> {
+    if (src.indexOf('api:') === 0) {
+      // feat(avcover-api): 网页侧没给封面时按 tag 调官方接口取图
+      return await this.resolveApiCover(tag);
+    }
     if (src.indexOf('file://') === 0) {
       // file://<bundle>/data/storage/el2/base/files/… → 取其后的绝对路径
       const idx = src.indexOf('/data/');
@@ -520,6 +637,105 @@ export class MediaSessionAdapter extends BaseAdapter {
       return undefined;
     }
     return await this.decodeCoverBuffer(buf, src);
+  }
+
+  // feat(avcover-api): 按 tag 取封面图（B 站官方公开接口）
+  //   视频 (bvid):   https://api.bilibili.com/x/web-interface/view?bvid=<bvid> → data.pic
+  //   直播 (live<id>): https://api.live.bilibili.com/room/v1/Room/get_info?room_id=<id>
+  //                    → data.user_cover（为空退 data.keyframe）
+  // 结果缓存 tag→图 URL；取图/解码失败返回 undefined（下次状态上报会重试）。
+  private async resolveApiCover(tag: string): Promise<image.PixelMap | undefined> {
+    let pic: string = '';
+    const cached: string | undefined = this.coverPicCache.get(tag);
+    if (cached !== undefined) {
+      pic = cached;
+    } else {
+      if (tag.indexOf('BV') === 0) {
+        const text: string = await this.getText('https://api.bilibili.com/x/web-interface/view?bvid=' + tag);
+        if (text.length > 0) {
+          try {
+            const resp: ViewResp = JSON.parse(text) as ViewResp;
+            if (resp.code === 0 && resp.data !== undefined && resp.data.pic !== undefined) {
+              pic = resp.data.pic;
+            } else {
+              LogUtil.warn(TAG, `view api code=${resp.code ?? -1} for ${tag}`);
+            }
+          } catch (eJson) {
+            LogUtil.warn(TAG, 'view api json failed: ' + JSON.stringify(eJson));
+          }
+        }
+      } else if (tag.indexOf('live') === 0) {
+        const roomId: string = tag.substring(4);
+        const text: string = await this.getText('https://api.live.bilibili.com/room/v1/Room/get_info?room_id=' + roomId);
+        if (text.length > 0) {
+          try {
+            const resp: LiveResp = JSON.parse(text) as LiveResp;
+            if (resp.code === 0 && resp.data !== undefined) {
+              if (resp.data.user_cover !== undefined && resp.data.user_cover.length > 0) {
+                pic = resp.data.user_cover;
+              } else if (resp.data.keyframe !== undefined) {
+                pic = resp.data.keyframe;
+              }
+            } else {
+              LogUtil.warn(TAG, `live api code=${resp.code ?? -1} for ${tag}`);
+            }
+          } catch (eJson) {
+            LogUtil.warn(TAG, 'live api json failed: ' + JSON.stringify(eJson));
+          }
+        }
+      }
+      if (pic.length > 0) {
+        if (pic.indexOf('//') === 0) {
+          pic = 'https:' + pic;
+        } else if (pic.indexOf('http://') === 0) {
+          pic = 'https://' + pic.substring(7);
+        }
+        this.coverPicCache.set(tag, pic);
+        LogUtil.info(TAG, `cover api ok: tag=${tag}, pic=${pic.substring(0, 90)}`);
+      }
+    }
+    if (pic.length === 0) {
+      return undefined;
+    }
+    const buf: ArrayBuffer | undefined = await this.downloadCover(pic);
+    if (buf === undefined) {
+      return undefined;
+    }
+    return await this.decodeCoverBuffer(buf, 'api:' + tag);
+  }
+
+  // 取文本接口（带 Referer/UA，超时 5s/8s；失败返回空串）
+  private async getText(url: string): Promise<string> {
+    let req: http.HttpRequest | undefined = undefined;
+    try {
+      req = http.createHttp();
+      const options: http.HttpRequestOptions = {
+        method: http.RequestMethod.GET,
+        expectDataType: http.HttpDataType.STRING,
+        connectTimeout: 5000,
+        readTimeout: 8000,
+        header: {
+          'User-Agent': 'Mozilla/5.0 (HarmonyOS) bilibili-electron',
+          'Referer': 'https://www.bilibili.com/'
+        }
+      };
+      const resp: http.HttpResponse = await req.request(url, options);
+      if (resp.responseCode !== 200 || resp.result === undefined) {
+        LogUtil.warn(TAG, 'cover api http ' + resp.responseCode + ' for ' + url.substring(0, 90));
+        return '';
+      }
+      return String(resp.result);
+    } catch (e) {
+      LogUtil.warn(TAG, 'cover api request failed: ' + JSON.stringify(e));
+      return '';
+    } finally {
+      if (req !== undefined) {
+        try {
+          req.destroy();
+        } catch (eD) {
+        }
+      }
+    }
   }
 
   private async downloadCover(url: string): Promise<ArrayBuffer | undefined> {

@@ -57,20 +57,20 @@
     "patches": [
       "patches/fixes/2026-12-23-window-replace-reload (fix(window-replace v1): main/app.js replaceWindowUrl 同 URL 改 reload())",
       "patches/features/2026-12-23-is-ohos-inject (feat(is-ohos v1): index.js app/getInitInfo IS_OHOS:!0 / platform:\"ohos\")",
-      "patches/features/2026-12-23-media-bridge (feat(media-bridge v1): main/assets/bili-preload.js 末尾追加 28,106 B 精简媒体桥，append 模式)",
-      "patches/features/2026-12-23-sendkey (feat(sendkey v1): index.js 末尾追加 window/sendKey IPC，append 模式)"
+      "patches/features/2026-12-23-media-bridge (feat(media-bridge v2): main/assets/bili-preload.js 末尾追加 29,390 B 精简媒体桥；v2 状态带 wid)",
+      "patches/features/2026-12-23-sendkey (feat(sendkey v1): index.js 末尾追加 window/sendKey + bpc/windowId IPC)"
     ],
     "result": {
       "path": "web_engine/src/main/resources/resfile/resources/app.asar",
-      "size": 79098737,
-      "sha256": "48e480568dcd18de5d75357d52d4aa848448db84ce7ca3fc94f524368dac6015",
-      "md5": "af78193be7c2a664220ed8d7610739cd",
+      "size": 79100486,
+      "sha256": "9101157f4e958761ef919a7d2f022e59e7ffbf9ba4b879b969e7c93017777a62",
+      "md5": "ac2e161fda3062ba9efb3e5a8cacd077",
       "files_changed_vs_upstream": [
         {
           "file": "index.js",
-          "size": 3134996,
-          "delta": 612,
-          "note": "is-ohos + sendkey"
+          "size": 3135461,
+          "delta": 1077,
+          "note": "is-ohos + sendkey + windowId"
         },
         {
           "file": "main/app.js",
@@ -80,12 +80,12 @@
         },
         {
           "file": "main/assets/bili-preload.js",
-          "size": 63460,
-          "delta": 28106,
-          "note": "media-bridge"
+          "size": 64744,
+          "delta": 29390,
+          "note": "media-bridge v2"
         }
       ]
     },
-    "note": "2026-12-23 16:05：叠加 feat(media-bridge v1) + feat(sendkey v1)；相对上游 7,842 文件中仅 3 个文件变化。signed HAP 310,122,696 B（sha256 7caf16ae…），HAP 内 asar sha256 一致（16:15 重新构建；相邻构建 310,122,721 B / e171edb4… 为封面协议相对地址修正前）。补丁备份（临时）在 /tmp/bpc-backups/：app.asar.bak-ebedae32（仅 fix+is-ohos，79,070,029 B / md5 ebedae32…）、app.asar.bak-9b1f8bd7（+media-bridge，79,098,135 B）。更早仅 fix 版本：79,070,019 B / md5 6eba83c9… / HAP 310,008,342 B。"
+    "note": "2026-12-23 16:40：第二轮修复（封面 api: 源 + 卡片唤起播放窗 + 关窗释放播控）后重放补丁；相对上游 7,842 文件仅 3 个变化。signed HAP 310,144,656 B（sha256 d5a01018…），HAP 内 asar sha256 一致。第一轮包：asar 79,098,737 B / md5 af78193be7c2a664220ed8d7610739cd / HAP 310,122,696 B；备份 /tmp/bpc-backups/app.asar.bak-af78193b。更早：仅 fix+is-ohos 79,070,029 B / ebedae32…；仅 fix 79,070,019 B / 6eba83c9…。"
   }
 }

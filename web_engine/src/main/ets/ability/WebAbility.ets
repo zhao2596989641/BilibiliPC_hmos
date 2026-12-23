@@ -451,6 +451,22 @@ export class WebAbility extends WebBaseAbility {
         ', moduleName: ' + JSON.stringify(want.moduleName) +
         ', LaunchParam: ' + JSON.stringify(launchParam));
     }
+    // feat(avsession): 系统播控卡片点击（want 带 bpcLaunchTarget=player）→ 优先唤起当前播放窗。
+    // 媒体适配器记着当前播放窗的窗口 id，这里调 activateWindow(wid) 激活它并跳过
+    // second-instance（否则 libelectron 会把主窗拉起来）。无活跃播放窗时退回默认路径（主窗）。
+    if (want !== undefined && want !== null && want.parameters?.['bpcLaunchTarget'] === 'player') {
+      let bpcHandled: boolean = false;
+      try {
+        bpcHandled = Inject.getOrCreate(MediaSessionAdapter).focusPlayerWindowOnLaunch();
+      } catch (eBpcFocus) {
+        LogUtil.warn(TAG, '[ohoswindow] session card launch focus failed: ' + JSON.stringify(eBpcFocus));
+      }
+      if (bpcHandled) {
+        LogUtil.info(TAG, '[ohoswindow] session card launch -> player window activated, skip second-instance');
+        return;
+      }
+      LogUtil.info(TAG, '[ohoswindow] session card launch -> no active player window, fallback to main instance');
+    }
     const params = want?.parameters;
     const openInNewWindow = params?.['openInNewWindow'];
     const isNewWindowRequest = openInNewWindow === true || openInNewWindow === 'true' ||

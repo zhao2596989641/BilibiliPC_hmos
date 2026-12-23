@@ -25,6 +25,9 @@ import { NodeHandleManager } from '../common/NodeHandleManager';
 import { kTitleBarHeightVP } from '../common/Constants';
 import { WindowStyle } from '../common/WindowStyle';
 import CheckEmptyUtils from '../utils/CheckEmptyUtils';
+import Inject from '../common/InjectModule';
+// feat(avsession): 窗口关闭/显示通知播控转译层（释放/恢复播控中心内容）
+import lazy { MediaSessionAdapter } from './MediaSessionAdapter';
 
 const TAG: string = 'AppWindow';
 
@@ -173,6 +176,11 @@ export class AppWindowAdapter extends BaseAdapter {
   closeWindow(id: number) {
     this.hiddenByElectron.delete(id);
     this.windowButtonVisibility.delete(id);
+    // feat(avsession): 窗口真正关闭 → 释放播控中心内容（非活跃播放窗会被转译层忽略）
+    try {
+      Inject.getOrCreate(MediaSessionAdapter).onWindowHidden(id);
+    } catch (eMediaClose) {
+    }
     let proxy = this.abilityManager.getProxy(id);
     proxy?.closeWindow();
   }
@@ -185,6 +193,11 @@ export class AppWindowAdapter extends BaseAdapter {
       return;
     }
     this.hiddenByElectron.add(id);
+    // feat(avsession): 播放窗关闭（Electron 关窗在 CPF 里走 hideAbility）→ 释放播控中心内容
+    try {
+      Inject.getOrCreate(MediaSessionAdapter).onWindowHidden(id);
+    } catch (eMediaHide) {
+    }
     const context = proxy.getWindowContext() as common.UIAbilityContext;
     context.hideAbility()
       .then(() => LogUtil.info(TAG, 'hideAbility success, id: ' + id))
@@ -219,6 +232,11 @@ export class AppWindowAdapter extends BaseAdapter {
       return;
     }
     this.hiddenByElectron.delete(id);
+    // feat(avsession): 窗口重新显示 → 允许其状态重新进入播控
+    try {
+      Inject.getOrCreate(MediaSessionAdapter).onWindowShown(id);
+    } catch (eMediaShow) {
+    }
     const context = proxy.getWindowContext() as common.UIAbilityContext;
     context.showAbility()
       .then(() => LogUtil.info(TAG, 'showAbility success, id: ' + id))

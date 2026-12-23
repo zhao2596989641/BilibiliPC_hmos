@@ -53,8 +53,9 @@
 - [~] P2-1 AVSession/媒体播控（**精简重建**，待真机验收）：
   - [x] P2-1a ArkTS：新建 `web_engine/src/main/ets/adapter/MediaSessionAdapter.ets`（AVSession 会话/命令/元数据/封面 + 本地 HTTP 媒体桥 keep-alive/长轮询，40,438 B）；`AdapterModule` 绑定 + `WebAbility.onWindowStageCreate` 启动（start 幂等）
   - [x] P2-1b preload 桥：`patches/features/2026-12-23-media-bridge/`（28,106 B 精简桥段，append 模式；状态上报/命令长轮询/探针，不含旧壳 guard/warm-show/share/quickbar 等）；`patches/features/2026-12-23-sendkey/`（index.js 末尾 `window/sendKey` IPC）；`patches/apply_patch.py` 支持 append
-  - [x] P2-1c 应用两补丁并构建：asar md5 `af78193b…` / sha256 `48e48056…` / 79,098,737 B；signed HAP 310,122,721 B（HAP 内 asar 一致；相对上游仅 3 文件变）
-  - [ ] P2-1d 主人真机验收（系统播控显示/控制、上一集下一集、封面、点卡片拉起、换视频刷新、无回归）
+  - [x] P2-1c 应用两补丁并构建：asar md5 `af78193b…` / sha256 `48e48056…` / 79,098,737 B；signed HAP 310,122,696 B（第一轮验收包；相对上游仅 3 文件变）
+  - [x] P2-1e 第二轮修复（2026-12-23，待验收）：封面 → 壳层 `api:` 源（view/live 接口取图 → 下载解码 PixelMap，旧壳 2026-10-18 记录同源；日志实锤网页从不上报封面）；卡片点击 → want 带 `bpcLaunchTarget=player`，`WebAbility.onNewWant` 调 `focusPlayerWindowOnLaunch()`（`activateWindow`+`restore`）并跳过 second-instance；关闭播放窗 → `AppWindowAdapter.hideWindow/closeWindow` 通知 `onWindowHidden` 销毁 AVSession、`showWindow` 通知 `onWindowShown` 重新接纳；preload 状态带 `wid`（新 IPC `bpc/windowId`）；asar md5 `ac2e161fda3062ba9efb3e5a8cacd077` / sha256 `9101157f4e958761ef919a7d2f022e59e7ffbf9ba4b879b969e7c93017777a62` / 79,100,486 B；HAP **310,144,656 B（sha256 `d5a01018ebb54e50d1a0ae1592e787f7c83d8bd8878f0966f6d1ffd2af5da44b`）
+  - [ ] P2-1d 主人真机验收（第二轮：封面显示、卡片唤起播放窗[含最小化]、关播放窗释放播控、换视频刷新；第一轮已过：标题/进度/控制/hover/回归）
   - 说明：旧壳 `MediaSessionAdapter` 里混着的下载通知/碰一碰/快捷栏/托盘/开屏/主题/迷你控制等**未搬**，后续任务按需加路由与钩子；应用分身端口分段（23333 + appIndex*10）已带入但尚不分身验证
 - [ ] P2-2 接续/分享/碰一碰（先验证 v40 自带 ShareAdapter + ContinueAbility；再补旧壳 share-card/share-rect/ShareMetaService 定制）
 - [ ] P2-3 剪贴板/截图/快捷栏/弹窗（旧壳 PasteBoardApadter/ScreenshotAdapter/QuickBar*/PopupWindow*/MessageBox）
@@ -65,6 +66,8 @@
 ## 六、Phase 3 · 应用层收敛与稳定性
 
 - [ ] P3-1 盘点旧 asar 补丁（7 文件 + fix/feat 标记）→ 必须保留 / 可外移 / 可丢弃清单
+- [ ] P3-0a **优化专题：冷启动慢**（旧壳就有）——2026-12-23 日志时间线：16:19:58 进程启动 → 16:20:06.4 `WebAbilityStage onCreate`（≈8.3s）→ 16:20:08.5 `loadURL index.html` → 16:20:14.8 首页 preload 首报（≈6.2s）→ 16:20:20.8 首页 video 就绪；优化专题里做分段打点与缓存/预热评估（先记录，不在功能期动）
+- [ ] P3-0b **优化专题：安装后首次点视频黑屏约 13s**——2026-12-23 日志：16:20:15.7 预热播放窗（Upstream "Player window created!"）加载 player.html（renderer 启动）→ 16:20:25.4 点首个视频 `createWindow(browser4)`、窗口 25.9s 可见但黑屏 → 16:20:38.4 播放窗 preload 才首次上报、16:20:40.4 视频元素出现；疑似首启渲染/预热窗挂接或 V8 缓存冷；需确认是否仅首启复现；旧壳 `fix(player-nav v1)`（复用预热窗先导航）可参考
 - [ ] P3-2 新项目重写/精简 asar 工具链（patch_asar / verify_patches / verify_hap）
 - [ ] P3-3 回归清单实机跑通；定位并修复冷启动“界面出来到能用”慢、播放加载慢/卡死、守卫重载白屏等（优先根因）
 - [ ] P3-4 建立可重复的构建/校验/日志收集流程
@@ -80,9 +83,10 @@
 
 - [ ] P1-A 暂停几分钟后恢复播放
 - [ ] P1-B 切后台 / 回前台（主窗/播放窗）
-- [ ] P2-A 系统播控中心：标题/封面/进度显示；播放/暂停、上一集/下一集、±15s、拖条、点卡片拉起主窗
-- [ ] P2-B 换视频/切集后元数据刷新；主窗 hover 预览不串台；直播页表现记录
+- [x] P2-A（第一轮已过）系统播控中心：标题/进度显示、播放/暂停、上一集/下一集、±15s、拖条、hover 不串台（2026-12-23 主人）
+- [ ] P2-A2（第二轮待验收）封面显示；点播控卡片唤起播放窗（含最小化）；关闭播放窗释放播控内容
+- [ ] P2-B 换视频/切集后元数据刷新（复核）；直播页封面/标题表现记录；番剧（无 bvid）封面暂不支持
 
 ## 九、阻塞 / 风险
 
-- 2026-12-23：Phase 1 **Go**（暂停恢复/前后台待验收）；Phase 2：P2-0 IS_OHOS 回归通过；P2-1 播控已构建待真机验收；暂无阻塞。
+- 2026-12-23：Phase 1 **Go**（暂停恢复/前后台待验收）；Phase 2：P2-0 IS_OHOS 回归通过；P2-1 第一轮验收通过主要播控、第二轮修复已构建待验收；性能两项（冷启动、首启黑屏）入 P3 待办；暂无阻塞。

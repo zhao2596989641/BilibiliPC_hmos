@@ -27,7 +27,7 @@ require("electron").ipcMain.handle('window/sendKey',(r,e)=>{try{const wc=r.sende
 
 | 文件 | 大小 | 作用 |
 |---|---|---|
-| `new.txt` | 602 B | 追加到 `index.js` 末尾的文本（以换行开头、以 `;`+换行结尾，便于后续再追加） |
+| `new.txt` | 1,077 B | 追加到 `index.js` 末尾的文本：`window/sendKey` + 2026-12-23 第二轮新增 `bpc/windowId`（返回 `BrowserWindow.fromWebContents(sender).id`，供 preload 媒体桥上报告知窗口 id） |
 | `patch.json` | 218 B | `{"mode":"append","inner":"index.js","new":"new.txt",...}` |
 | `README.md` | 本文件 | 说明与验证记录 |
 
