@@ -1,11 +1,11 @@
 # STATUS · bilibili_PC 当前状态（唯一真相源）
 
-> 最后更新：**2026-12-23 15:1x**（Phase 1：上游 v1.21.2-1 app.asar 已替换默认 app 并构建 signed HAP，待真机验证）
+> 最后更新：**2026-12-23 15:2x**（Phase 1：真机启动/首页/播放通过；**登录后状态不刷新**，已构造带取证 preload 的诊断 HAP 待主人复现取日志）
 > 修改规则：动过工程/版本/决策后立即更新本文件；过程细节放 `sessions/`。
 
 ## 一、当前阶段
 
-**Phase 0 ✅ 完成**（2026-12-23）：官方壳 + 默认 app 真机启动/加载网页通过。**Phase 1（进行中）**：上游 B 站 **v1.21.2-1** `app.asar`（未打补丁）已替换默认 app，signed HAP 已构建（310,008,674 B，HAP 内 asar sha256 `33e69726…` 与上游一致）；**待主人安装验证播放链路**。
+**Phase 0 ✅ 完成**（2026-12-23）。**Phase 1（进行中）**：上游 v1.21.2-1 asar（未打补丁）已替换默认 app；主人真机验证：**启动、首页、播放正常**；发现 **登录完成后主窗口登录状态不刷新（需重启才显示）**。当前正用带取证 preload 的诊断 HAP 复现取日志（`patches/diag/2026-12-23-preload-login-diag.js`）。
 
 ## 二、核心事实
 
@@ -26,7 +26,8 @@
 | 构建（signed，Phase 1） | `devecocli build --product default --build-mode debug` 成功（55.7s）；`electron-default-signed.hap` **310,008,674 B**（sha256 待记）；HAP 内 `resources/resfile/resources/app.asar` sha256 = `33e69726…`；`hap-sign-tool verify-app` 通过 |
 | 签名 | 已配置（主人 2026-12-22 在 DevEco 自动签名，写回 `build-profile.json5` 的 signingConfigs；材料在 `~/.ohos/config/default_bilibili_PC*.{p12,p7b,cer}`，不入库） |
 | 签名构建 | `electron-default-signed.hap` 220,399,091 B（sha256 `6685aae3…`）；`hap-sign-tool verify-app` → `hap verify successed!`；profile: debug / bundle-name `com.lyldeer.bilibiliPC` |
-| 设备验证 | Phase 0：✅ 主人确认默认 app 启动/加载网页正常。Phase 1：**待主人安装新 HAP 验证**（命令见 §四） |
+| 设备验证 | Phase 0：✅ 默认 app 启动/加载网页正常。Phase 1（v1.21.2-1 asar）：✅ 启动/首页/播放正常；❌ **登录后状态不刷新**（需重启；详见 `docs/sessions/2026-12-23-phase1-login-refresh-issue.md`） |
+| 当前诊断构建 | resfile `app.asar` 已临时打入 preload 取证（md5 `a002c186` / sha256 `a2452612…`，上游原包备份 `/tmp/app.asar.upstream-v1.21.2-1`，原 sha256 `33e69726…`）；诊断 HAP `electron-default-signed.hap` 310,014,271 B |
 | git | 本地 `main` 已推送远端 `gitcode`：`git@gitcode.com:zhao2596989641/BilibiliPC_hmos.git` |
 | 旧仓库 | `../bilibili-electron-HarmonyOS`（根迁移提交 `c3b0b5a`，已推 gitcode；旧内容完整保留） |
 
@@ -44,7 +45,12 @@
 
 - [x] **DevEco 自动签名**：已完成（2026-12-22 21:25）；
 - [x] **真机安装启动**：已完成（2026-12-23 主人确认能正常加载网页）；
-- [ ] Phase 1：安装新 HAP 并反馈启动/登录/首页/点视频/播放现象；如失败请用 `tools/gather-logs.sh --start/--stop` 抓日志。
+- [ ] Phase 1：安装**诊断 HAP** 复现「登录后状态不刷新」并导出日志：
+  ```bash
+  hdc uninstall com.lyldeer.bilibiliPC
+  hdc install -r "/storage/Users/currentUser/Documents/codes/bilibili_hmos/codes/bilibili_PC/electron/build/default/outputs/default/electron-default-signed.hap"
+  ```
+  启动→登录→复现后导出日志（同上次的 hilog 导出即可；也可用 `sh tools/gather-logs.sh --start/--stop`）。
 
 已确认（2026-12-21）：应用显示名 `哔哩哔哩`；vendor `lyldeer`；版本 `0.0.1` / versionCode `1000000`；应用分身保留（appClone / maxCount 5）；签名用 DevEco 自动签名；LICENSE 与 linux 上游一致（MIT，Copyright (c) 2022 msojocs），不涉及 5-Super-Rookie-5 项目内容。
 
@@ -61,5 +67,5 @@ Phase 1（进行中）：
 - [x] 上游 `app.asar`（+ `app.asar.unpacked` / `extensions` / `app-update.yml` / `transcribe.py`）放入 `web_engine/src/main/resources/resfile/resources/`；默认 app 归档到 `vendor/cpf/v40/default-app/`；
 - [x] signed HAP 构建成功（310,008,674 B；HAP 内 asar sha256 一致；签名校验通过）；
 - [x] `.node` 静态检查：7 个均为 N-API（`napi_register_module_v1` / `napi_*`）；平台/架构分别为 win-x64（keep_pc_alive、libnut-win32）、mac-universal（mission-control arm64+x64、libnut-darwin、permissions）、linux-x64 ELF（libnut-linux）；**无 OHOS/arm64 版本**，但仅在 `IS_WIN`/`IS_MAC` 或 mouse/keyboard 访问时才 require（启动阶段预计不加载）；
-- [ ] 真机验证启动→登录→首页→点视频→播放→暂停恢复→前后台→全屏→小窗（待主人）；
+- [ ] 真机验证：启动/首页/播放已通过（2026-12-23）；登录后状态不刷新待修；暂停恢复/前后台/全屏/小窗待验；
 - [ ] Go/No-Go 报告。
