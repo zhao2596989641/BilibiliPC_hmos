@@ -11,7 +11,8 @@ import { ContextAdapter } from './ContextAdapter';
 
 @injectable()
 export class NativeThemeAdapter extends BaseAdapter {
-  public static DARK_BACKGROUND_COLOR: string = '#FF3D3D3D';
+  // fix(theme-system v3): 深色窗口默认底色与 startWindow(#17181A)/B 站深色一致（原 #3D3D3D 占位灰）
+  public static DARK_BACKGROUND_COLOR: string = '#FF17181A';
   public static LIGHT_BACKGROUND_COLOR: string = '#FFFFFFFF';
 
   private themeSource: ConfigurationConstant.ColorMode;

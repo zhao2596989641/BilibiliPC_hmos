@@ -1,18 +1,19 @@
-// ===== feat(theme-system v2, 2026-12-23): B 站主题跟随系统 / 首帧深色 / 持久化（preload 前置） =====
+// ===== feat(theme-system v3, 2026-12-23): B 站主题跟随系统 / 首帧深色 / 持久化（preload 前置） =====
 // 背景（新壳 v40 / 上游 v1.21.2-1）：
 //   1) index.js 的 app/getTheme 恒返回 "bili_light"，index.html 首帧永远先画成浅色；
 //   2) 上游用 electron-store(加密) 保存 MainWindowTheme/PlayerWindowTheme，在 OHOS 上可能不落盘；
-//   3) 上游 appInfoStore 的「跟随系统」依赖主进程 configService.isSystemDarkTheme（来自
-//      Electron nativeTheme.shouldUseDarkColors）；若 nativeTheme 未与 OHOS 系统色同步，
-//      「跟随系统」会永远算出 light。
+//   3) OHOS Electron 的 prefers-color-scheme（matchMedia）与 nativeTheme.shouldUseDarkColors
+//      在本机实测不可靠（系统深色时仍可能给出 light）→「跟随系统」不生效。
+// 因此系统深浅色的权威来源改为壳层：WebAbility/WebAbilityStage 把 config.colorMode 写到
+// <app cacheDir>/.bpc-system-theme.json（见 SystemThemeFile.ets），本 preload 同步读取 + 每秒轮询；
+// 壳层系统色变化后，本段重新上色并 IPC 通知主进程广播 config/themeChange 让 Vue store 重读。
 // 本段在 preload 最前面执行（apply_patch prepend），在 contextBridge.exposeInMainWorld("biliBridgePc")
 // 之前包装 callNativeSync/callNative：
 //   - app/getTheme：返回解析后的 dark/light（主窗/播放窗首帧着色）；
-//   - config/getTheme：SystemTheme 用 matchMedia；Main/PlayerWindowTheme 优先 localStorage/文件；
+//   - config/getTheme：SystemTheme 用壳层落盘值（缺失时主进程 nativeTheme → matchMedia 兜底）；
+//     Main/PlayerWindowTheme 优先 localStorage/文件；
 //   - config/setTheme：写入 localStorage + 明文 JSON 文件（跨重启/跨窗口），并在本窗立即上色；
 //   - 监听 config/themeChange：其它窗口改主题或系统主题变化时重新上色。
-// 实现在语义上与原「移植层补丁」一致（fix(theme-system v1)/feat(theme-persist2) 经验），
-// 但适配新壳 v40 与上游 v1.21.2-1；系统色最终由壳层 NativeThemeAdapter.SetThemeSource 同步。
 (function () {
   try {
     var electron = require('electron');
@@ -24,27 +25,52 @@
     var LS_PREFIX = 'bili.theme.';
     var THEME_VALUES = ['light', 'dark', 'system', 'followMain'];
     var THEME_FILE = '.bilibili-electron-theme.json';
+    var SYSTEM_THEME_FILE = '.bpc-system-theme.json';
+    var SYSTEM_THEME_FALLBACK_PATHS = [
+      '/data/storage/el2/base/cache/' + SYSTEM_THEME_FILE,
+      '/data/storage/el2/base/files/' + SYSTEM_THEME_FILE
+    ];
     var bridge = { api: null, cns: null };
     var started = false;
 
     var fs = null;
     var os = null;
     var pathMod = null;
+    var httpMod = null;
     try {
       fs = require('fs');
       os = require('os');
       pathMod = require('path');
     } catch (eNode) {}
+    try {
+      httpMod = require('http');
+    } catch (eHttp) {}
 
     var lockPath = null;
     var fileCache = null;
 
+    // ---- 诊断：bpc/log → 主进程 electron-log（hilog）；另走媒体桥 /probe（ArkTS LogUtil，最可靠） ----
     function bpcLog(msg) {
       try {
         if (ipc && typeof ipc.send === 'function') {
           ipc.send('bpc/log', '[theme] ' + String(msg));
         }
       } catch (eLog) {}
+    }
+
+    function probeDiag(text) {
+      try {
+        if (!httpMod) { return; }
+        var shown = String(text).slice(0, 300);
+        var req = httpMod.get('http://127.0.0.1:23333/probe?theme=' + encodeURIComponent(shown),
+          function (res) { try { res.resume(); } catch (eRes) {} });
+        if (req && typeof req.on === 'function') {
+          req.on('error', function () {});
+          if (typeof req.setTimeout === 'function') {
+            req.setTimeout(800, function () { try { req.destroy(); } catch (eTo) {} });
+          }
+        }
+      } catch (eProbe) {}
     }
 
     function isValidTheme(v) {
@@ -145,13 +171,106 @@
       return false;
     }
 
-    function sysTheme() {
+    // ---- 系统深浅色：壳层落盘文件优先（权威） ----
+    var sysFileCandidatesCache = null;
+    var shellSysTheme = null;        // 'dark' | 'light' | null
+    var shellThemePath = '';
+    var shellLastReadAt = 0;
+    var sysNotifyLast = null;
+
+    function systemFileCandidates() {
+      if (sysFileCandidatesCache) { return sysFileCandidatesCache; }
+      var list = [];
+      var add = function (p) { if (p && list.indexOf(p) < 0) { list.push(p); } };
+      try { if (os && pathMod) { add(pathMod.join(os.homedir(), SYSTEM_THEME_FILE)); } } catch (e1) {}
+      try { if (os && pathMod) { add(pathMod.join(os.tmpdir(), SYSTEM_THEME_FILE)); } } catch (e2) {}
       try {
-        if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-          return 'dark';
+        if (typeof process !== 'undefined' && process && process.env && process.env.HOME && pathMod) {
+          add(pathMod.join(process.env.HOME, SYSTEM_THEME_FILE));
         }
-      } catch (e) {}
-      return 'light';
+      } catch (e3) {}
+      for (var i = 0; i < SYSTEM_THEME_FALLBACK_PATHS.length; i++) { add(SYSTEM_THEME_FALLBACK_PATHS[i]); }
+      sysFileCandidatesCache = list;
+      return list;
+    }
+
+    function notifyMainSystemTheme(sys) {
+      if (!sys) { return; }
+      if (sysNotifyLast === sys) { return; }
+      sysNotifyLast = sys;
+      try {
+        if (ipc && typeof ipc.send === 'function') {
+          ipc.send('bpc/systemThemeChanged', { system: sys });
+        }
+      } catch (eNotify) {}
+      probeDiag('syschange=' + sys + ' mq=' + (mqDark() ? 1 : 0));
+    }
+
+    // 读壳层系统主题文件；force=false 时 400ms 节流。值变化时（非首次）触发重新上色 + 通知主进程。
+    function refreshShellSystemTheme(force) {
+      var now = Date.now();
+      if (!force && (now - shellLastReadAt) < 400) { return shellSysTheme; }
+      shellLastReadAt = now;
+      var found = null;
+      if (fs) {
+        var cands = systemFileCandidates();
+        for (var i = 0; i < cands.length; i++) {
+          try {
+            if (!fs.existsSync(cands[i])) { continue; }
+            var obj = JSON.parse(fs.readFileSync(cands[i], 'utf8'));
+            if (obj && (obj.system === 'dark' || obj.system === 'light')) {
+              found = obj.system;
+              shellThemePath = cands[i];
+              break;
+            }
+          } catch (eReadSys) {}
+        }
+      }
+      if (found !== shellSysTheme) {
+        var prev = shellSysTheme;
+        shellSysTheme = found;
+        if (found !== null && prev !== null && found !== prev) {
+          // 系统色变化：异步重上色，避免在 callNativeSync 里递归
+          try {
+            setTimeout(function () {
+              try { reapplyCurrentTheme(); } catch (eR) {}
+              notifyMainSystemTheme(found);
+            }, 0);
+          } catch (eT) {}
+        }
+      }
+      return shellSysTheme;
+    }
+
+    var mainSysCache = { value: null, at: 0 };
+
+    function queryMainSystemTheme() {
+      var now = Date.now();
+      if (mainSysCache.value !== null && (now - mainSysCache.at) < 1000) { return mainSysCache.value; }
+      mainSysCache.at = now;
+      try {
+        var r = (ipc && typeof ipc.sendSync === 'function') ? ipc.sendSync('bpc/systemTheme') : null;
+        mainSysCache.value = (r === 'dark' || r === 'light') ? r : null;
+      } catch (eMainSys) {
+        mainSysCache.value = null;
+      }
+      return mainSysCache.value;
+    }
+
+    function mqDark() {
+      try {
+        if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) { return true; }
+      } catch (eMq) {}
+      return false;
+    }
+
+    function sysTheme() {
+      var shell = refreshShellSystemTheme(false);
+      if (shell === 'dark' || shell === 'light') { return shell; }
+      var viaMain = queryMainSystemTheme();
+      if (viaMain === 'dark' || viaMain === 'light') { return viaMain; }
+      // 最后兜底：matchMedia（在 OHOS 上可能不可靠）
+      return mqDark() ? 'dark' : 'light';
     }
 
     function rawTheme(key) {
@@ -226,6 +345,27 @@
       } catch (e) {}
     }
 
+    function logStartupOnce(tk, resolved) {
+      if (started) { return; }
+      started = true;
+      var rawSys = '';
+      try {
+        if (bridge.cns) {
+          var rs = bridge.cns.call(bridge.api, 'config/getTheme', 'SystemTheme');
+          rawSys = String(rs);
+        }
+      } catch (eRawSys) {}
+      var detail = 'startup win=' + (isPlayerWindow() ? 'player' : 'main') +
+        ' appGet=' + tk + ':' + resolved +
+        ' shell=' + String(shellSysTheme) + ' file=' + String(shellThemePath || 'none') +
+        ' mq=' + (mqDark() ? 1 : 0) + ' rawSys=' + rawSys +
+        ' lsMain=' + String(lsGet('MainWindowTheme')) + ' fileMain=' + String(fileGet('MainWindowTheme')) +
+        ' lsPlayer=' + String(lsGet('PlayerWindowTheme')) + ' filePlayer=' + String(fileGet('PlayerWindowTheme'));
+      bpcLog(detail);
+      probeDiag(detail);
+    }
+
+    // 其它窗口改主题：主进程广播 config/themeChange → 本窗重上色
     try {
       if (ipc && typeof ipc.on === 'function') {
         ipc.on('config/themeChange', function () {
@@ -233,6 +373,30 @@
         });
       }
     } catch (eChange) {}
+
+    // 系统主题文件轮询（1s）：壳层 onConfigurationUpdate 写文件 → 这里感知并广播
+    try {
+      setInterval(function () {
+        try {
+          var before = shellSysTheme;
+          var cur = refreshShellSystemTheme(true);
+          if (cur !== null && cur !== before) {
+            reapplyCurrentTheme();
+            notifyMainSystemTheme(cur);
+          }
+        } catch (ePoll) {}
+      }, 1000);
+    } catch (eInterval) {}
+
+    // matchMedia 变化兜底（仅在壳层文件缺失时有意义）
+    try {
+      var mqObj = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+      if (mqObj && typeof mqObj.addEventListener === 'function') {
+        mqObj.addEventListener('change', function () {
+          try { reapplyCurrentTheme(); } catch (eMqCh) {}
+        });
+      }
+    } catch (eMqListen) {}
 
     // 在 upstream 之后（upstream 的 hook 会先调用 originEIMW）再次包装，拦截主题相关通道。
     cb.exposeInMainWorld = function (name, api) {
@@ -252,13 +416,7 @@
                   if (tk === 'SystemTheme') { return sysTheme(); }
                   if (tk === 'MainWindowTheme' || tk === 'PlayerWindowTheme') {
                     var resolved = resolveTheme(tk);
-                    if (!started) {
-                      started = true;
-                      bpcLog('startup window=' + (isPlayerWindow() ? 'player' : 'main') + ' sys=' + sysTheme() +
-                        ' lsMain=' + String(lsGet('MainWindowTheme')) + ' fileMain=' + String(fileGet('MainWindowTheme')) +
-                        ' lsPlayer=' + String(lsGet('PlayerWindowTheme')) + ' filePlayer=' + String(fileGet('PlayerWindowTheme')) +
-                        ' appGetTheme=' + tk + ':' + resolved);
-                    }
+                    logStartupOnce(tk, resolved);
                     return resolved;
                   }
                   return originCNS.apply(this, arguments);

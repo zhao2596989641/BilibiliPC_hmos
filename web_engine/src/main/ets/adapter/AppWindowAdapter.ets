@@ -148,6 +148,10 @@ export class AppWindowAdapter extends BaseAdapter {
       // without terminating the Electron process (as in Electron 132/138).
       processMode: contextConstant.ProcessMode.ATTACH_TO_STATUS_BAR_ITEM,
       startupVisibility: contextConstant.StartupVisibility.STARTUP_SHOW,
+      // feat(splash-hide v1, 2026-12-23): 动态创建的窗口（播放窗等）隐藏系统启动页——
+      // 主窗冷启动的 startWindow 由启动器拉起 EntryAbility 时展示，不受这里影响；
+      // 这里只影响 Electron 通过 startAbility 新建的窗口，避免视频页启动时闪一下系统启动页 logo。
+      hideStartWindow: true,
       windowLeft: param.bounds.left,
       windowTop: param.bounds.top - xComTop,
       windowWidth: param.bounds.width,

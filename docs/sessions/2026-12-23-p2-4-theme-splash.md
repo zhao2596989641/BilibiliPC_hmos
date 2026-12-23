@@ -132,3 +132,87 @@ hdc install -r "/storage/Users/currentUser/Documents/codes/bilibili_hmos/codes/b
 
 - 等主人第 1 轮真机验收。
 - 之后继续 P2-4：三键配色、托盘菜单、关窗行为、其它 preload 注入；P2-4 完成后进入 P2-2/P2-3/P2-5。
+
+---
+
+## 8. 第二轮（2026-12-23 20:4x–21:0x）：主人第一轮反馈修复
+
+主人第一轮实测（20:36，日志 `logs/This PC-1798029353-hilog.txt`，19:11–20:35，pid 47852）：
+1. **启动页确实是深色了**（startWindow 深色资源 OK）；
+2. **软件内「跟随系统」的颜色模式不生效**；
+3. **视频页刚启动时有个「鸿蒙默认的开屏 logo」**（要求去掉）。
+
+### 8.1 根因（日志实证）
+
+- 日志无 `[bpc-renderer]`（当时主进程 `console.log` 在 hilog 不可见，不能据此判断 preload 没跑）；
+  `bpc/log` 改走 `electron-log` 后可见。
+- 日志里 `startup system colorMode synced (onCreate): 0`（=DARK，壳层知道系统是深色）、
+  `NativeThemeAdapter#getSystemNativeTheme() out => 0` 正常；但**所有历史 hilog 里都没有
+  `NativeTheme updated, shouldUseDarkColors:` 行**（electron-log 的 `(ConfigController) › Set theme: …`
+  能进 hilog，说明该通道没问题）→ Electron `nativeTheme.shouldUseDarkColors` 在 OHOS 上没跟着系统变。
+- 旧壳经验明确写过「matchMedia（鸿蒙链路不可靠）」；上游 `appInfoStore` 的 `SystemTheme` 依赖
+  `configService.isSystemDarkTheme`（来自 `nativeTheme.shouldUseDarkColors`）。两处都不可靠 →
+  `MainWindowTheme=system` 时 `appTheme=light` → 软件内不跟随。
+- 视频页走 `EntryAbility` + `StartOptions.startWindowBackgroundColor`（`AppWindowAdapter.createWindow`）；
+  `StartOptions` 未传 `startWindowIcon` → 系统按 `module.json5` 的 `startWindowIcon: $media:app_icon`
+  显示**系统启动页图标**（即主人看到的「鸿蒙默认开屏 logo」）。`StartOptions.hideStartWindow`（API 20+，
+  仅 2in1/自由多窗）可以隐藏它。
+- 另：`setWindowBackgroundColor` 在 `getMainWindow` 回调里仍报 `1300002`（uiContent 未就绪），当前由
+  startWindow + NodeHandleWindow 首帧底色兜底（本轮未再动）。
+
+### 8.2 改动
+
+1. **壳层系统色落盘（权威源）**：新增 `web_engine/src/main/ets/utils/SystemThemeFile.ets`，把
+   `ConfigurationConstant.ColorMode`（0=dark / 1=light，NOT_SET 不覆盖）写到
+   `cacheDir` / `filesDir` / app 级 cacheDir / filesDir 下的 `.bpc-system-theme.json`（`{system, colorMode}`）。
+   `WebAbilityStage.onCreate`（`runTaskAsync` 前）、`WebAbility.syncStartupSystemTheme`、两处
+   `onConfigurationUpdate` 都调用；日志 `startup system colorMode (stage): n` / `system theme written: dark (N paths)`。
+2. **preload 主题桥 v3（`theme-snippet.js` 11,356 → 17,511 B）**：
+   - 系统深浅色改读壳层文件（homedir/tmpdir/$HOME + 硬编码 `/data/storage/el2/base/{cache,files}`），
+     400ms 节流；缺失时回退 `bpc/systemTheme`（nativeTheme）→ `matchMedia` → light。
+   - 每秒轮询壳层文件；系统色变化 → 重新上色 + `ipc.send('bpc/systemThemeChanged', {system})`。
+   - `matchMedia` change 事件兜底重上色。
+   - 诊断：`bpc/log`（electron-log）+ `GET http://127.0.0.1:23333/probe?theme=…`（ArkTS `MediaSession --> probe: theme=…`）；
+     startup 诊断含 `win/appGet/shell/file/mq/rawSys/lsMain/fileMain/lsPlayer/filePlayer`。
+3. **主进程 IPC（sendkey `new.txt` 1,889 → 2,995 B）**：
+   - `bpc/log` 改用 `electron-log`（hilog 可见，`[bpc-renderer] [theme] …`）。
+   - `bpc/systemTheme`（sendSync）→ `nativeTheme.shouldUseDarkColors ? 'dark' : 'light'`。
+   - `bpc/systemThemeChanged`（send）→ 更新 `global.biliApp.configService.isSystemDarkTheme` +
+     `global.biliApp.eventsService.emitAppThemeChange('SystemTheme')` → 广播 `config/themeChange`，
+     Vue `appInfoStore` 清缓存重读 `SystemTheme`，整页重上色。
+4. **视频页启动页 logo**：`AppWindowAdapter.createWindow` 的 `StartOptions` 加 `hideStartWindow: true`
+   （仅影响 Electron 通过 `startAbility` 新建的窗口；主窗冷启动的启动器 startWindow 不受影响）。
+5. **深色底统一**：`NativeThemeAdapter.DARK_BACKGROUND_COLOR` `#FF3D3D3D` → `#FF17181A`（动态窗口底色）。
+
+### 8.3 构建产物（2026-12-23 20:57）
+
+- asar：**79,123,802 B**；md5 **d6c80fe0d7c2f44738bed54d51c6a4e0**；
+  sha256 **6cb7e8720179c440c4459cb5a10513231b84e4f526eb2664c9e0862979e2854d**。
+  - `index.js` 3,137,949 B（+3,565 vs 上游：is-ohos + sendkey + windowId + bpc/log + systemTheme×2）
+  - `main/app.js` 959,808 B（+461）
+  - `main/assets/bili-preload.js` 85,572 B（+50,218：theme v3 17,511 + media-bridge v4 32,707）
+- HAP：`electron-default-signed.hap` **310,193,541 B**；
+  sha256 **05d977abacdc2ec57ba71ad5b3435dfc3433a3f22a4c38acd17e2174c25d3208**；
+  HAP 内 asar md5 一致、无 `.bak`。
+- 重放：从 `app.asar.bak-ebedae32` 基线依次 media-bridge → sendkey → theme；`devecocli build` 1m33s 成功
+  （首轮因 `fs.openSync` 返回 `File` 而非 fd 编译失败，改 `file.fd` 后通过）。
+- Node 冒烟：`test-theme.js`、`test-theme-shell.js` 全 PASS（壳层 dark 文件覆盖 matchMedia=light；
+  文件切 light 后 `bpc/systemThemeChanged` 发出、class 切 `bili_light`）。
+- 备份：`/tmp/bpc-backups/app.asar.bak-6655d44a`（第一轮包）、`bak-ebedae32`（基线）。
+
+### 8.4 第二轮验收判据（主人）
+
+1. **软件内跟随系统**：系统深色 + 设置里主窗主题选「跟随系统」（若之前已选则不用动）→ 主窗/设置页应立即为深色；
+   播放窗 `followMain` 跟随。也可在应用运行时切一次系统深浅色 → 1–2 秒内应用跟随（应看到 hilog
+   `MediaSession --> probe: theme=syschange=…`、`[bpc-renderer] [theme] applied …`）。
+2. **视频页启动**：点视频打开播放窗，**不应再出现系统启动页 logo**（直接出现深色/对应主题背景的窗口）。
+   冷启动主程序的深色启动页（带 B 站 logo）保留。
+3. 回归：主窗浅色/深色/跟随系统切换即时生效、重启保持；播放窗 `跟随主窗/深色/浅色` 正常；无闪退/白闪。
+
+日志关键字（hilog）：
+- `MediaSession --> probe: theme=startup win=main appGet=MainWindowTheme:dark shell=dark file=/data/storage/…/.bpc-system-theme.json mq=0 rawSys=…`
+- `MediaSession --> probe: theme=syschange=light mq=0`
+- `[bpc-renderer] [theme] setTheme …` / `applied …`（electron-log，tag Electron）
+- `[bpc-main] systemThemeChanged -> dark`
+- `WebAbilityStage --> startup system colorMode (stage): 0`（0=dark）
+- `SystemThemeFile --> system theme written: dark (N paths)`

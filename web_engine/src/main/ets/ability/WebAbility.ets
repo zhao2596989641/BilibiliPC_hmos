@@ -26,6 +26,8 @@ import lazy { GlobalThisHelper } from '../utils/GlobalThisHelper';
 import { CmdArgsHelper } from '../utils/CmdArgsHelper';
 // feat(avsession): 系统播控中心转译层入口
 import { MediaSessionAdapter } from '../adapter/MediaSessionAdapter';
+// feat(theme-system v3): 系统深浅色落盘给 Electron preload
+import { SystemThemeFile } from '../utils/SystemThemeFile';
 
 const TAG: string = 'WebAbility';
 
@@ -48,6 +50,12 @@ export class WebAbility extends WebBaseAbility {
     if (config.colorMode !== undefined) {
       AppStorage.setOrCreate('systemColorMode', config.colorMode);
       this.nativeThemeAdapter?.setSystemNativeTheme(config.colorMode);
+      // feat(theme-system v3): 系统深浅色变化 → 落盘，preload 轮询到后重新上色并广播 config/themeChange
+      try {
+        SystemThemeFile.writeByMode(this.context, config.colorMode);
+      } catch (eSysThemeWrite) {
+        LogUtil.warn(TAG, 'write system theme file failed (configUpdate): ' + JSON.stringify(eSysThemeWrite));
+      }
     }
     if (config.fontSizeScale !== undefined) {
       this.displayAdapter?.onSystemFontSizeChange(config.fontSizeScale);
@@ -102,6 +110,12 @@ export class WebAbility extends WebBaseAbility {
         LogUtil.info(TAG, `startup system colorMode synced (${phase}): ${sysMode}`);
       } else {
         LogUtil.warn(TAG, `startup system colorMode unavailable (${phase}): ${JSON.stringify(sysMode)}`);
+      }
+      // feat(theme-system v3): 同步写系统主题文件（未知值不会覆盖旧文件）
+      try {
+        SystemThemeFile.writeByMode(this.context, sysMode);
+      } catch (eSysThemeWrite2) {
+        LogUtil.warn(TAG, 'write system theme file failed (' + phase + '): ' + JSON.stringify(eSysThemeWrite2));
       }
     } catch (eThemeStart) {
       LogUtil.warn(TAG, `startup system colorMode sync failed (${phase}): ` + JSON.stringify(eThemeStart));

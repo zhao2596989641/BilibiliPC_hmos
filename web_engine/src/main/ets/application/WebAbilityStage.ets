@@ -15,6 +15,8 @@ import lazy { GlobalThisHelper } from '../utils/GlobalThisHelper';
 import lazy { NativeContext, BrowserCloseResponse, TrayExitResponse } from '../interface/CommonInterface';
 import AbilityIdController from '../utils/AbilityIdController';
 import LogMethod from '../common/LogDecorator';
+// feat(theme-system v3): 系统深浅色落盘给 Electron preload（preload 首帧读取）
+import { SystemThemeFile } from '../utils/SystemThemeFile';
 
 const DELAYED_TIME = 0;
 const TAG: string = 'WebAbilityStage';
@@ -27,6 +29,14 @@ export class WebAbilityStage extends AbilityStage {
   @LogMethod
   onCreate(): void {
     LogUtil.info(TAG, '[ohoswindow] in WebAbilityStage onCreate.');
+    // feat(theme-system v3): Electron 启动前先把系统深浅色落盘，preload 首帧即可读到
+    try {
+      const stageMode = this.context.config?.colorMode;
+      SystemThemeFile.writeByMode(this.context, stageMode);
+      LogUtil.info(TAG, 'startup system colorMode (stage): ' + JSON.stringify(stageMode));
+    } catch (eStageTheme) {
+      LogUtil.warn(TAG, 'write system theme file failed (stage): ' + JSON.stringify(eStageTheme));
+    }
     this.runTaskAsync();
   }
 
@@ -89,6 +99,12 @@ export class WebAbilityStage extends AbilityStage {
   onConfigurationUpdate(config: Configuration) {
     if (config.colorMode !== undefined) {
       AppStorage.setOrCreate('systemColorMode', config.colorMode);
+      // feat(theme-system v3): 落盘 + 通知 nativeTheme
+      try {
+        SystemThemeFile.writeByMode(this.context, config.colorMode);
+      } catch (eStageTheme2) {
+        LogUtil.warn(TAG, 'write system theme file failed (stage configUpdate): ' + JSON.stringify(eStageTheme2));
+      }
     }
     this.nativeThemeAdapter?.setSystemNativeTheme(config.colorMode);
   }

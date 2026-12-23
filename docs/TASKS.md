@@ -62,7 +62,9 @@
 - [ ] P2-2 接续/分享/碰一碰（先验证 v40 自带 ShareAdapter + ContinueAbility；再补旧壳 share-card/share-rect/ShareMetaService 定制）
 - [ ] P2-3 剪贴板/截图/快捷栏/弹窗（旧壳 PasteBoardApadter/ScreenshotAdapter/QuickBar*/PopupWindow*/MessageBox）
 - [~] P2-4 窗口/三键/托盘/主题/深色开屏/preload 注入（v40 已有基础：全屏/小窗已验证；**主题/开屏第一轮已构建待验收**；随后补三键配色、托盘菜单、关窗行为、其它 preload 注入；**丢弃 win-show-early/warmshow/guard 等历史绕过**）
-  - [~] P2-4a **主题跟随系统 + 深色开屏**（2026-12-23 第一轮，待真机验收）：壳层 `startWindow` 深色资源 + logo + `FOLLOW_SYSTEM`；`WebAbility` 启动把系统 colorMode 同步给 `nativeTheme`、`initialBackgroundColor`、`setWindowBackgroundColor`；`NodeHandleWindow` 首帧底色；preload 前置 `feat(theme-system v2)`（`app/getTheme` 首帧解析 / `config/getTheme` 的 `SystemTheme` 用 `matchMedia` / `setTheme` localStorage+文件持久化并即时上色 / `config/themeChange`）；`bpc/log` 诊断。详见 `docs/sessions/2026-12-23-p2-4-theme-splash.md`
+  - [~] P2-4a **主题跟随系统 + 深色开屏**（2026-12-23 第二轮，待真机验收）：
+    - 第一轮（已部分通过）：壳层 `startWindow` 深色资源 + logo + `FOLLOW_SYSTEM`；`WebAbility` 首帧底色；preload 前置 `feat(theme-system v2)`。主人验收：启动页深色 ✅；跟随系统 ❌（matchMedia / nativeTheme 在 OHOS 都不可靠）；视频页启动页 logo ❌。
+    - 第二轮（已构建待验收）：`SystemThemeFile.ets` 壳层把 `config.colorMode` 写 `.bpc-system-theme.json`（WebAbility/WebAbilityStage 启动 + 配置更新）；preload `theme-system v3` 优先读该文件（400ms 节流 / 1s 轮询；缺失回退 `bpc/systemTheme` → matchMedia）；变化时重上色 + `bpc/systemThemeChanged` → 主进程更新 `isSystemDarkTheme` + `emitAppThemeChange('SystemTheme')` 广播 `config/themeChange`；`bpc/log` 改 electron-log；`AppWindowAdapter` `StartOptions.hideStartWindow: true`（动态窗口不带启动页 logo）；`NativeThemeAdapter.DARK_BACKGROUND_COLOR` → `#FF17181A`。详见 `docs/sessions/2026-12-23-p2-4-theme-splash.md` §8
   - [ ] P2-4b 三键配色（系统标题栏三键随应用主题；旧壳 `feat(decor-theme)` 参考，本轮未搬）
   - [ ] P2-4c 托盘菜单 + 退出（旧壳 `feat(tray-menu)` / `tray-nav` 参考，v40 官方托盘已有 `tray_icon_ohos`）
   - [ ] P2-4d 关窗行为（关播放窗不带走主窗 / 关窗即暂停 / 全屏关窗）
@@ -97,4 +99,4 @@
 
 ## 九、阻塞 / 风险
 
-- 2026-12-23：Phase 1 **Go**（暂停恢复/前后台待验收）；Phase 2：P2-0 IS_OHOS 回归通过；**P2-1 第四轮验收通过并完结**（第一轮主要播控、第二轮封面、第三轮闪退修复、第四轮最小化点卡片唤起/关窗释放均 OK）；**P2-4 主题/开屏第一轮已构建待验收**（系统深色开屏白闪、跟随系统主题、持久化）；性能两项（冷启动、首个播放页黑屏）入 P3 待办；**CPF 实例键队列隐患已收敛**：`onAcceptWant` 的 `instanceKey` 分支在 want 带 `xcomponentId` 时不再 `cacheUniqueId`，避免残留旧键；`AbilityIdController` 本体未改。暂无阻塞。
+- 2026-12-23：Phase 1 **Go**（暂停恢复/前后台待验收）；Phase 2：P2-0 IS_OHOS 回归通过；**P2-1 第四轮验收通过并完结**；**P2-4 主题/开屏第一轮部分通过**（启动页深色 ✅；跟随系统 ❌ / 视频页启动页 logo ❌ → 第二轮修复：壳层系统色落盘 + preload 轮询/广播 + `StartOptions.hideStartWindow`，已构建待验收）；性能两项（冷启动、首个播放页黑屏）入 P3 待办；**CPF 实例键队列隐患已收敛**：`onAcceptWant` 的 `instanceKey` 分支在 want 带 `xcomponentId` 时不再 `cacheUniqueId`，避免残留旧键；`AbilityIdController` 本体未改。暂无阻塞。
