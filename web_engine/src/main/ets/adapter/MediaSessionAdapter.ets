@@ -504,14 +504,16 @@ export class MediaSessionAdapter extends BaseAdapter {
       }
       return await this.decodeCoverFile(src.substring(idx), src);
     }
-    if (src.indexOf('/') === 0) {
-      return await this.decodeCoverFile(src, src);
-    }
+    // 协议相对地址（//i0.hdslb.com/...）必须先于绝对路径分支处理：
+    // 旧壳把它当本地文件解码（永远失败），这里按 https 远端图处理。
     let url: string = src;
     if (url.indexOf('//') === 0) {
       url = 'https:' + url;
     } else if (url.indexOf('http://') === 0) {
       url = 'https://' + url.substring(7);
+    }
+    if (url.indexOf('/') === 0) {
+      return await this.decodeCoverFile(url, src);
     }
     const buf = await this.downloadCover(url);
     if (buf === undefined) {

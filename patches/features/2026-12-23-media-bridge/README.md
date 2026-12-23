@@ -32,7 +32,7 @@ python3 patches/apply_patch.py patches/features/2026-12-23-sendkey
 
 - 两个补丁相互独立、顺序不限；**`next/prev` 想走真实按键需要 `sendkey` 补丁**（否则回退点击播放器按钮）。
 - 备份会生成在 asar 同目录（`<asar>.bak-<md5前8>`）：**必须立即移出 resfile**，否则会被打进 HAP。
-- 子任务期间**没有改仓库 `app.asar`**（应用测试都在 `/tmp` 副本上做）；随后主对话已按本节顺序应用本补丁与 sendkey 并构建 HAP：最终 asar 79,098,737 B / md5 `af78193be7c2a664220ed8d7610739cd` / sha256 `48e480568dcd18de5d75357d52d4aa848448db84ce7ca3fc94f524368dac6015`，signed HAP 310,122,721 B；补丁内日期标记统一为 2026-12-23（首次临时版为 12-24，备份 `/tmp/bpc-backups/` 可查）。详见 `docs/sessions/2026-12-23-p2-1-avsession.md` §五。
+- 子任务期间**没有改仓库 `app.asar`**（应用测试都在 `/tmp` 副本上做）；随后主对话已按本节顺序应用本补丁与 sendkey 并构建 HAP：最终 asar 79,098,737 B / md5 `af78193be7c2a664220ed8d7610739cd` / sha256 `48e480568dcd18de5d75357d52d4aa848448db84ce7ca3fc94f524368dac6015`，signed HAP 310,122,696 B（sha256 7caf16ae…）；补丁内日期标记统一为 2026-12-23（首次临时版为 12-24，备份 `/tmp/bpc-backups/` 可查）。详见 `docs/sessions/2026-12-23-p2-1-avsession.md` §五。
 
 ## 协议（与 `MediaSessionAdapter.ets` 对齐）
 

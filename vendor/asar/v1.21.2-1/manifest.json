@@ -86,6 +86,6 @@
         }
       ]
     },
-    "note": "2026-12-23 16:05：叠加 feat(media-bridge v1) + feat(sendkey v1)；相对上游 7,842 文件中仅 3 个文件变化。signed HAP 310,122,721 B（sha256 e171edb4…），HAP 内 asar sha256 一致。补丁备份（临时）在 /tmp/bpc-backups/：app.asar.bak-ebedae32（仅 fix+is-ohos，79,070,029 B / md5 ebedae32…）、app.asar.bak-9b1f8bd7（+media-bridge，79,098,135 B）。更早仅 fix 版本：79,070,019 B / md5 6eba83c9… / HAP 310,008,342 B。"
+    "note": "2026-12-23 16:05：叠加 feat(media-bridge v1) + feat(sendkey v1)；相对上游 7,842 文件中仅 3 个文件变化。signed HAP 310,122,696 B（sha256 7caf16ae…），HAP 内 asar sha256 一致（16:15 重新构建；相邻构建 310,122,721 B / e171edb4… 为封面协议相对地址修正前）。补丁备份（临时）在 /tmp/bpc-backups/：app.asar.bak-ebedae32（仅 fix+is-ohos，79,070,029 B / md5 ebedae32…）、app.asar.bak-9b1f8bd7（+media-bridge，79,098,135 B）。更早仅 fix 版本：79,070,019 B / md5 6eba83c9… / HAP 310,008,342 B。"
   }
 }
