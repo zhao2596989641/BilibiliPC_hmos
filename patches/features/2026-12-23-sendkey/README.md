@@ -27,7 +27,7 @@ require("electron").ipcMain.handle('window/sendKey',(r,e)=>{try{const wc=r.sende
 
 | 文件 | 大小 | 作用 |
 |---|---|---|
-| `new.txt` | 1,568 B（2026-12-23 第三轮） | 追加到 `index.js` 末尾的文本：`window/sendKey` + `bpc/windowId`（返回 `{eid, wid}`：`eid=BrowserWindow.fromWebContents(sender).id`（Electron weak_map_id），`wid=BrowserWindow.getWindowId()`（CPF OHOS 专有，返回 OHOS 系统窗口 id，供 ArkTS `AbilityManager` 映射成窗口键 `browserN`）） |
+| `new.txt` | 1,889 B（2026-12-23 第四轮后新增 `bpc/log`） | 追加到 `index.js` 末尾的文本：`window/sendKey` + `bpc/windowId`（返回 `{eid, wid}`：`eid=BrowserWindow.fromWebContents(sender).id`（Electron weak_map_id），`wid=BrowserWindow.getWindowId()`（CPF OHOS 专有，返回 OHOS 系统窗口 id，供 ArkTS `AbilityManager` 映射成窗口键 `browserN`））+ `bpc/log`（渲染层诊断日志转发到主进程 console → hilog，供 `2026-12-23-theme` 主题桥使用） |
 | `patch.json` | 218 B | `{"mode":"append","inner":"index.js","new":"new.txt",...}` |
 | `README.md` | 本文件 | 说明与验证记录 |
 
@@ -45,6 +45,8 @@ python3 patches/apply_patch.py patches/features/2026-12-23-sendkey
 
 ## 验证记录（2026-12-23，`/tmp` 副本，仓库 asar 未动；随后主对话已应用并构建，见 `docs/sessions/2026-12-23-p2-1-avsession.md` §五）
 
+> 第四轮（2026-12-23 18:0x）：`new.txt` 末尾追加 `bpc/log` IPC（`ipcMain.on('bpc/log', ...)` → `console.log('[bpc-renderer] ' + msg)`），供 preload 主题桥把 `app/getTheme` 解析、setTheme 持久化/上色等诊断写入 hilog（关键字 `[bpc-renderer] [theme]`）。`bpc/windowId`（v3）未变。
+>
 > 第三轮（v3，2026-12-23 17:1x）：**`bpc/windowId` 从"只返回 Electron `win.id`"改为返回 `{eid, wid}`**。第二轮把 `win.id`（弱引用表 id，播放窗=2）当作 ArkTS 窗口键（`browserN`，播放窗=4）使用，导致 `activateWindow(2)/restore(2)` 找不到窗口、`onWindowHidden(4)` 对不上；`wid` 改取 OHOS `BrowserWindow.getWindowId()`（系统窗口 id，播放窗=611），由 `MediaSessionAdapter.resolveWindowKey()` 用 `AbilityManager.getWindowIdByOriginWindow` 映射回 `browser4`。相关代码注释与 `new.txt` 大小已更新；第三轮 asar md5 `7b0290b5c146ab3d23af83460bca3118` / HAP 310,160,668 B，详见 session §十。
 
 - `node --check`：`new.txt` 复制为 `.js` 后通过（Node 对 `.txt` 扩展名不识别）。

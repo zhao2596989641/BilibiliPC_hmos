@@ -87,6 +87,9 @@ export class WebAbilityStage extends AbilityStage {
   }
 
   onConfigurationUpdate(config: Configuration) {
+    if (config.colorMode !== undefined) {
+      AppStorage.setOrCreate('systemColorMode', config.colorMode);
+    }
     this.nativeThemeAdapter?.setSystemNativeTheme(config.colorMode);
   }
 

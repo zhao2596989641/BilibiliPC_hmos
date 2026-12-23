@@ -50,18 +50,23 @@
 
 - [x] P2-X 旧壳 477 处补丁分类迁移表 + v40 官方壳差距清单 → `docs/reports/PHASE2-shell-feature-inventory.md`
 - [x] P2-0 `feat(is-ohos v1)`：index.js `app/getInitInfo` 注入 IS_OHOS/platform=ohos；主人 2026-12-23 回归通过（启动/登录/首页/播放/全屏/小窗无回归；三键/主题/托盘/阴影未见异常）
-- [~] P2-1 AVSession/媒体播控（**精简重建**，待真机验收）：
+- [x] P2-1 AVSession/媒体播控（**精简重建**，2026-12-23 第四轮验收通过）：
   - [x] P2-1a ArkTS：新建 `web_engine/src/main/ets/adapter/MediaSessionAdapter.ets`（AVSession 会话/命令/元数据/封面 + 本地 HTTP 媒体桥 keep-alive/长轮询，40,438 B）；`AdapterModule` 绑定 + `WebAbility.onWindowStageCreate` 启动（start 幂等）
   - [x] P2-1b preload 桥：`patches/features/2026-12-23-media-bridge/`（28,106 B 精简桥段，append 模式；状态上报/命令长轮询/探针，不含旧壳 guard/warm-show/share/quickbar 等）；`patches/features/2026-12-23-sendkey/`（index.js 末尾 `window/sendKey` IPC）；`patches/apply_patch.py` 支持 append
   - [x] P2-1c 应用两补丁并构建：asar md5 `af78193b…` / sha256 `48e48056…` / 79,098,737 B；signed HAP 310,122,696 B（第一轮验收包；相对上游仅 3 文件变）
   - [x] P2-1e 第二轮修复（2026-12-23，验收结果：封面 ✅、最小化点卡片 ❌、关播放窗释放 ❌）：封面 → 壳层 `api:` 源（view/live 接口取图 → 下载解码 PixelMap）；卡片点击 → want 带 `bpcLaunchTarget=player`，`WebAbility.onNewWant` 调 `focusPlayerWindowOnLaunch()` 并跳过 second-instance；关闭播放窗 → `AppWindowAdapter.hideWindow/closeWindow` 通知 `onWindowHidden` 销毁 AVSession、`showWindow` 通知 `onWindowShown` 重新接纳；preload 状态带 `wid`（新 IPC `bpc/windowId`）；asar md5 `ac2e161f…` / sha256 `9101157f…` / 79,100,486 B；HAP 310,144,656 B（sha256 `d5a01018…`）
   - [x] P2-1f 第三轮修复（2026-12-23；验收：最小化点卡片**闪退**）：根因=三个窗口 id 不同源（Electron `win.id`=2 / CPF 窗口键 `browser4` / OHOS 系统窗口 id=671、672）；修复：`bpc/windowId` 返回 `{eid, wid}`、`resolveWindowKey` 映射、launch want 带 `bpcTargetWindow`、`activateWindow` 最小化先 `restore`、延迟兜底聚焦；asar md5 `7b0290b5…` / 79,102,085 B；HAP 310,160,668 B（sha256 `8cae3da2…`）。**但 v3 在预热播放窗 getWindowId()=-1 时回退 eid=2，导致本修复未生效并引发第四轮所述崩溃。**
   - [x] P2-1g 第四轮崩溃修复（2026-12-23，待验收）：第三轮日志 `cppcrash-...-20261223171412760.log` + `This PC-1798017279-hilog.txt` 显示：17:13:55.805 `getWindowId(4) => -1`（预热窗 Ability 未创建）→ 17:14:01 status `wid=2, eid=2` → `setLaunchAbility ok (playerWid=2, bpcTargetWindow=browser2)` → 17:14:12 点卡片 `onAcceptWant -> bpcTargetWindow browser2`（不存在）→ 系统新建 Ability → `get unique id: browser4`（队列残留）→ `Ability already created: browser4` → 重复窗口 `[676, bilibiliPC2]` → `HandleContentLoaded` abort。修复：① preload v4：wid 未解析保持 0（不用 eid 顶替）、启动/视频挂钩/visibilitychange/focus 时重查、解析后立即 `report(true)`；② `MediaSessionAdapter.isKnownWindowKey` 校验，仅 `wid>0 && 已知` 才写 launch 目标、`focusPlayerWindowOnLaunch` 未知返回 false；③ `WebAbilityStage.onAcceptWant` 仅当 `GlobalThisHelper.hasActiveBrowserId(browserN)` 才返回 bpcTargetWindow，否则回退；④ `StringStack.contains` / `GlobalThisHelper.hasActiveBrowserId`；⑤ `WebAbility` ACTIVE 加日志 `stage ACTIVE -> active browser id browserN`；⑥ `onAcceptWant` 的 `instanceKey` 分支在 want 同时带 `xcomponentId` 时不再 `cacheUniqueId` 入队（消除残留实例键）。asar md5 `4d6145567c23f59c764f1e7af1aa7301` / sha256 `d431faaebd843b1a6ba1fe180ed0ce5fc5af8c5cfa916cba79548157009e21ad` / 79,104,304 B；HAP **310,154,713 B（sha256 `4c09a94fb508ae107a417903f27b947acd7aa3c96c87b9ac2e312f0c76f257c0`）
-  - [ ] P2-1d 主人真机验收（第四轮：最小化点卡片**不闪退**并唤起播放窗、关播放窗释放播控、重开恢复、无回归；已过：标题/进度/控制/hover/回归/封面/非最小化点卡片）
+  - [x] P2-1d 主人真机验收（第四轮，2026-12-23 18:0x）：**通过**——最小化点卡片正常唤起播放窗（不闪退）、关播放窗释放播控 OK；已过：标题/进度/控制/hover/回归/封面/非最小化点卡片
   - 说明：旧壳 `MediaSessionAdapter` 里混着的下载通知/碰一碰/快捷栏/托盘/开屏/主题/迷你控制等**未搬**，后续任务按需加路由与钩子；应用分身端口分段（23333 + appIndex*10）已带入但尚不分身验证
 - [ ] P2-2 接续/分享/碰一碰（先验证 v40 自带 ShareAdapter + ContinueAbility；再补旧壳 share-card/share-rect/ShareMetaService 定制）
 - [ ] P2-3 剪贴板/截图/快捷栏/弹窗（旧壳 PasteBoardApadter/ScreenshotAdapter/QuickBar*/PopupWindow*/MessageBox）
-- [ ] P2-4 窗口/三键/托盘/主题/深色开屏/preload 注入（v40 已有基础：全屏/小窗已验证；补托盘菜单、关窗行为、主题三态、深色开屏、三键配色；**丢弃 win-show-early/warmshow/guard 等历史绕过**）
+- [~] P2-4 窗口/三键/托盘/主题/深色开屏/preload 注入（v40 已有基础：全屏/小窗已验证；**主题/开屏第一轮已构建待验收**；随后补三键配色、托盘菜单、关窗行为、其它 preload 注入；**丢弃 win-show-early/warmshow/guard 等历史绕过**）
+  - [~] P2-4a **主题跟随系统 + 深色开屏**（2026-12-23 第一轮，待真机验收）：壳层 `startWindow` 深色资源 + logo + `FOLLOW_SYSTEM`；`WebAbility` 启动把系统 colorMode 同步给 `nativeTheme`、`initialBackgroundColor`、`setWindowBackgroundColor`；`NodeHandleWindow` 首帧底色；preload 前置 `feat(theme-system v2)`（`app/getTheme` 首帧解析 / `config/getTheme` 的 `SystemTheme` 用 `matchMedia` / `setTheme` localStorage+文件持久化并即时上色 / `config/themeChange`）；`bpc/log` 诊断。详见 `docs/sessions/2026-12-23-p2-4-theme-splash.md`
+  - [ ] P2-4b 三键配色（系统标题栏三键随应用主题；旧壳 `feat(decor-theme)` 参考，本轮未搬）
+  - [ ] P2-4c 托盘菜单 + 退出（旧壳 `feat(tray-menu)` / `tray-nav` 参考，v40 官方托盘已有 `tray_icon_ohos`）
+  - [ ] P2-4d 关窗行为（关播放窗不带走主窗 / 关窗即暂停 / 全屏关窗）
+  - [ ] P2-4e 其它 preload 注入与窗口事件（旧壳 `main/index.js` 注入 / `windowEvents` 等，按需）
 - [ ] P2-5 应用分身/下载通知/广告屏蔽/播放自愈（与 Phase 3 收敛一起；前后台先用 v40 `windowVisibilityChange` + `PowerMonitor`）
 - **验收**：每项功能独立模块/补丁 + 开关 + 手测通过；官方壳核心文件尽量不改（必须改的走 `patches/` 可重放）。
 
@@ -87,9 +92,9 @@
 - [ ] P1-B 切后台 / 回前台（主窗/播放窗）
 - [x] P2-A（第一轮已过）系统播控中心：标题/进度显示、播放/暂停、上一集/下一集、±15s、拖条、hover 不串台（2026-12-23 主人）
 - [x] P2-A2a（第二轮已过）封面显示；非最小化（焦点/非焦点）时点播控卡片唤起播放窗（2026-12-23 主人）
-- [ ] P2-A2b（第四轮待验收）播放窗**最小化**时点播控卡片唤起播放窗（第三轮闪退已修）；关闭播放窗释放播控内容；重开恢复
+- [x] P2-A2b（第四轮已过，2026-12-23）播放窗**最小化**时点播控卡片唤起播放窗（不闪退）；关闭播放窗释放播控内容；重开恢复
 - [ ] P2-B 换视频/切集后元数据刷新（复核）；直播页封面/标题表现记录；番剧（无 bvid）封面暂不支持
 
 ## 九、阻塞 / 风险
 
-- 2026-12-23：Phase 1 **Go**（暂停恢复/前后台待验收）；Phase 2：P2-0 IS_OHOS 回归通过；P2-1 第一轮通过主要播控、第二轮封面通过但最小化点卡片/关窗释放未过、第三轮最小化点卡片闪退（已定位并修）、第四轮修复已构建待验收；性能两项（冷启动、首个播放页黑屏）入 P3 待办；**CPF 实例键队列隐患已收敛**：`onAcceptWant` 的 `instanceKey` 分支在 want 带 `xcomponentId` 时不再 `cacheUniqueId`，避免残留旧键；`AbilityIdController` 本体未改。暂无阻塞。
+- 2026-12-23：Phase 1 **Go**（暂停恢复/前后台待验收）；Phase 2：P2-0 IS_OHOS 回归通过；**P2-1 第四轮验收通过并完结**（第一轮主要播控、第二轮封面、第三轮闪退修复、第四轮最小化点卡片唤起/关窗释放均 OK）；**P2-4 主题/开屏第一轮已构建待验收**（系统深色开屏白闪、跟随系统主题、持久化）；性能两项（冷启动、首个播放页黑屏）入 P3 待办；**CPF 实例键队列隐患已收敛**：`onAcceptWant` 的 `instanceKey` 分支在 want 带 `xcomponentId` 时不再 `cacheUniqueId`，避免残留旧键；`AbilityIdController` 本体未改。暂无阻塞。

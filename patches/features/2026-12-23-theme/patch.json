@@ -1,0 +1,6 @@
+{
+  "mode": "prepend",
+  "inner": "main/assets/bili-preload.js",
+  "new": "theme-snippet.js",
+  "desc": "feat(theme-system v2): preload 前置主题桥（首帧 app/getTheme 解析、config/getTheme 的 SystemTheme 跟随系统、setTheme 持久化与即时上色）"
+}

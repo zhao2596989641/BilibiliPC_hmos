@@ -46,6 +46,7 @@ export class WebAbility extends WebBaseAbility {
 
   onConfigurationUpdate(config: Configuration) {
     if (config.colorMode !== undefined) {
+      AppStorage.setOrCreate('systemColorMode', config.colorMode);
       this.nativeThemeAdapter?.setSystemNativeTheme(config.colorMode);
     }
     if (config.fontSizeScale !== undefined) {
@@ -84,7 +85,46 @@ export class WebAbility extends WebBaseAbility {
     this.abilityManager = Inject.get(AbilityManager);
     this.nativeThemeAdapter = Inject.get(NativeThemeAdapter);
 
+    // feat(theme-system): 冷启动把系统 colorMode 同步给 Electron nativeTheme，
+    // 保证「跟随系统」在首帧、主窗背景色与渲染层主题计算时就能生效（运行时由 onConfigurationUpdate 更新）。
+    this.syncStartupSystemTheme('onCreate');
+
     Inject.get(PermissionManagerAdapter).initPermissions();
+  }
+
+  // feat(theme-system): 把系统 colorMode 同步到 Electron nativeTheme 与 AppStorage（幂等）。
+  private syncStartupSystemTheme(phase: string): void {
+    try {
+      const sysMode = this.context.config?.colorMode;
+      if (sysMode !== undefined && sysMode !== ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET) {
+        AppStorage.setOrCreate('systemColorMode', sysMode);
+        this.nativeThemeAdapter?.setSystemNativeTheme(sysMode);
+        LogUtil.info(TAG, `startup system colorMode synced (${phase}): ${sysMode}`);
+      } else {
+        LogUtil.warn(TAG, `startup system colorMode unavailable (${phase}): ${JSON.stringify(sysMode)}`);
+      }
+    } catch (eThemeStart) {
+      LogUtil.warn(TAG, `startup system colorMode sync failed (${phase}): ` + JSON.stringify(eThemeStart));
+    }
+  }
+
+  // feat(theme-system): 深色开屏的第一帧底色——应用层深色优先（useDarkMode），否则跟随系统 colorMode。
+  private startupBackgroundColor(): string {
+    let dark: boolean = this.useDarkMode;
+    try {
+      const mode = this.context.config?.colorMode;
+      if (mode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK) {
+        dark = true;
+      }
+    } catch (eBg) {
+    }
+    try {
+      if (!dark && this.nativeThemeAdapter?.isDarkMode() === true) {
+        dark = true;
+      }
+    } catch (eBg2) {
+    }
+    return dark ? '#17181A' : '#FFFFFF';
   }
 
   // Cross-device continuation restores the window stage via onWindowStageRestore
@@ -100,6 +140,8 @@ export class WebAbility extends WebBaseAbility {
   onWindowStageCreate(windowStage: window.WindowStage) {
     LogUtil.info(TAG, '[ohoswindow] in WebAbility onWindowStageCreate.');
     super.onWindowStageCreate(windowStage);
+    // feat(theme-system): onCreate 时若系统 colorMode 尚未下发，这里在加载页面前再同步一次。
+    this.syncStartupSystemTheme('onWindowStageCreate');
 
     // feat(avsession): 转译层入口——本地媒体桥 server 随首个 ability 启动(start 内幂等)。
     // 失败只记日志，绝不影响窗口创建与页面加载。
@@ -148,6 +190,16 @@ export class WebAbility extends WebBaseAbility {
       if (err.code) {
         LogUtil.error(TAG, 'Failed to obtain the main window: ' + JSON.stringify(err));
         return;
+      }
+
+      // feat(theme-system): 深色开屏——Index/NodeHandle 首帧前把原生窗口底色设成与 startWindow 一致，
+      // 避免深色系统下 startWindow(深底 logo) → ArkUI 页面(默认白) 的白闪。
+      try {
+        const bootBg = this.startupBackgroundColor();
+        data.setWindowBackgroundColor(bootBg);
+        LogUtil.info(TAG, 'startup window background: ' + bootBg);
+      } catch (eBootBg) {
+        LogUtil.warn(TAG, 'startup window background failed: ' + JSON.stringify(eBootBg));
       }
 
       try {
@@ -306,6 +358,7 @@ export class WebAbility extends WebBaseAbility {
       'appId': this.appId,
       'cmdArgs': this.cmdArgs,
       'restoreHiddenWindowForExternalRelaunch': this.restoreHiddenWindowForExternalRelaunch,
+      'initialBackgroundColor': this.startupBackgroundColor(),
       'window': windowStage.getMainWindowSync(),
       'updateStyle': {
         'registerUpdateStyleFunction': WindowStyle.registerUpdateStyleFunction,

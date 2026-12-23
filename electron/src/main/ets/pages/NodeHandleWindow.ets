@@ -60,6 +60,8 @@ struct NodeHandleWindow {
   };
   @LocalStorageLink('xcomponentId') xComponentId: string = '';
   @LocalStorageProp('statusBarHeight') statusBarHeight: number = 0;
+  // feat(theme-system): 深色开屏第一帧的 ArkUI 底色（由 WebAbility 按系统/应用主题传入，默认白）。
+  @LocalStorageProp('initialBackgroundColor') initialBackgroundColor: string = '#FFFFFF';
   @State density: number = 0;
   private nativeContext: NativeContext =
     JsBindingUtils.getNativeContext(ContextType.kMainProcess);
@@ -72,6 +74,16 @@ struct NodeHandleWindow {
   @State private opacity_: number = this.initStyle.opacity;
 
   aboutToAppear(): void {
+    // feat(theme-system): 先按启动主题铺底色，避免深色系统下页面默认白闪；Electron 之后
+    // 通过 setBackgroundColor 推来的样式仍会覆盖这里（最终以应用主题/网页内容为准）。
+    try {
+      const bootBg = (this.initialBackgroundColor || '#FFFFFF').replace('#', '');
+      if (bootBg.length === 6 || bootBg.length === 8) {
+        this.initStyle = { backgroundColor: bootBg, opacity: 1 };
+        this.backgroundColor_ = `#${bootBg}`;
+      }
+    } catch (eBoot) {
+    }
     this.updateStyle.registerUpdateStyleFunction(
       this.xComponentId, this.initStyle, (style: IStyleData) => {
         this.backgroundColor_ = `#${style.backgroundColor}`;

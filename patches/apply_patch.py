@@ -10,8 +10,10 @@
       {"inner": "main/app.js", "old": "old.txt", "new": "new.txt", "desc": "..."}
     append 模式:
       {"mode": "append", "inner": "main/assets/bili-preload.js", "new": "new.txt", "desc": "..."}
-  old.txt   ：要替换的原文（仅 replace 模式；必须恰好出现 1 次；append 模式可不存在）
-  new.txt   ：replace=替换后的文本 / append=按 UTF-8 字节追加到 inner 末尾的文本
+    prepend 模式:
+      {"mode": "prepend", "inner": "main/assets/bili-preload.js", "new": "new.txt", "desc": "..."}
+  old.txt   ：要替换的原文（仅 replace 模式；必须恰好出现 1 次；append/prepend 模式可不存在）
+  new.txt   ：replace=替换后的文本 / append=按 UTF-8 字节追加到 inner 末尾 / prepend=前置到 inner 开头
 默认 asar：web_engine/src/main/resources/resfile/resources/app.asar
 已打过（new 已在文件中）→ 提示并正常退出（幂等）。
 成功后会在 asar 同目录生成 `<asar>.bak-<md5前8>` 备份：**必须立即移出 resfile**（否则会被打进 HAP）。
@@ -40,8 +42,8 @@ def main():
         ROOT, 'web_engine/src/main/resources/resfile/resources/app.asar')
     meta = json.load(open(os.path.join(pdir, 'patch.json'), encoding='utf-8'))
     mode = meta.get('mode', 'replace')
-    if mode not in ('replace', 'append'):
-        print('ERROR: unsupported mode=%r (need replace/append)' % (mode,))
+    if mode not in ('replace', 'append', 'prepend'):
+        print('ERROR: unsupported mode=%r (need replace/append/prepend)' % (mode,))
         return 1
     inner = meta['inner']
     new = open(os.path.join(pdir, meta.get('new', 'new.txt')), encoding='utf-8').read()
@@ -56,6 +58,10 @@ def main():
     if mode == 'append':
         # append：new 文本按 UTF-8 字节追加到 inner 文件末尾（old.txt 不参与）。
         new_data = data + new.encode('utf-8')
+    elif mode == 'prepend':
+        # prepend：new 文本按 UTF-8 字节前置到 inner 文件开头（old.txt 不参与）。
+        # 用于必须在原文件执行前生效的 hook（如 contextBridge.exposeInMainWorld 包装）。
+        new_data = new.encode('utf-8') + data
     else:
         old = open(os.path.join(pdir, meta.get('old', 'old.txt')), encoding='utf-8').read()
         c = text.count(old)

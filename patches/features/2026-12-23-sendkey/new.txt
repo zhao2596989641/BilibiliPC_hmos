@@ -10,3 +10,6 @@ require("electron").ipcMain.handle('window/sendKey',(r,e)=>{try{const wc=r.sende
 // （ArkTS window.getWindowProperties().id，如 611），由 ArkTS 侧通过 AbilityManager 映射成 browserN。
 // 因此这里同时返回 { eid: Electron id, wid: 系统窗口 id }，preload 优先用 wid。
 require("electron").ipcMain.handle('bpc/windowId',(e)=>{try{const w=require("electron").BrowserWindow.fromWebContents(e.sender);if(!w)return {eid:0,wid:0};let nid=0;try{if(typeof w.getWindowId==='function')nid=Number(w.getWindowId())}catch(_e1){}if(!isFinite(nid)||nid<0)nid=0;return {eid:(typeof w.id==='number')?w.id:0,wid:nid}}catch(_e){return {eid:0,wid:0}}});
+// ===== feat(bpc-log, 2026-12-23): 渲染层诊断日志 → 主进程 hilog =====
+// 供 preload 主题桥（2026-12-23-theme）上报诊断（主进程 console.log 在 hilog 中可见为 Electron 日志）。
+require("electron").ipcMain.on('bpc/log',(e,m)=>{try{console.log('[bpc-renderer] '+String(m))}catch(_e){}});
