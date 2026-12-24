@@ -305,17 +305,17 @@ export class AppWindowAdapter extends BaseAdapter {
       this.abilityManager.getProxy(id)?.updateAvoidAreaStatus(true);
     }
 
-    if (deviceInfo.sdkApiVersion >= 14) {
-      windowClass.maximize(window.MaximizePresentation.ENTER_IMMERSIVE_DISABLE_TITLE_AND_DOCK_HOVER)
-        .catch((err: BusinessError) => {
-          LogUtil.error(TAG, 'Failed to maximize the window. Cause:' + JSON.stringify(err));
-        });
-    } else {
-      windowClass.maximize(window.MaximizePresentation.ENTER_IMMERSIVE)
-        .catch((err: BusinessError) => {
-          LogUtil.error(TAG, 'Failed to maximize the window. Cause:' + JSON.stringify(err));
-        });
-    }
+    // fix(fullscreen-hover v1, 2026-12-24): 原用 ENTER_IMMERSIVE_DISABLE_TITLE_AND_DOCK_HOVER（14+），
+    // 全屏时鼠标移到屏幕上下热区**不显示**系统标题栏与 Dock 任务栏（主人实测不便）。
+    // 改为 ENTER_IMMERSIVE：全屏时鼠标悬停热区显示标题栏和 Dock 栏（旧壳 setFullScreen 同款）。
+    // 官方 window-faqs：FULL_SCREEN 自由窗口铺满屏幕默认无标题栏/dock，可用 maximize() 与
+    // setTitleAndDockHoverShown() 配置 hover 热区是否显示；两者都调时以最后调用为准。
+    windowClass.maximize(window.MaximizePresentation.ENTER_IMMERSIVE)
+      .then(() => {
+        LogUtil.info(TAG, 'Succeeded in maximizing the window (immersive, hover shows title/dock).');
+      }).catch((err: BusinessError) => {
+        LogUtil.error(TAG, 'Failed to maximize the window. Cause:' + JSON.stringify(err));
+      });
   }
 
   @LogMethod

@@ -327,7 +327,8 @@ export class WebAbility extends WebBaseAbility {
         });
       } else if (this.initStatus === WindowStatus.FULL_SCREEN &&
         data.getWindowStatus() !== window.WindowStatusType.FULL_SCREEN) {
-        data.maximize(window.MaximizePresentation.ENTER_IMMERSIVE_DISABLE_TITLE_AND_DOCK_HOVER).then(() => {
+        // fix(fullscreen-hover v1, 2026-12-24): 与 setFullscreen 一致——全屏时悬停热区显示标题栏/Dock。
+        data.maximize(window.MaximizePresentation.ENTER_IMMERSIVE).then(() => {
           LogUtil.warn(TAG,
             `[ohoswindow] Window starts fullscreen.`);
         }).catch((err: BusinessError) => {

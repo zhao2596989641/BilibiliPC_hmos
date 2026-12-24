@@ -252,8 +252,14 @@
         var signal = function () {
           if (signaled) { return; }
           signaled = true;
-          probe('splashReady');
-          bridgeLog('splashReady signaled');
+          // fix(splash-webhide v1, 2026-12-24): 延后 260ms 再通知壳层撤掉 ArkUI 覆盖层，
+          // 等网页把「首页首帧」真正提交给合成器，避免覆盖层先撤、露出上一帧网页 splash 大 logo。
+          setTimeout(function () {
+            try {
+              probe('splashReady');
+              bridgeLog('splashReady signaled');
+            } catch (eSig) {}
+          }, 260);
         };
         var attach = function () {
           try {

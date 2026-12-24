@@ -13,7 +13,7 @@ P2-1（AVSession 媒体播控）里，壳层新写的 `web_engine/src/main/ets/a
 
 | 文件 | 大小 | 作用 |
 |---|---|---|
-| `media-bridge-snippet.js` | 36,663 B（v4，2026-12-24 加 decor-theme/hide-pause） | 追加到 `main/assets/bili-preload.js` 末尾的 IIFE（`__biliMediaBridgeV2` 幂等标记，沿用 v2 名字免重复注入）；v4 状态体带 `wid`（本窗口 **OHOS 系统窗口 id**，经 `bpc/windowId` 的 `wid=BrowserWindow.getWindowId()` 取得；**未解析时保持 0，不用 eid 顶替**）与 `eid`（Electron `win.id`，仅诊断）；启动/视频挂钩/visibilitychange/focus 时重查窗口 id；用于播控卡片唤起播放窗与关窗释放 |
+| `media-bridge-snippet.js` | 37,011 B（v4，2026-12-24 加 decor-theme/hide-pause/splash 延迟） | 追加到 `main/assets/bili-preload.js` 末尾的 IIFE（`__biliMediaBridgeV2` 幂等标记，沿用 v2 名字免重复注入）；v4 状态体带 `wid`（本窗口 **OHOS 系统窗口 id**，经 `bpc/windowId` 的 `wid=BrowserWindow.getWindowId()` 取得；**未解析时保持 0，不用 eid 顶替**）与 `eid`（Electron `win.id`，仅诊断）；启动/视频挂钩/visibilitychange/focus 时重查窗口 id；用于播控卡片唤起播放窗与关窗释放 |
 | `patch.json` | 229 B | `{"mode":"append","inner":"main/assets/bili-preload.js","new":"media-bridge-snippet.js",...}` |
 | `README.md` | 本文件 | 说明与验证记录 |
 
@@ -168,3 +168,5 @@ HTTP 用共享 keep-alive Agent（`keepAliveMsecs:30000, maxSockets:4, maxFreeSo
 > 第七轮（2026-12-23 22:4x）：新增 `watchSplashReady()`（仅 index.html，DOMContentLoaded 后 MutationObserver 监听 `#bili-splash` 移除 → `probe('splashReady')`）与 `[media-bridge] preload end` 计时日志（`bpc/log`，与 theme 的 `preload start` 对账）；供主窗 ArkUI logo 覆盖层隐藏与 30s 冷启动定位。详见 `docs/sessions/2026-12-23-p2-4-theme-splash.md` §10。
 
 > 第八轮（2026-12-24 12:5x）：新增 `notifyDecorTheme()`（读 `window.__bpcThemeState()` → `/probe?event=theme-decor&main=..&player=..`，供三键配色）与 `window/willClose` 监听（仅 `player.html`，立即 `video.pause()` → `probe('hidepause','reason=willClose')`，关窗即暂停）；`preload end` 计时保留。
+
+> 第九轮（2026-12-24 19:0x）：`watchSplashReady` 在 `#bili-splash` 被移除后延后 260ms 再 `probe('splashReady')`，等网页首页首帧提交给合成器后再让壳层撤 ArkUI 覆盖层，避免露出上一帧网页大 logo。

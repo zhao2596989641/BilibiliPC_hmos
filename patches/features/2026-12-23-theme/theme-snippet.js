@@ -60,6 +60,32 @@
       } catch (eLog) {}
     }
 
+    // fix(splash-webhide v1, 2026-12-24): 隐藏网页自带的 #bili-splash 大 logo 开屏页。
+    // 背景：壳层 NodeHandleWindow 已用与 startWindow 同图的 ArkUI 覆盖层盖住整个窗口；
+    // 网页 index.html 自带的 #bili-splash（400px SVG 粉色 logo）会在主窗挂载完成、移除瞬间
+    // 被合成器当作上一帧展示一下 → 启动末尾闪一下「比覆盖层大」的粉色 logo。
+    // 这里在 preload 最早阶段注入 CSS 把它 display:none（元素仍在，MutationObserver 的移除信号不受影响），
+    // 任何过渡帧都只剩主题底色/骨架屏，不再出现网页大 logo。
+    try {
+      var _hideSplashStyleId = 'bpc-hide-web-splash';
+      var _injectHideSplash = function () {
+        try {
+          if (document.getElementById(_hideSplashStyleId)) { return; }
+          var st = document.createElement('style');
+          st.id = _hideSplashStyleId;
+          st.textContent = '#bili-splash{display:none!important}';
+          var host = document.head || document.documentElement;
+          if (host) { host.appendChild(st); }
+        } catch (eHideSplash) {}
+      };
+      _injectHideSplash();
+      try {
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', _injectHideSplash);
+        }
+      } catch (eHideSplashListen) {}
+    } catch (eHideSplash0) {}
+
     function probeDiag(text) {
       try {
         if (!httpMod) { return; }

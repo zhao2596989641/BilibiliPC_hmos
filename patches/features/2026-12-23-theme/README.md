@@ -13,7 +13,7 @@
 3. **持久化**：上游用 electron-store（加密）保存 `MainWindowTheme` / `PlayerWindowTheme`；旧壳在
    鸿蒙上实测不落盘（重启回默认 light/dark）。本地持久化仍是保险。
 
-## 做法（`theme-snippet.js`，18,161 B，prepend 到 preload 最前）
+## 做法（`theme-snippet.js`，19,561 B，prepend 到 preload 最前）
 
 用 `apply_patch.py` 的 `"mode": "prepend"`，在 `main/assets/bili-preload.js` **最前面** 注入一个
 IIFE，包装 `electron.contextBridge.exposeInMainWorld`（在 upstream 的 `biliBridgePc` hook 之后生效，
@@ -38,7 +38,7 @@ IIFE，包装 `electron.contextBridge.exposeInMainWorld`（在 upstream 的 `bil
 - **系统色运行时变化**：preload 每 1s 轮询壳层主题文件；值变化 → 重新上色 → `ipc.send('bpc/systemThemeChanged', {system})`
   → 主进程更新 `global.biliApp.configService.isSystemDarkTheme` 并 `eventsService.emitAppThemeChange('SystemTheme')`
   → 广播 `config/themeChange`，Vue `appInfoStore` 清缓存重读 `SystemTheme`，整页跟随。另有 matchMedia change 兜底。
-- **诊断**：`bpc/log`（主进程 electron-log → hilog，`[bpc-renderer] [theme] ...`）；最前面先发 `[theme] preload start` 用于慢启动计时对账（配合 media-bridge 的 `[media-bridge] preload end`）；暴露 `window.__bpcThemeState()`（主窗/播放窗生效主题）供 media-bridge 上报 `theme-decor` 给三键配色 +
+- **诊断**：`bpc/log`（主进程 electron-log → hilog，`[bpc-renderer] [theme] ...`）；最前面先发 `[theme] preload start` 用于慢启动计时对账（配合 media-bridge 的 `[media-bridge] preload end`）；暴露 `window.__bpcThemeState()`（主窗/播放窗生效主题）供 media-bridge 上报 `theme-decor` 给三键配色；注入 `<style id="bpc-hide-web-splash">#bili-splash{display:none!important}</style>` 隐藏网页开屏大 logo +
   `GET http://127.0.0.1:23333/probe?theme=...`（ArkTS `MediaSession --> probe: theme=...`，最可靠）。
   startup 诊断包含 `win/appGet/shell/file/mq/rawSys/lsMain/fileMain/lsPlayer/filePlayer`。
 
@@ -83,3 +83,5 @@ python3 patches/apply_patch.py patches/features/2026-12-23-theme
     `app/getTheme`/`config/getTheme` 返回 dark）；文件切 light 后重新上色并发送 `bpc/systemThemeChanged`。
   两个测试都把 HOME 重定向到 `/tmp` 下独立目录，不碰真实配置。
 - 备份：每次 apply_patch 生成 `<asar>.bak-*` 在 resfile 同目录，**必须立即移到 /tmp/bpc-backups/**。
+
+> 第九轮（2026-12-24 19:0x）：新增 `hide-web-splash` CSS 注入——preload 最早期把上游 `render/index.html` 的 `#bili-splash`（400px SVG 粉色大 logo）display:none，元素仍在 DOM（MutationObserver 移除信号不受影响）；解决启动末尾闪网页大 logo。

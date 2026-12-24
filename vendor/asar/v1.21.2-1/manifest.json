@@ -57,18 +57,18 @@
     "patches": [
       "patches/fixes/2026-12-23-window-replace-reload (fix(window-replace v1): main/app.js replaceWindowUrl 同 URL 改 reload())",
       "patches/features/2026-12-23-is-ohos-inject (feat(is-ohos v1): index.js app/getInitInfo IS_OHOS:!0 / platform:\"ohos\")",
-      "patches/features/2026-12-23-media-bridge (feat(media-bridge v4 + splashReady/计时 + decor-theme + hide-pause): main/assets/bili-preload.js 末尾追加 36,663 B；v4 wid 未解析保持 0；watchSplashReady；preload end 计时；theme-decor 上报；window/willClose → video.pause)",
+      "patches/features/2026-12-23-media-bridge (feat(media-bridge v4 + splashReady/计时 + decor-theme + hide-pause + splash 260ms): main/assets/bili-preload.js 末尾追加 37,011 B；v4 wid 未解析保持 0；watchSplashReady 移除后延后 260ms probe（等首页首帧）；preload end 计时；theme-decor 上报；window/willClose → video.pause)",
       "patches/features/2026-12-23-sendkey (feat(sendkey v1 + bpc/log + systemTheme + main-system-theme v4 + backgroundThrottling + quit-by-close): index.js 末尾追加 window/sendKey + bpc/windowId + bpc/log + bpc/systemTheme + bpc/systemThemeChanged；main-system-theme v4；browser-window-created → setBackgroundThrottling(false)；主窗 prependListener('close') 读 getIsQuitByCloseMain 为真则 app.quit())",
-      "patches/features/2026-12-23-theme (feat(theme-system v3 + __bpcThemeState): main/assets/bili-preload.js 最前 prepend 18,161 B；壳层 .bpc-system-theme.json 优先/轮询/广播；app/getTheme 首帧解析；setTheme 持久化；preload start 计时；暴露主窗/播放窗生效主题给三键上报)",
+      "patches/features/2026-12-23-theme (feat(theme-system v3 + __bpcThemeState + hide-web-splash CSS): main/assets/bili-preload.js 最前 prepend 19,561 B；壳层 .bpc-system-theme.json 优先/轮询/广播；app/getTheme 首帧解析；setTheme 持久化；preload start 计时；暴露主窗/播放窗生效主题；注入 #bili-splash{display:none!important} 隐藏网页开屏大 logo)",
       "patches/fixes/2026-12-24-tray-menu (feat(tray-menu v1): main/app.js 托盘菜单 4 项 → 旧壳 12 项 + 退出应用（播放/暂停、小窗、静音、首页、动态、历史记录、稍后再看、个人主页、设置、官网、退出）)",
       "patches/fixes/2026-12-24-tray-nav (feat(tray-nav v1): render/assets/index.458ec876.js goToPage 增 MinePage→MineHistory / MineWatchLaterPage→MineWatchLater / MineFavoritePage→MineFavorite / MessagePage→Message)",
       "patches/fixes/2026-12-24-close-owner (fix(close-owner v3): main/app.js 非主窗 close 先 setFullScreen(false) + 0ms 补发 window/leaveFullScreen/fullScreenChange + 1200ms close-watchdog，治 CPF 不回发 leave-full-screen 导致全屏关窗挂死)"
     ],
     "result": {
       "path": "web_engine/src/main/resources/resfile/resources/app.asar",
-      "size": 79136206,
-      "sha256": "1a3d9838a7ce6b4d505d8d1009520250ebfe627ffb8861f99ebe436ec59236c8",
-      "md5": "d5aeb2e036a855a36e9295300673cbcd",
+      "size": 79137954,
+      "sha256": "ec966b602862b8a14b0947f6c4730e085b7e5f5e7e52d277394a298d1819f97d",
+      "md5": "ed8cc848fbaaced99d34a6dc2dce3096",
       "files_changed_vs_upstream": [
         {
           "file": "index.js",
@@ -84,9 +84,9 @@
         },
         {
           "file": "main/assets/bili-preload.js",
-          "size": 90178,
-          "delta": 54824,
-          "note": "theme 18,161 B + media-bridge 36,663 B（含 splashReady / theme-decor / hide-pause / 计时）"
+          "size": 91926,
+          "delta": 56572,
+          "note": "theme 19,561 B（含 hide-web-splash CSS）+ media-bridge 37,011 B（含 splashReady 260ms 延迟 / theme-decor / hide-pause / 计时）"
         },
         {
           "file": "render/assets/index.458ec876.js",
@@ -96,6 +96,6 @@
         }
       ]
     },
-    "note": "2026-12-24 13:07：第八轮最终包（P2-4b 三键配色 / P2-4c 托盘 12 项+退出 / P2-4d 关窗即暂停 + 全屏 close-owner + quit-by-close / 首次播放窗预热 backgroundThrottling）从 ebedae32 基线重放 media-bridge → sendkey → theme → tray-menu → tray-nav → close-owner 后构建；相对上游 7,842 文件仅 4 个变化。signed HAP 310,227,330 B（sha256 f6cd50465327e72f7a1973a3bc7b38825dcf1b678ef1f20c26298076b6785c9f），HAP 内 asar md5 一致、无 .bak。中间包 13:0x：asar 79,134,088 B / md5 a78792d2… / HAP 310,229,449 B；第四轮包：asar 79,127,835 B / md5 7c86d495… / HAP 310,205,163 B（已验收通过，P2-4a 完结）；第三轮包：asar 79,123,802 B / md5 d6c80fe0… / HAP 310,193,468 B；第五轮：asar 79,115,981 B / md5 6655d44a… / HAP 310,177,596 B；第四轮：asar 79,104,304 B / md5 4d614556… / HAP 310,154,713 B。备份 /tmp/bpc-backups/：app.asar.bak-ebedae32（基线）、bak-a78792d2（13:0x 中间包）、bak-7c86d495（第四轮包）、bak-d6c80fe0（第三轮包）、bak-6655d44a（第一轮包）。"
+    "note": "2026-12-24 19:00：第九轮（开屏末尾网页大 logo：preload 注入 CSS 隐藏 #bili-splash + splashReady 延后 260ms；播放窗全屏悬停显示标题栏/Dock：setFullscreen/WebAbility 改 ENTER_IMMERSIVE）从 ebedae32 基线重放 media-bridge → sendkey → theme → tray-menu → tray-nav → close-owner 后构建；相对上游 7,842 文件仅 4 个变化。signed HAP 310,234,034 B（sha256 4ccdca5987d87d67a8981824bdee2685bdfc29d33ddb8a82ff7274937c026b05），HAP 内 asar md5 一致、无 .bak。第五轮包：asar 79,136,206 B / md5 d5aeb2e0… / HAP 310,227,330 B（已验收通过）；中间包 13:0x：asar 79,134,088 B / md5 a78792d2… / HAP 310,229,449 B；第四轮包：asar 79,127,835 B / md5 7c86d495… / HAP 310,205,163 B（已验收通过，P2-4a 完结）；第三轮包：asar 79,123,802 B / md5 d6c80fe0… / HAP 310,193,468 B；第五轮：asar 79,115,981 B / md5 6655d44a… / HAP 310,177,596 B；第四轮：asar 79,104,304 B / md5 4d614556… / HAP 310,154,713 B。备份 /tmp/bpc-backups/：app.asar.bak-ebedae32（基线）、bak-d5aeb2e0（第五轮包）、bak-a78792d2（13:0x 中间包）、bak-7c86d495（第四轮包）、bak-d6c80fe0（第三轮包）、bak-6655d44a（第一轮包）。"
   }
 }
