@@ -768,8 +768,9 @@ export class WebAbility extends WebBaseAbility {
     return mini ? 12 : 17;
   }
 
-  // feat(syswinbtn v1, 2026-12-24): 系统三键可见性（普通窗口 max/min/close 三键；小窗只留关闭 ×）。
-  // 只在状态变化时调用系统接口；main/mini 状态由 preload 探针 → AppStorage.biliMiniWid 驱动。
+  // feat(syswinbtn v2, 2026-12-24): 系统三键可见性（普通窗口 max/min/close 三键；小窗只留关闭 ×，
+  // 且关闭 × 跟随播放控件显隐——旧壳 feat(mini-ctrl v2) 同款：biliMiniCtrl=0 时三键全隐藏）。
+  // 只在状态变化时调用系统接口；main/mini/ctrl 状态由 preload 探针 → AppStorage 驱动。
   private applySystemButtons(win: window.Window, winId: string): void {
     try {
       const isPadButtonSupported: boolean = deviceInfo.deviceType === 'tablet' && deviceInfo.sdkApiVersion >= 18;
@@ -777,14 +778,25 @@ export class WebAbility extends WebBaseAbility {
         return;
       }
       const mini: boolean = this.isMiniWindow(winId);
+      let ctrlVisible: boolean = true;
+      if (mini) {
+        try {
+          const cv: number | undefined = AppStorage.get<number>('biliMiniCtrl');
+          if (cv === 0) {
+            ctrlVisible = false;
+          }
+        } catch (eCv) {
+        }
+      }
       const wantMax: boolean = !mini;
       const wantMin: boolean = !mini;
-      const stateKey: string = (wantMax ? '1' : '0') + (wantMin ? '1' : '0') + '1';
+      const wantClose: boolean = mini ? ctrlVisible : true;
+      const stateKey: string = (wantMax ? '1' : '0') + (wantMin ? '1' : '0') + (wantClose ? '1' : '0');
       if (stateKey !== this.decorBtnState) {
-        win.setWindowTitleButtonVisible(wantMax, wantMin, true);
+        win.setWindowTitleButtonVisible(wantMax, wantMin, wantClose);
         this.decorBtnState = stateKey;
         LogUtil.info(TAG, 'winbtn: max/min/close=' + stateKey + ' (win=' + winId +
-          ', mini=' + mini + ', sysId=' + this.windowSystemId + ')');
+          ', mini=' + mini + ', ctrl=' + ctrlVisible + ', sysId=' + this.windowSystemId + ')');
         try {
           const targetH: number = (winId === ConfigData.DEFAULT_WINDOW_ID) ? 75 : (mini ? 55 : 48);
           const hBefore: number = win.getWindowDecorHeight();

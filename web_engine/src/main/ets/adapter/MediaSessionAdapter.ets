@@ -1241,13 +1241,15 @@ export class MediaSessionAdapter extends BaseAdapter {
           LogUtil.warn(TAG, 'decor theme apply failed: ' + JSON.stringify(eDecor));
         }
       }
-      // feat(syswinbtn v1, 2026-12-24): 小窗模式 → 系统三键只留关闭 ×。
-      // preload 每 500ms 检测 .app_player.screen_mini / body.bili_mini，变化时
-      // GET /probe?event=miniMode&mini=0|1&wid=<系统窗口id>；这里把当前小窗的系统窗口 id
-      // 写到 AppStorage.biliMiniWid（非小窗时仅当匹配才清零），WebAbility 轮询后调
-      // setWindowTitleButtonVisible(false, false, true)。
+      // feat(syswinbtn v2, 2026-12-24): 小窗模式 + 控件显隐 → 系统三键（旧壳 feat(mini-ctrl v2) 同款）。
+      // preload 观察 .app_player 的 class（screen_mini / app_player--deactive）与 body.bili_mini，
+      // 变化时 GET /probe?event=miniMode&mini=0|1&v=0|1&wid=<系统窗口id>：
+      //   · biliMiniWid = 当前小窗的系统窗口 id（非小窗时仅当匹配才清零）；
+      //   · biliMiniCtrl = 小窗控件显隐（v=0 收起 → 关闭 × 跟随隐藏；v=1 显示 → 出现）。
+      // WebAbility 轮询后调 setWindowTitleButtonVisible(false, false, ctrlVisible)。
       if (qText.indexOf('event=miniMode') >= 0) {
         let miniVal: number = -1;
+        let visVal: number = -1;
         let widVal: number = 0;
         const mparts: string[] = qText.split('&');
         for (let mi = 0; mi < mparts.length; mi++) {
@@ -1260,6 +1262,8 @@ export class MediaSessionAdapter extends BaseAdapter {
           const mv: string = mkv.substring(meq + 1);
           if (mk === 'mini') {
             miniVal = (mv === '1') ? 1 : 0;
+          } else if (mk === 'v') {
+            visVal = (mv === '0') ? 0 : 1;
           } else if (mk === 'wid') {
             const n: number = parseInt(mv);
             widVal = Number.isNaN(n) ? 0 : n;
@@ -1268,13 +1272,17 @@ export class MediaSessionAdapter extends BaseAdapter {
         try {
           if (miniVal === 1 && widVal > 0) {
             AppStorage.setOrCreate('biliMiniWid', widVal);
+            if (visVal >= 0) {
+              AppStorage.setOrCreate('biliMiniCtrl', visVal);
+            }
           } else if (miniVal === 0 && widVal > 0) {
             const cur: number | undefined = AppStorage.get<number>('biliMiniWid');
             if (cur === widVal) {
               AppStorage.setOrCreate('biliMiniWid', 0);
+              AppStorage.setOrCreate('biliMiniCtrl', 1);
             }
           }
-          LogUtil.info(TAG, 'miniMode <- mini=' + miniVal + ' wid=' + widVal);
+          LogUtil.info(TAG, 'miniMode <- mini=' + miniVal + ' v=' + visVal + ' wid=' + widVal);
         } catch (eMini) {
           LogUtil.warn(TAG, 'miniMode apply failed: ' + JSON.stringify(eMini));
         }

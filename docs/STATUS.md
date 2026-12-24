@@ -1,6 +1,6 @@
 # STATUS · bilibili_PC 当前状态（唯一真相源）
 
-> 最后更新：**2026-12-24 20:0x**（Phase 2：第六轮（开屏大 logo + 全屏悬停）**已验收通过**；未读通知暂缓验收；**第八轮：接入系统三键（替换网页自绘三键）+ 小窗只留关闭 ×**，HAP **310,247,850 B** 待验收）
+> 最后更新：**2026-12-24 20:4x**（Phase 2：系统三键已接入；**第九轮：小窗关闭 × 跟随播放控件显隐（借鉴旧壳 mini-ctrl v2：观察 `.app_player` class → `/probe miniMode v` → `biliMiniCtrl` → 三键状态 001/000）**，HAP **310,244,383 B** 待验收）
 > 历史：**2026-12-23 17:4x**（P2-1 第三轮验收：窗口 id 映射生效前 preload 在预热窗拿不到 `getWindowId()` 而回退到 Electron id=2，`bpcTargetWindow=browser2` 不存在 → 系统新建 Ability 并弹出残留实例键 `browser4` → 重复窗口 id → **最小化点卡片闪退**。第四轮修复：wid 未解析保持 0（不再用 eid 顶替）+ 视频挂钩/可见/聚焦时重查 + ArkTS 与 onAcceptWant 双重校验目标窗口必须存在/活跃；新包 **待验收**）
 > 修改规则：动过工程/版本/决策后立即更新本文件；过程细节放 `sessions/`。
 
@@ -28,7 +28,7 @@
 | 签名 | 已配置（主人 2026-12-22 在 DevEco 自动签名，写回 `build-profile.json5` 的 signingConfigs；材料在 `~/.ohos/config/default_bilibili_PC*.{p12,p7b,cer}`，不入库） |
 | 签名构建 | `electron-default-signed.hap` 220,399,091 B（sha256 `6685aae3…`）；`hap-sign-tool verify-app` → `hap verify successed!`；profile: debug / bundle-name `com.lyldeer.bilibiliPC` |
 | 设备验证 | Phase 0：✅ 默认 app 启动/加载网页正常。Phase 1（v1.21.2-1 asar）：✅ 启动/登录（修复后立即刷新）/首页/播放/全屏/小窗。Phase 2：P2-0 `feat(is-ohos v1)` 回归通过（2026-12-23）；P2-1 第一轮：标题/进度/控制/hover/回归通过；第二轮：封面通过，最小化点卡片拉主窗、关播放窗未释放播控；第三轮：最小化点卡片**闪退**；第四轮：修复后**主人验收通过**（最小化点卡片唤起播放窗、关播放窗释放播控均 OK）✅；P2-4 主题/开屏第一轮：启动页深色 ✅、跟随系统 ❌、视频页启动页 logo ❌（第二轮已修待验收）；P2-4 主题/开屏第二轮：系统深浅色跟随 ✅；视频页启动页 logo 仍在 ❌（第三轮改为 OPTIONAL_SHOW 待验收）；P2-4 主题/开屏第三轮：系统深浅色跟随 ✅；播放页应用图标启动页仍在 ❌；开屏序列怪/偶发 30s 冷启动 → 第四轮修复待验收；P2-4 主题/开屏第四轮：✅ 主人 12-24 12:48 验收通过；P2-4b/c/d 第五轮待验收 |
-| 当前构建（第八轮：系统三键 + 小窗只留关闭，待验收） | resfile `app.asar` = 上游 v1.21.2-1 + `fix(window-replace v1)` + `feat(is-ohos v1)` + `feat(media-bridge v4 + splashReady/计时 + decor-theme + hide-pause + splash 260ms + unread-notify + syswinbtn)` + `feat(sendkey + bpc/log + systemTheme + main-system-theme v4 + backgroundThrottling + quit-by-close)` + `feat(theme-system v3 + __bpcThemeState + hide-web-splash CSS)` + `feat(tray-menu v1)` + `feat(tray-nav v1)` + `fix(close-owner v3)`；相对上游 **4 个文件**变化（index.js 3,142,644 B / main/app.js 962,686 B / preload 96,510 B / render/assets/index.458ec876.js 533,931 B）；md5 `fa7e23ddc326bb13caf94beeab1e0116` / sha256 `6c3087567f303d4f8ba274bf96e38a04e69a06855bbcc57642c4da9ea8fa2f5a` / 79,142,538 B；signed HAP **310,247,850 B（sha256 `517c26bf1d892e8303094524dd25cbc62d1aaee4c9f01e96dfe6cefda4a01205`）**；壳层同轮：`WebAbility` 系统三键接入（`applySystemButtons` + `decorHeight` 75/48/55 + 三键几何 margin 32/17/12、间距 10）、`AppWindowAdapter.setUseNativeFrame` 不再隐藏三键、`MediaSessionAdapter` `/probe miniMode`、preload `injectWinBtnHideCss` + `reportMiniMode`；备份 `/tmp/bpc-backups/`（`ebedae32` 基线、`2a138f7f` 第七轮包、`ed8cc848` 第六轮包、`d5aeb2e0` 第五轮包）；详见 `docs/sessions/2026-12-24-p2-4bcd-tray.md` §9 与 `vendor/asar/v1.21.2-1/manifest.json` |
+| 当前构建（第九轮：系统三键 + 小窗关闭跟随控件，待验收） | resfile `app.asar` = 上游 v1.21.2-1 + `fix(window-replace v1)` + `feat(is-ohos v1)` + `feat(media-bridge v4 + splashReady/计时 + decor-theme + hide-pause + splash 260ms + unread-notify + syswinbtn v2)` + `feat(sendkey + bpc/log + systemTheme + main-system-theme v4 + backgroundThrottling + quit-by-close)` + `feat(theme-system v3 + __bpcThemeState + hide-web-splash CSS)` + `feat(tray-menu v1)` + `feat(tray-nav v1)` + `fix(close-owner v3)`；相对上游 **4 个文件**变化（index.js 3,142,644 B / main/app.js 962,686 B / preload 98,597 B / render/assets/index.458ec876.js 533,931 B）；md5 `1abce4724436cd26e631d40ffb00b319` / sha256 `c3ed77fbaa9f4d5d00a4d8c7d1ae0a84117dd9da432523941530e6351c4c17fc` / 79,144,625 B；signed HAP **310,244,383 B（sha256 `abedba8e1c78d0eb4d6cf86909aebeea52c92a0bfceb037639f1f82479cb2001`）**；壳层同轮：`WebAbility.applySystemButtons` 读 `biliMiniCtrl`（小窗控件收起→三键全隐 000，显示→仅关闭 001）、`MediaSessionAdapter` 解析 `miniMode` 的 `v`、preload MutationObserver 观察 `.app_player`/`body` class；备份 `/tmp/bpc-backups/`（`ebedae32` 基线、`fa7e23dd` 第八轮包、`2a138f7f` 第七轮包、`ed8cc848` 第六轮包、`d5aeb2e0` 第五轮包）；详见 `docs/sessions/2026-12-24-p2-4bcd-tray.md` §9、§10 与 `vendor/asar/v1.21.2-1/manifest.json` |
 | git | 本地 `main` 已推送远端 `gitcode`：`git@gitcode.com:zhao2596989641/BilibiliPC_hmos.git` |
 | 旧仓库 | `../bilibili-electron-HarmonyOS`（根迁移提交 `c3b0b5a`，已推 gitcode；旧内容完整保留） |
 
@@ -58,7 +58,7 @@
 - [x] **P2-4 主题/开屏 第四轮验收（2026-12-24 12:48 主人）**：**通过**——「看起来没什么大问题了」；播放页不再有粉色应用图标、开屏序列/白闪修复通过。P2-4a 完结。
 - [x] **第五轮验收（2026-12-24 18:56 主人）**：通过——「看起来没啥大问题」（三键/托盘/关窗/预热包整体验收通过）。
 - [x] **第六轮验收（2026-12-24 19:53 主人）**：开屏末尾大 logo、全屏悬停标题栏/任务栏 **通过**；未读系统通知暂缓验收（没人发消息）。
-- [ ] **待验收第八轮（2026-12-24 20:0x）**：① 主窗/播放窗右上角接入**系统三键**（替换网页自绘三键，位置与现在一致、无额外避让改动）；② 小窗只保留关闭 ×，最大化/最小化隐藏；③ 三键颜色跟随应用内主题；④ 回归：开屏、全屏悬停、托盘、关窗、播控。当前 HAP **310,247,850 B**（asar md5 `ff025092…` / sha256 `bfefe299…` / 79,142,538 B）。
+- [ ] **待验收第九轮（2026-12-24 20:4x）**：① 系统三键（主窗/播放窗，位置同原网页三键）；② 小窗只保留关闭 ×，且**关闭 × 跟随播放控件显隐**（控件收起隐藏、出现显示）；③ 三键颜色跟随应用内主题；④ 回归：开屏、全屏悬停、托盘、关窗、播控。当前 HAP **310,244,383 B**（asar md5 `1abce472…` / sha256 `c3ed77fb…` / 79,144,625 B）。
 - 安装命令（同签名覆盖安装即可）：
   ```bash
   hdc install -r "/storage/Users/currentUser/Documents/codes/bilibili_hmos/codes/bilibili_PC/electron/build/default/outputs/default/electron-default-signed.hap"

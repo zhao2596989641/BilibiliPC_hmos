@@ -362,26 +362,65 @@
       } catch (eWb) {}
     }
 
-    // feat(syswinbtn v1, 2026-12-24): 小窗模式检测 → 壳层系统三键只留关闭 ×。
-    // 两个小窗入口：播放窗 .app_player.screen_mini；主窗小窗模式 body.bili_mini。
-    // 变化时 GET /probe?event=miniMode&mini=0|1&wid=<本窗口系统窗口 id>；HWID 未解析时先发 wid=0，
-    // 解析后（applyWindowId）会强制重发一次。
-    var lastMiniSent = -1;
-    function isMiniNow() {
+    // feat(syswinbtn v2, 2026-12-24): 小窗模式 + 控件显隐检测 → 壳层系统三键：
+    //   · 小窗（.app_player.screen_mini 或主窗 body.bili_mini）：只留关闭 ×；
+    //   · 小窗控件收起（.app_player--deactive，B 站自己按 2s 无操作切）→ 关闭 × 跟随隐藏；
+    //     控件出现（--active）→ 关闭 × 跟随出现（旧壳 feat(mini-ctrl v2) 同款做法：
+    //     直接观察 .app_player 的 class，与播放控件完全同步，不靠轮询猜）。
+    // 变化时 GET /probe?event=miniMode&mini=0|1&v=0|1&wid=<本窗口系统窗口 id>；
+    // HWID 未解析时先发 wid=0，解析后（applyWindowId）会强制重发一次。
+    var lastCtrlSig = '';
+    function readCtrlState() {
+      var mini = 0;
+      var vis = 1;
       try {
-        if (document.querySelector('.app_player.screen_mini')) { return true; }
-        if (document.body && document.body.classList && document.body.classList.contains('bili_mini')) { return true; }
-      } catch (eMn) {}
-      return false;
+        var el = document.querySelector('.app_player');
+        if (el && el.classList) {
+          if (el.classList.contains('screen_mini')) { mini = 1; }
+          if (el.classList.contains('app_player--deactive')) { vis = 0; }
+        }
+        if (document.body && document.body.classList && document.body.classList.contains('bili_mini')) { mini = 1; }
+      } catch (eRc) {}
+      return { mini: mini, vis: vis };
     }
     function reportMiniMode(force) {
       try {
-        var m = isMiniNow() ? 1 : 0;
-        if (!force && m === lastMiniSent) { return; }
-        lastMiniSent = m;
-        probe('miniMode', 'mini=' + m + '&wid=' + HWID);
+        var st = readCtrlState();
+        var sig = st.mini + ':' + st.vis;
+        if (!force && sig === lastCtrlSig) { return; }
+        lastCtrlSig = sig;
+        probe('miniMode', 'mini=' + st.mini + '&v=' + st.vis + '&wid=' + HWID);
       } catch (eMm) {}
     }
+    // 与播放控件同步：观察 .app_player 与 body 的 class 变化（节点重建时重挂 + 1s 对账兜底）。
+    try {
+      var _ctrlEl = null, _ctrlMo = null, _bodyMo = null;
+      var _ctrlBind = function () {
+        try {
+          if (!_ctrlEl || !_ctrlEl.isConnected) { _ctrlEl = document.querySelector('.app_player'); }
+          if (_ctrlEl && window.MutationObserver) {
+            if (_ctrlMo) { try { _ctrlMo.disconnect(); } catch (eD0) {} }
+            _ctrlMo = new MutationObserver(function () { try { reportMiniMode(false); } catch (eM0) {} });
+            _ctrlMo.observe(_ctrlEl, { attributes: true, attributeFilter: ['class'] });
+          }
+          if (!_bodyMo && document.body && window.MutationObserver) {
+            _bodyMo = new MutationObserver(function () { try { reportMiniMode(false); } catch (eM1) {} });
+            _bodyMo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+          }
+          lastCtrlSig = '';
+          reportMiniMode(false);
+        } catch (eCb) {}
+      };
+      _ctrlBind();
+      setTimeout(_ctrlBind, 1200);
+      setTimeout(_ctrlBind, 3000);
+      setInterval(function () {
+        try {
+          if (!_ctrlEl || !_ctrlEl.isConnected || !_bodyMo) { _ctrlBind(); } else { reportMiniMode(false); }
+        } catch (ePoll) {}
+      }, 1000);
+      window.addEventListener('hashchange', function () { _ctrlMo = null; _ctrlEl = null; setTimeout(_ctrlBind, 400); });
+    } catch (eMC) {}
 
     // feat(decor-theme v1, 2026-12-24): 系统三键颜色跟随应用内主题。
     // 主题桥暴露 window.__bpcThemeState() → 这里把「主窗/播放窗是否深色」上报给 ArkTS
@@ -913,13 +952,13 @@
       if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', function () {
           try { injectWinBtnHideCss(); } catch (eWb1) {}
+          try { _ctrlBind(); } catch (eCb1) {}
           try { reportMiniMode(true); } catch (eMm1) {}
         });
       }
     } catch (eDcl) {}
     setInterval(function () {
       try { injectWinBtnHideCss(); } catch (eWb2) {}
-      try { reportMiniMode(false); } catch (eMm2) {}
     }, 500);
     var tick = 0;
     setInterval(function () {
