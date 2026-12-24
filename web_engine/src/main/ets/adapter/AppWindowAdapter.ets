@@ -540,7 +540,12 @@ export class AppWindowAdapter extends BaseAdapter {
     try {
       windowClass?.setWindowDecorVisible(useNativeFrame);
       if (!this.ctxAdapter.isPadNormalModel()) {
-        windowClass?.setWindowTitleButtonVisible(useNativeFrame, useNativeFrame, useNativeFrame);
+        // fix(syswinbtn v1, 2026-12-24): 系统三键接入后，Electron 无边框窗口（useNativeFrame=false）
+        // 不再隐藏系统三键——可见性由 WebAbility.applySystemButtons 统一管理
+        // （普通窗口 max/min/close 三键；播放窗小窗只留关闭 ×）。
+        if (useNativeFrame) {
+          windowClass?.setWindowTitleButtonVisible(true, true, true);
+        }
         windowClass?.setWindowTitleMoveEnabled(useNativeFrame);
       } else {
         LogUtil.info(TAG, 'tablet free multi-window model is disabled');

@@ -48,6 +48,12 @@ export class WebAbility extends WebBaseAbility {
   // feat(decor-theme v1, 2026-12-24): 系统三键颜色跟随应用内主题（旧壳同款）
   private decorDark: number = -1;
   private decorTimer: number = -1;
+  // feat(syswinbtn v1, 2026-12-24): 系统三键接入（替换网页自绘三键）
+  // decorStyleSig = 颜色+按钮几何签名；decorBtnState = 可见性状态（max/min/close 三位）；
+  // windowSystemId = 本窗口 OHOS 系统窗口 id（与 preload 上报的小窗 wid 对账）。
+  private decorStyleSig: string = '';
+  private decorBtnState: string = '';
+  private windowSystemId: number = 0;
 
   onConfigurationUpdate(config: Configuration) {
     if (config.colorMode !== undefined) {
@@ -401,16 +407,36 @@ export class WebAbility extends WebBaseAbility {
       // feat(decor-theme v1, 2026-12-24): 系统三键颜色跟随应用内主题。
       // 主题桥上报 → MediaSessionAdapter 写 AppStorage.biliDecorMainDark/biliDecorPlayerDark；
       // 这里先按系统色兜底，随后定时轮询 AppStorage 重设 setDecorButtonStyle。
+      // feat(syswinbtn v1, 2026-12-24): 同时接入系统三键（替换网页自绘三键）：
+      //   · 主窗/播放窗普通状态：最大化/最小化/关闭 三键全显示；
+      //   · 小窗模式（preload 探针 miniMode 上报的 biliMiniWid 与本窗口系统 id 一致）：只留关闭 ×；
+      //   · 三键几何对齐当前网页按钮：间距 10vp；距右 主窗 32 / 播放窗 17 / 小窗 12；
+      //   · decorHeight 主窗 75 / 其余 48（小窗 55），让系统按钮垂直居中于现有头部。
+      const decorWinId: string = this.xcomponentId ? this.xcomponentId : ConfigData.DEFAULT_WINDOW_ID;
       try {
-        const decorWinId: string = this.xcomponentId ? this.xcomponentId : ConfigData.DEFAULT_WINDOW_ID;
+        this.windowSystemId = window.getWindowProperties().id;
+      } catch (eWinId) {
+        this.windowSystemId = 0;
+      }
+      try {
+        const targetDecorH: number = (decorWinId === ConfigData.DEFAULT_WINDOW_ID) ? 75 : 48;
+        const hBefore: number = window.getWindowDecorHeight();
+        window.setWindowDecorHeight(targetDecorH);
+        LogUtil.info(TAG, 'winbtn: decorHeight ' + hBefore + ' -> ' + targetDecorH + ' (win=' + decorWinId + ')');
+      } catch (eDecorH) {
+        LogUtil.warn(TAG, 'winbtn: setWindowDecorHeight failed: ' + JSON.stringify(eDecorH));
+      }
+      this.applySystemButtons(window, decorWinId);
+      try {
         this.applyDecorButtonColor(window, decorWinId);
         if (this.decorTimer >= 0) {
           clearInterval(this.decorTimer);
         }
-        const decorInterval: number = (decorWinId === ConfigData.DEFAULT_WINDOW_ID) ? 1000 : 500;
+        const decorInterval: number = (decorWinId === ConfigData.DEFAULT_WINDOW_ID) ? 500 : 200;
         this.decorTimer = setInterval(() => {
           try {
             this.applyDecorButtonColor(window, decorWinId);
+            this.applySystemButtons(window, decorWinId);
           } catch (eDecorTick) {
           }
         }, decorInterval);
@@ -433,7 +459,7 @@ export class WebAbility extends WebBaseAbility {
       }
 
       if (this.contextAdapter?.isPadNormalModel() === false) {
-        window.setWindowTitleButtonVisible(this.maximizable, this.minimizable, this.closable);
+        // feat(syswinbtn v1, 2026-12-24): 系统三键可见性统一由 applySystemButtons 管理（上面已调用）。
         try {
           window.setWindowTitleMoveEnabled(!this.hideTitleBar);
           windowStage.setWindowModal(this.isModal);
@@ -455,9 +481,7 @@ export class WebAbility extends WebBaseAbility {
             width: vp2px(titleButtonRect.width),
             height: vp2px(titleButtonRect.height)
           };
-          if ((!this.maximizable && !this.minimizable && !this.closable) || !this.hideTitleBar) {
-            rect = { right: 0, top: 0, width: 0, height: 0 };
-          }
+          // feat(syswinbtn v1, 2026-12-24): 系统三键已显示，始终上报真实三键矩形。
           this.nativeContext.OnCaptionButtonRectChange(this.xcomponentId, rect);
         });
       } catch (exception) {
@@ -722,7 +746,60 @@ export class WebAbility extends WebBaseAbility {
     return false;
   }
 
-  // feat(decor-theme v1, 2026-12-24): 应用三键颜色。
+  // feat(syswinbtn v1, 2026-12-24): 小窗模式判据——preload 探针上报的 biliMiniWid 与本窗口系统 id 一致。
+  private isMiniWindow(winId: string): boolean {
+    try {
+      if (this.windowSystemId <= 0) {
+        return false;
+      }
+      const miniWid: number | undefined = AppStorage.get<number>('biliMiniWid');
+      return miniWid !== undefined && miniWid === this.windowSystemId;
+    } catch (eMini) {
+      return false;
+    }
+  }
+
+  // 三键关闭按钮距窗口右边：对齐当前网页三键的位置（主窗 40 内边距-8 负边距=32；
+  // 播放窗 12 内边距+5 mr_xs=17；小窗拖条 margin-right 12）。
+  private decorRightMargin(winId: string, mini: boolean): number {
+    if (winId === ConfigData.DEFAULT_WINDOW_ID) {
+      return 32;
+    }
+    return mini ? 12 : 17;
+  }
+
+  // feat(syswinbtn v1, 2026-12-24): 系统三键可见性（普通窗口 max/min/close 三键；小窗只留关闭 ×）。
+  // 只在状态变化时调用系统接口；main/mini 状态由 preload 探针 → AppStorage.biliMiniWid 驱动。
+  private applySystemButtons(win: window.Window, winId: string): void {
+    try {
+      const isPadButtonSupported: boolean = deviceInfo.deviceType === 'tablet' && deviceInfo.sdkApiVersion >= 18;
+      if (deviceInfo.deviceType !== '2in1' && !isPadButtonSupported) {
+        return;
+      }
+      const mini: boolean = this.isMiniWindow(winId);
+      const wantMax: boolean = !mini;
+      const wantMin: boolean = !mini;
+      const stateKey: string = (wantMax ? '1' : '0') + (wantMin ? '1' : '0') + '1';
+      if (stateKey !== this.decorBtnState) {
+        win.setWindowTitleButtonVisible(wantMax, wantMin, true);
+        this.decorBtnState = stateKey;
+        LogUtil.info(TAG, 'winbtn: max/min/close=' + stateKey + ' (win=' + winId +
+          ', mini=' + mini + ', sysId=' + this.windowSystemId + ')');
+        try {
+          const targetH: number = (winId === ConfigData.DEFAULT_WINDOW_ID) ? 75 : (mini ? 55 : 48);
+          const hBefore: number = win.getWindowDecorHeight();
+          win.setWindowDecorHeight(targetH);
+          LogUtil.info(TAG, 'winbtn: decorHeight ' + hBefore + ' -> ' + targetH + ' (win=' + winId + ')');
+        } catch (eH) {
+          LogUtil.warn(TAG, 'winbtn: setWindowDecorHeight failed: ' + JSON.stringify(eH));
+        }
+      }
+    } catch (exception) {
+      LogUtil.warn(TAG, 'winbtn: setWindowTitleButtonVisible failed: ' + JSON.stringify(exception));
+    }
+  }
+
+  // feat(decor-theme v1, 2026-12-24): 应用三键颜色 + 几何（间距 10、距右按窗口/小窗）。
   // 优先级：AppStorage 里网页上报的值 > 系统深浅色。只在值变化时调用系统接口。
   private applyDecorButtonColor(win: window.Window, winId: string): void {
     try {
@@ -744,16 +821,23 @@ export class WebAbility extends WebBaseAbility {
         // 网页还没上报（启动早期 / 媒体桥没起来）→ 退回系统色，至少不会全白
         dark = this.needDarkMode() ? 1 : 0;
       }
-      if (dark === this.decorDark) {
+      const mini: boolean = this.isMiniWindow(winId);
+      const rightMargin: number = this.decorRightMargin(winId, mini);
+      const styleSig: string = dark + '|' + rightMargin;
+      if (styleSig === this.decorStyleSig) {
         return;
       }
       const buttonStyle: window.DecorButtonStyle = {
         colorMode: (dark === 1) ? ConfigurationConstant.ColorMode.COLOR_MODE_DARK :
-          ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT
+          ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT,
+        spacingBetweenButtons: 10,
+        closeButtonRightMargin: rightMargin
       };
       win.setDecorButtonStyle(buttonStyle);
+      this.decorStyleSig = styleSig;
       this.decorDark = dark;
-      LogUtil.info(TAG, 'decor button -> ' + (dark === 1 ? 'dark' : 'light') + ' (win=' + winId + ')');
+      LogUtil.info(TAG, 'decor button -> ' + (dark === 1 ? 'dark' : 'light') +
+        ' margin=' + rightMargin + ' (win=' + winId + ', mini=' + mini + ')');
     } catch (exception) {
       LogUtil.warn(TAG, 'setDecorButtonStyle failed: ' + JSON.stringify(exception));
     }

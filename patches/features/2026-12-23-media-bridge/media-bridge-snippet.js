@@ -179,6 +179,8 @@
           bridgeLog('window id ' + WID + ' (ohos=' + nid + ', electron=' + EID + ')');
           try { report(true); } catch (eRep0) {}
         }
+        // feat(syswinbtn v1): HWID 解析后强制重发小窗状态（此前可能以 wid=0 发出被壳层忽略）
+        try { reportMiniMode(true); } catch (eMmId) {}
       }
     }
 
@@ -335,6 +337,52 @@
         });
       }
     } catch (eHP0) {}
+
+    // feat(syswinbtn v1, 2026-12-24): 隐藏网页自绘的三键（保留占位、不改间距；系统三键由壳层开启）。
+    // 只做 visibility:hidden，不动任何 margin/width/占位元素。
+    //   · 主窗 index.html      → .app_header--right-btns（三键容器）+ .app_header--right-divider
+    //   · 播放窗 player.html   → .right-window-btns（三键容器）+ .app_player--header-right .right-divider
+    //   · 播放窗小窗拖条       → .app_video--dragbar-right .ico_close（系统只留关闭 ×，网页关闭图标隐藏）
+    //   · universal.html       → .min-window-btn/.max-window-btn/.close-window-btn + 分隔线
+    function injectWinBtnHideCss() {
+      try {
+        if (document.getElementById('bpc-hide-web-winbtn')) { return; }
+        var css = '' +
+          '.app_header--right-btns{visibility:hidden!important}' +
+          '.app_header--right-divider{visibility:hidden!important}' +
+          '.right-window-btns{visibility:hidden!important}' +
+          '.app_player--header-right .right-divider{visibility:hidden!important}' +
+          '.app_video--dragbar-right .ico_close{visibility:hidden!important}' +
+          '.min-window-btn,.max-window-btn,.close-window-btn{visibility:hidden!important}' +
+          '.right-divider[data-v-2921c215]{visibility:hidden!important}';
+        var st = document.createElement('style');
+        st.id = 'bpc-hide-web-winbtn';
+        st.textContent = css;
+        var host = document.head || document.documentElement;
+        if (host) { host.appendChild(st); }
+      } catch (eWb) {}
+    }
+
+    // feat(syswinbtn v1, 2026-12-24): 小窗模式检测 → 壳层系统三键只留关闭 ×。
+    // 两个小窗入口：播放窗 .app_player.screen_mini；主窗小窗模式 body.bili_mini。
+    // 变化时 GET /probe?event=miniMode&mini=0|1&wid=<本窗口系统窗口 id>；HWID 未解析时先发 wid=0，
+    // 解析后（applyWindowId）会强制重发一次。
+    var lastMiniSent = -1;
+    function isMiniNow() {
+      try {
+        if (document.querySelector('.app_player.screen_mini')) { return true; }
+        if (document.body && document.body.classList && document.body.classList.contains('bili_mini')) { return true; }
+      } catch (eMn) {}
+      return false;
+    }
+    function reportMiniMode(force) {
+      try {
+        var m = isMiniNow() ? 1 : 0;
+        if (!force && m === lastMiniSent) { return; }
+        lastMiniSent = m;
+        probe('miniMode', 'mini=' + m + '&wid=' + HWID);
+      } catch (eMm) {}
+    }
 
     // feat(decor-theme v1, 2026-12-24): 系统三键颜色跟随应用内主题。
     // 主题桥暴露 window.__bpcThemeState() → 这里把「主窗/播放窗是否深色」上报给 ArkTS
@@ -852,6 +900,8 @@
     // 端口发现结果（和 ArkTS 的 listening / persisted 日志对账）。
     probe('bridgeport', 'src=' + PORT_INFO.src + '&port=' + PORT_INFO.port + '&aidx=' + PORT_INFO.idx);
     try { watchSplashReady(); } catch (eWatch0) {}
+    try { injectWinBtnHideCss(); } catch (eWb0) {}
+    try { reportMiniMode(true); } catch (eMm0) {}
     try { notifyDecorTheme(); } catch (eDecor0) {}
     try { checkUnread(); } catch (eUnread0) {}
     tryHello();
@@ -860,6 +910,18 @@
       if (helloOk || helloTries >= 20) { clearInterval(helloTimer); }
     }, 1000);
     try { ensureHook(); } catch (eHook0) {}
+    try {
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () {
+          try { injectWinBtnHideCss(); } catch (eWb1) {}
+          try { reportMiniMode(true); } catch (eMm1) {}
+        });
+      }
+    } catch (eDcl) {}
+    setInterval(function () {
+      try { injectWinBtnHideCss(); } catch (eWb2) {}
+      try { reportMiniMode(false); } catch (eMm2) {}
+    }, 500);
     var tick = 0;
     setInterval(function () {
       tick += 1;

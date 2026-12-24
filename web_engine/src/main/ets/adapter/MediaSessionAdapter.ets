@@ -1241,6 +1241,44 @@ export class MediaSessionAdapter extends BaseAdapter {
           LogUtil.warn(TAG, 'decor theme apply failed: ' + JSON.stringify(eDecor));
         }
       }
+      // feat(syswinbtn v1, 2026-12-24): 小窗模式 → 系统三键只留关闭 ×。
+      // preload 每 500ms 检测 .app_player.screen_mini / body.bili_mini，变化时
+      // GET /probe?event=miniMode&mini=0|1&wid=<系统窗口id>；这里把当前小窗的系统窗口 id
+      // 写到 AppStorage.biliMiniWid（非小窗时仅当匹配才清零），WebAbility 轮询后调
+      // setWindowTitleButtonVisible(false, false, true)。
+      if (qText.indexOf('event=miniMode') >= 0) {
+        let miniVal: number = -1;
+        let widVal: number = 0;
+        const mparts: string[] = qText.split('&');
+        for (let mi = 0; mi < mparts.length; mi++) {
+          const mkv: string = mparts[mi];
+          const meq: number = mkv.indexOf('=');
+          if (meq < 0) {
+            continue;
+          }
+          const mk: string = mkv.substring(0, meq);
+          const mv: string = mkv.substring(meq + 1);
+          if (mk === 'mini') {
+            miniVal = (mv === '1') ? 1 : 0;
+          } else if (mk === 'wid') {
+            const n: number = parseInt(mv);
+            widVal = Number.isNaN(n) ? 0 : n;
+          }
+        }
+        try {
+          if (miniVal === 1 && widVal > 0) {
+            AppStorage.setOrCreate('biliMiniWid', widVal);
+          } else if (miniVal === 0 && widVal > 0) {
+            const cur: number | undefined = AppStorage.get<number>('biliMiniWid');
+            if (cur === widVal) {
+              AppStorage.setOrCreate('biliMiniWid', 0);
+            }
+          }
+          LogUtil.info(TAG, 'miniMode <- mini=' + miniVal + ' wid=' + widVal);
+        } catch (eMini) {
+          LogUtil.warn(TAG, 'miniMode apply failed: ' + JSON.stringify(eMini));
+        }
+      }
       this.respond(cid, st.client, 200, '{"ok":true}', closeRequested);
     } else if (method === 'GET' && path.startsWith('/media/commands')) {
       // 目标化命令响应——附活跃实例 id + 长轮询
