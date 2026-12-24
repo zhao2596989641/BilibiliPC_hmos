@@ -1,6 +1,6 @@
 # STATUS · bilibili_PC 当前状态（唯一真相源）
 
-> 最后更新：**2026-12-24 22:3x**（Phase 2：**第十三轮直播页首次点击不出窗口修复**——根因 CPF v40 ArkTS 窗口延迟到 show() 才创建，上游直播窗 show:false 且等 ready-to-show → 死锁；app.js 新增 `live-show`/`player-show` 两个补丁建窗后立即 show；HAP **310,496,259 B** 待验收）
+> 最后更新：**2026-12-24 22:4x**（Phase 2：**第十四轮托盘图标换旧壳高清单色版 + 托盘菜单去掉「退出应用」**；第十三轮直播窗首点不出窗口已验收通过（直播/碰一碰正常）；HAP **310,514,013 B** 待验收）
 > 历史：**2026-12-23 17:4x**（P2-1 第三轮验收：窗口 id 映射生效前 preload 在预热窗拿不到 `getWindowId()` 而回退到 Electron id=2，`bpcTargetWindow=browser2` 不存在 → 系统新建 Ability 并弹出残留实例键 `browser4` → 重复窗口 id → **最小化点卡片闪退**。第四轮修复：wid 未解析保持 0（不再用 eid 顶替）+ 视频挂钩/可见/聚焦时重查 + ArkTS 与 onAcceptWant 双重校验目标窗口必须存在/活跃；新包 **待验收**）
 > 修改规则：动过工程/版本/决策后立即更新本文件；过程细节放 `sessions/`。
 
@@ -28,7 +28,7 @@
 | 签名 | 已配置（主人 2026-12-22 在 DevEco 自动签名，写回 `build-profile.json5` 的 signingConfigs；材料在 `~/.ohos/config/default_bilibili_PC*.{p12,p7b,cer}`，不入库） |
 | 签名构建 | `electron-default-signed.hap` 220,399,091 B（sha256 `6685aae3…`）；`hap-sign-tool verify-app` → `hap verify successed!`；profile: debug / bundle-name `com.lyldeer.bilibiliPC` |
 | 设备验证 | Phase 0：✅ 默认 app 启动/加载网页正常。Phase 1（v1.21.2-1 asar）：✅ 启动/登录（修复后立即刷新）/首页/播放/全屏/小窗。Phase 2：P2-0 `feat(is-ohos v1)` 回归通过（2026-12-23）；P2-1 第一轮：标题/进度/控制/hover/回归通过；第二轮：封面通过，最小化点卡片拉主窗、关播放窗未释放播控；第三轮：最小化点卡片**闪退**；第四轮：修复后**主人验收通过**（最小化点卡片唤起播放窗、关播放窗释放播控均 OK）✅；P2-4 主题/开屏第一轮：启动页深色 ✅、跟随系统 ❌、视频页启动页 logo ❌（第二轮已修待验收）；P2-4 主题/开屏第二轮：系统深浅色跟随 ✅；视频页启动页 logo 仍在 ❌（第三轮改为 OPTIONAL_SHOW 待验收）；P2-4 主题/开屏第三轮：系统深浅色跟随 ✅；播放页应用图标启动页仍在 ❌；开屏序列怪/偶发 30s 冷启动 → 第四轮修复待验收；P2-4 主题/开屏第四轮：✅ 主人 12-24 12:48 验收通过；P2-4b/c/d 第五轮待验收 |
-| 当前构建（第十三轮：直播窗首次点击不出窗口修复，待验收） | resfile `app.asar` = 上游 v1.21.2-1 + `fix(window-replace v1)` + `feat(is-ohos v1)` + `feat(media-bridge v7: splashReady/计时/decor-theme/hide-pause/unread-notify/syswinbtn v2/adblock v4/share-card pageTick)` + `feat(sendkey + bpc/log + systemTheme + main-system-theme v4 + backgroundThrottling + quit-by-close)` + `feat(theme-system v3 + __bpcThemeState + hide-web-splash CSS)` + `feat(tray-menu v1)` + `feat(tray-nav v1)` + `fix(close-owner v3)` + `feat(download-notify v2)` + `fix(live-show v1)` + `fix(player-show v1)`；相对上游 **4 个文件**变化（index.js 3,142,644 B / main/app.js 965,480 B / preload 128,741 B / render/assets/index.458ec876.js 533,931 B）；md5 `2e80f4f94de638d006b01bd72d95a773` / sha256 `5de4a8df38ec2b23b8336eda76a09d09336f1ae5177975719c26739b6a0554c3` / 79,177,567 B；signed HAP **310,496,259 B（sha256 `971fcbaf11d9bf8d41efb21d66b00423cda8ce49ce26b13eff2e35b3cf635580`）**；壳层同轮无改动；备份 `/tmp/bpc-backups/`（`ebedae32` 基线、`95ca9223` 第十二轮包、`0a710bd7` 第十一轮包） |
+| 当前构建（第十四轮：托盘高清单色图标 + 托盘菜单去「退出应用」，待验收） | resfile `app.asar` = 上游 v1.21.2-1 + `fix(window-replace v1)` + `feat(is-ohos v1)` + `feat(media-bridge v7: splashReady/计时/decor-theme/hide-pause/unread-notify/syswinbtn v2/adblock v4/share-card pageTick)` + `feat(sendkey + bpc/log + systemTheme + main-system-theme v4 + backgroundThrottling + quit-by-close)` + `feat(theme-system v3 + __bpcThemeState + hide-web-splash CSS)` + `feat(tray-menu v1，已去退出应用)` + `feat(tray-nav v1)` + `fix(close-owner v3)` + `feat(download-notify v2)` + `fix(live-show v1)` + `fix(player-show v1)`；相对上游 **4 个文件**变化（index.js 3,142,644 B / main/app.js 965,464 B / preload 128,741 B / render/assets/index.458ec876.js 533,931 B）；md5 `ec5e93c56c0692b1dc57024ddc180875` / sha256 `3caa2f0bef99dac048e53db21e57c8e69c3e21cb0853e9bdbac6d96ab3dc6261` / 79,177,490 B；ArkTS 改 `StatusBarManager.ets`（tray HD 资源加载 + mono 兜底）+ 新增资源 `tray_white.png`/`tray_black.png`；signed HAP **310,514,013 B（sha256 `621d921170bd60de0a5402fd5372561dee3fbb515324769ccd3e065ee2f2ec1e`）**；备份 `/tmp/bpc-backups/`（`ebedae32` 基线、`2e80f4f9` 第十三轮包、`95ca9223` 第十二轮包） |
 | git | 本地 `main` 已推送远端 `gitcode`：`git@gitcode.com:zhao2596989641/BilibiliPC_hmos.git` |
 | 旧仓库 | `../bilibili-electron-HarmonyOS`（根迁移提交 `c3b0b5a`，已推 gitcode；旧内容完整保留） |
 
@@ -61,7 +61,8 @@
 - [x] **第九轮验收（2026-12-24 20:4x 主人）**：**通过**——「系统三键验收完毕，没啥问题」；系统三键 + 小窗关闭 × 跟随播放控件显隐 完结（P2-4b2 done）。
 - [x] **第十一轮验收（2026-12-24 22:0x 主人）**：广告屏蔽 v4（播放页相关推荐上方广告修复）**通过**；下载进度圆环通知、QuickBarProgress 同包未提出异议。
 - [x] **第十二轮验收（2026-12-24 22:2x 主人）**：P2-2 碰一碰/分享/接续 **通过**（「碰一碰没问题」）；直播页首次点击不出窗口另开第十三轮修复。
-- [ ] **待验收第十三轮（2026-12-24 22:3x）**：直播窗首次点击即出窗口（app.js `live-show`/`player-show`）；回归播放窗/托盘/碰一碰/播控。当前 HAP **310,496,259 B**（asar md5 `2e80f4f9…` / sha256 `5de4a8df…` / 79,177,567 B）。
+- [x] **第十三轮验收（2026-12-24 22:3x 主人）**：直播窗首点即出、碰一碰直播正常不串味，**通过**。
+- [ ] **待验收第十四轮（2026-12-24 22:4x）**：托盘图标换旧壳高清单色版（tray_white/tray_black）；托盘右键菜单去掉「退出应用」；P2-3 四项说明已给（剪贴板/截图不需要，弹窗 v40 DialogAdapter 已有，快捷栏仅缺 QuickBarTasks）。当前 HAP **310,514,013 B**（asar md5 `ec5e93c5…` / sha256 `3caa2f0b…` / 79,177,490 B）。
 - 安装命令（同签名覆盖安装即可）：
   ```bash
   hdc install -r "/storage/Users/currentUser/Documents/codes/bilibili_hmos/codes/bilibili_PC/electron/build/default/outputs/default/electron-default-signed.hap"

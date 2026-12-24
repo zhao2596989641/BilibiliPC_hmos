@@ -69,9 +69,9 @@
     ],
     "result": {
       "path": "web_engine/src/main/resources/resfile/resources/app.asar",
-      "size": 79177567,
-      "sha256": "5de4a8df38ec2b23b8336eda76a09d09336f1ae5177975719c26739b6a0554c3",
-      "md5": "2e80f4f94de638d006b01bd72d95a773",
+      "size": 79177490,
+      "sha256": "3caa2f0bef99dac048e53db21e57c8e69c3e21cb0853e9bdbac6d96ab3dc6261",
+      "md5": "ec5e93c56c0692b1dc57024ddc180875",
       "files_changed_vs_upstream": [
         {
           "file": "index.js",
@@ -81,9 +81,9 @@
         },
         {
           "file": "main/app.js",
-          "size": 965480,
-          "delta": 2794,
-          "note": "tray-menu + tray-nav + close-owner v3 + download-notify v2 + live-show v1 + player-show v1"
+          "size": 965464,
+          "delta": 2778,
+          "note": "tray-menu（去退出应用）+ tray-nav + close-owner v3 + download-notify v2 + live-show v1 + player-show v1"
         },
         {
           "file": "main/assets/bili-preload.js",
@@ -99,6 +99,6 @@
         }
       ]
     },
-    "note": "2026-12-24 22:33：第十六轮（直播窗首次点击不出窗口修复：app.js live-show/player-show——CPF v40 ArkTS 窗口延迟到 show() 才创建，上游直播窗 show:false 等 ready-to-show 死锁）从 ebedae32 基线重放 media-bridge → sendkey → theme → tray-menu → tray-nav → close-owner → download-notify → live-show → player-show 后构建；相对上游 7,842 文件仅 4 个变化。signed HAP 310,496,259 B（sha256 971fcbaf11d9bf8d41efb21d66b00423cda8ce49ce26b13eff2e35b3cf635580），HAP 内 asar md5 一致、无 .bak。第十二轮包：asar 79,177,517 B / md5 95ca9223… / HAP 310,496,309 B（P2-2 碰一碰/分享/接续，已验收通过）；第十一轮包：asar 79,161,956 B / md5 0a710bd7… / HAP 310,310,988 B（广告屏蔽 v4，已验收通过）；第十轮包：asar 79,158,536 B / md5 20195392… / HAP 310,314,409 B（广告屏蔽 v3 + 下载通知 + QuickBarProgress）；第九轮包：asar 79,144,625 B / md5 1abce472… / HAP 310,244,384 B（系统三键，已验收通过）；第八轮包：asar 79,142,538 B / md5 fa7e23dd… / HAP 310,247,850 B；第七轮包：asar 79,139,390 B / md5 2a138f7f… / HAP 310,236,188 B（未读通知，待验收）；第六轮包：asar 79,137,954 B / md5 ed8cc848… / HAP 310,234,034 B（已验收通过）；第五轮包：asar 79,136,206 B / md5 d5aeb2e0… / HAP 310,227,330 B（已验收通过）。备份 /tmp/bpc-backups/：app.asar.bak-ebedae32（基线）、bak-95ca9223（第十二轮包）、bak-0a710bd7（第十一轮包）、bak-20195392（第十轮包）、bak-1abce472（第九轮包）、bak-fa7e23dd（第八轮包）、bak-2a138f7f（第七轮包）、bak-ed8cc848（第六轮包）、bak-d5aeb2e0（第五轮包）、bak-a78792d2、bak-7c86d495、bak-d6c80fe0、bak-6655d44a。"
+    "note": "2026-12-24 22:45：第十七轮（托盘图标移植旧壳 tray-hd + 托盘菜单去「退出应用」）从 ebedae32 基线重放 media-bridge → sendkey → theme → tray-menu（已改 new.txt）→ tray-nav → close-owner → download-notify → live-show → player-show 后构建；相对上游 7,842 文件仅 4 个变化。signed HAP 310,514,013 B（sha256 621d921170bd60de0a5402fd5372561dee3fbb515324769ccd3e065ee2f2ec1e），含 tray_white/tray_black 资源，HAP 内 asar md5 一致、无 .bak。第十三轮包：asar 79,177,567 B / md5 2e80f4f9… / HAP 310,496,259 B（直播窗首次点击不出窗口修复，已验收通过）；第十二轮包：asar 79,177,517 B / md5 95ca9223… / HAP 310,496,309 B（P2-2 碰一碰/分享/接续，已验收通过）；第十一轮包：asar 79,161,956 B / md5 0a710bd7… / HAP 310,310,988 B（广告屏蔽 v4，已验收通过）；第十轮包：asar 79,158,536 B / md5 20195392… / HAP 310,314,409 B（广告屏蔽 v3 + 下载通知 + QuickBarProgress）；第九轮包：asar 79,144,625 B / md5 1abce472… / HAP 310,244,384 B（系统三键，已验收通过）；第八轮包：asar 79,142,538 B / md5 fa7e23dd… / HAP 310,247,850 B；第七轮包：asar 79,139,390 B / md5 2a138f7f… / HAP 310,236,188 B（未读通知，待验收）；第六轮包：asar 79,137,954 B / md5 ed8cc848… / HAP 310,234,034 B（已验收通过）；第五轮包：asar 79,136,206 B / md5 d5aeb2e0… / HAP 310,227,330 B（已验收通过）。备份 /tmp/bpc-backups/：app.asar.bak-ebedae32（基线）、bak-2e80f4f9（第十三轮包）、bak-95ca9223（第十二轮包）、bak-0a710bd7（第十一轮包）、bak-20195392（第十轮包）、bak-1abce472（第九轮包）、bak-fa7e23dd（第八轮包）、bak-2a138f7f（第七轮包）、bak-ed8cc848（第六轮包）、bak-d5aeb2e0（第五轮包）、bak-a78792d2、bak-7c86d495、bak-d6c80fe0、bak-6655d44a。"
   }
 }

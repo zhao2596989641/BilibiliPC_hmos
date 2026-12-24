@@ -6,6 +6,8 @@ import { injectable, inject } from 'inversify';
 import { image } from '@kit.ImageKit';
 import { JSON } from '@kit.ArkTS';
 import { statusBarManager } from '@kit.StatusBarExtensionKit';
+import common from '@ohos.app.ability.common';
+import display from '@ohos.display';
 
 import { BaseAdapter } from '../common/BaseAdapter';
 import LogUtil from '../utils/LogUtil';
@@ -50,6 +52,11 @@ export class StatusBarManagerAdapter extends BaseAdapter {
   private rightMenuCallback: Function | undefined;
   // fix(tray-menu-dedupe v1, 2026-12-24): 同样菜单不重复下发；移除后清空签名。
   private lastMenuSig: string = '';
+  // feat(tray-hd, 2026-12-24): 托盘图标改用应用自带的高清 PNG（96×96，来自旧壳
+  // resources/base/media/tray_white.png / tray_black.png）——客户端 WinTemplate.png 只有 16px，
+  // 系统按 24vp 显示发糊；且鸿蒙规范状态栏图标应为黑白单色。加载一次后缓存。
+  private trayIconWhite: image.PixelMap | undefined = undefined;
+  private trayIconBlack: image.PixelMap | undefined = undefined;
   private ctxAdapter: ContextAdapter;
 
   constructor(
@@ -70,11 +77,38 @@ async SetImage(
   blackHeight?: number,
   blackIconBuffer?: ArrayBuffer
 ) {
-  let whiteTrayIcon: image.PixelMap | undefined = this.convertImagePixelMap(whiteWidth, whiteHeight, whiteIconBuffer);
-  let blackTrayIcon: image.PixelMap | undefined;
-
+  // feat(tray-hd): 首选应用自带的高清单色图标（96×96 资源，按密度缩到 ≤24vp，加载一次后缓存）
+  let whiteTrayIcon: image.PixelMap | undefined = this.trayIconWhite;
+  let blackTrayIcon: image.PixelMap | undefined = this.trayIconBlack;
+  if (whiteTrayIcon === undefined || blackTrayIcon === undefined) {
+    const ctx: common.Context | undefined = this.ctxAdapter.getActiveContext();
+    if (ctx !== undefined) {
+      if (whiteTrayIcon === undefined) {
+        whiteTrayIcon = await this.loadTrayIcon(ctx, $r('app.media.tray_white').id, 'tray_white');
+        this.trayIconWhite = whiteTrayIcon;
+      }
+      if (blackTrayIcon === undefined) {
+        blackTrayIcon = await this.loadTrayIcon(ctx, $r('app.media.tray_black').id, 'tray_black');
+        this.trayIconBlack = blackTrayIcon;
+      }
+    }
+  }
+  // 兜底：资源没加载出来 → 用客户端 buffer 的 alpha 现刷黑白（只有 16/32px，会糊但不至于没图标）
+  if (whiteTrayIcon === undefined || blackTrayIcon === undefined) {
+    whiteTrayIcon = this.convertImagePixelMap(whiteWidth, whiteHeight, this.monoBuffer(whiteIconBuffer, 255), true);
+    blackTrayIcon = this.convertImagePixelMap(whiteWidth, whiteHeight, this.monoBuffer(whiteIconBuffer, 0), true);
+    if (whiteTrayIcon === undefined || blackTrayIcon === undefined) {
+      whiteTrayIcon = this.convertImagePixelMap(whiteWidth, whiteHeight, whiteIconBuffer);
+      blackTrayIcon = whiteTrayIcon;
+      LogUtil.warn(TAG, 'tray hd icon unavailable, fallback to original color icon');
+    } else {
+      LogUtil.warn(TAG, 'tray hd icon unavailable, fallback to mono from client buffer');
+    }
+  } else {
+    LogUtil.info(TAG, 'tray hd icon ready (scaled to <=24vp white+black)');
+  }
   if (blackWidth !== undefined && blackHeight !== undefined && blackIconBuffer !== undefined) {
-    blackTrayIcon = this.convertImagePixelMap(blackWidth, blackHeight, blackIconBuffer);
+    LogUtil.info(TAG, 'client provided black icon, ignored (hd resource wins)');
   }
 
   if (!this.isCreated) {
@@ -270,7 +304,95 @@ async SetImage(
     return jsonData.map(item => this.transformMenuItem(item) as statusBarManager.StatusBarMenuItem);
   }
 
-  private convertImagePixelMap(width: number, height: number, buff: ArrayBuffer): image.PixelMap | undefined {
+  // feat(tray-mono): 系统状态栏（托盘）图标要求**单色**——同一形状出黑白两套，系统按深浅色主题挑。
+  // 客户端只给一张 16/32px 彩色 PNG（WinTemplate.png 粉+白），系统不会自动染色。
+  // 这里只取 alpha 当形状遮罩，把 RGB 一律刷成白/黑（像素格式 BGRA_8888：前 3 字节 BGR，第 4 字节 alpha）。
+  private monoBuffer(src: ArrayBuffer, tone: number): ArrayBuffer {
+    const from: Uint8Array = new Uint8Array(src);
+    const dst: Uint8Array = new Uint8Array(from.length);
+    dst.set(from);
+    for (let i = 0; i + 3 < dst.length; i += 4) {
+      dst[i] = tone;
+      dst[i + 1] = tone;
+      dst[i + 2] = tone;
+    }
+    return dst.buffer as ArrayBuffer;
+  }
+
+  // feat(tray-hd): statusBarManager 的 white/black 只接受 ≤24vp 图标；24vp 对应像素随屏幕密度变化
+  // （1.8 → 43.2px），不能写死；解码时用 desiredSize 降采样 + sourceDensity 标注，避免
+  // 「The size of the pixelmap exceeds the limit」。
+  private trayDensity(): number {
+    let density: number = 1.8;
+    try {
+      const d: display.Display = display.getDefaultDisplaySync();
+      if (d !== undefined && d.densityPixels !== undefined && d.densityPixels > 0) {
+        density = d.densityPixels;
+      }
+    } catch (e) {
+      LogUtil.warn(TAG, `tray icon get density failed, fallback 1.8: ${JSON.stringify(e)}`);
+    }
+    return density;
+  }
+
+  private trayIconTargetPx(): number {
+    const density: number = this.trayDensity();
+    // 24vp 换算成 px；硬上限 48px（防 density 异常放大图标）
+    const px: number = Math.floor(24 * density) - 1;
+    return Math.min(48, Math.max(16, px));
+  }
+
+  // 从模块资源里取 PNG → 按目标尺寸解码成 PixelMap（只加载一次，之后复用）
+  private async loadTrayIcon(ctx: common.Context, resId: number,
+    tag: string): Promise<image.PixelMap | undefined> {
+    let src: image.ImageSource | undefined = undefined;
+    try {
+      const bytes: Uint8Array = await ctx.resourceManager.getMediaContent(resId);
+      if (bytes === undefined || bytes.length === 0) {
+        LogUtil.warn(TAG, `tray icon empty: ${tag}`);
+        return undefined;
+      }
+      const ab: ArrayBuffer =
+        bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+      const density: number = this.trayDensity();
+      src = image.createImageSource(ab, { sourceDensity: Math.round(160 * density) });
+      const target: number = this.trayIconTargetPx();
+      const dec: image.DecodingOptions = {
+        desiredSize: { width: target, height: target },
+        desiredPixelFormat: image.PixelMapFormat.RGBA_8888
+      };
+      const pm: image.PixelMap = await src.createPixelMap(dec);
+      const info: image.ImageInfo = pm.getImageInfoSync();
+      if (info.size.width > target || info.size.height > target) {
+        const ratio: number = target / Math.max(info.size.width, info.size.height);
+        try {
+          await pm.scale(ratio, ratio);
+        } catch (eScale) {
+          LogUtil.warn(TAG, `tray icon scale fallback failed (${tag}): ${JSON.stringify(eScale)}`);
+        }
+        const scaled: image.ImageInfo = pm.getImageInfoSync();
+        LogUtil.warn(TAG, `tray icon oversize after decode: ${tag} ${info.size.width}x${info.size.height} ` +
+          `-> ${scaled.size.width}x${scaled.size.height} (target ${target}px)`);
+      } else {
+        LogUtil.info(TAG, `tray icon decoded: ${tag} ${info.size.width}x${info.size.height} ` +
+          `(target ${target}px, 24vp)`);
+      }
+      return pm;
+    } catch (e) {
+      LogUtil.warn(TAG, `tray icon load failed (${tag}): ${JSON.stringify(e)}`);
+      return undefined;
+    } finally {
+      if (src !== undefined) {
+        try {
+          await src.release();
+        } catch (eS) {
+        }
+      }
+    }
+  }
+
+  private convertImagePixelMap(width: number, height: number, buff: ArrayBuffer,
+    unpremul: boolean = false): image.PixelMap | undefined {
     if (width === 0 || height === 0) {
       LogUtil.warn(TAG, 'image is empty, no conversion required');
       return undefined;
@@ -282,6 +404,10 @@ async SetImage(
         height: height,
         width: width
       }
+    }
+    if (unpremul) {
+      // feat(tray-mono): 单色图是自己刷的直通色（RGB 不预乘 alpha），显式声明 UNPREMUL，否则半透明边缘发灰
+      opts.alphaType = image.AlphaType.UNPREMUL;
     }
     try {
       return image.createPixelMapSync(buff, opts);
