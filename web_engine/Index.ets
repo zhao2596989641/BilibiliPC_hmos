@@ -10,3 +10,4 @@ export { WebNodeHandleWindow } from './src/main/ets/components/WebNodeHandleWind
 export { WebNodeHandleSubWindow } from './src/main/ets/components/WebNodeHandleSubWindow';
 export { registerHideKeeperContext } from './src/main/ets/ability/HideKeeperContext';
 export { ContinuationShareAdapter } from './src/main/ets/adapter/ContinuationShareAdapter';
+export { QuickBarTasks, QB_PARAM_ACTION } from './src/main/ets/adapter/QuickBarTasks';

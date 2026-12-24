@@ -37,6 +37,7 @@ import lazy { AppWindowAdapter } from './AppWindowAdapter';
 import { QuickBarProgress } from './QuickBarProgress';
 import { ContinuationShareAdapter } from './ContinuationShareAdapter';
 import { ShareMetaService, PageReport } from '../utils/ShareMetaService';
+import { StatusBarManagerAdapter } from './StatusBarManager';
 
 const TAG: string = 'MediaSession';
 const LISTEN_PORT: number = 23333;
@@ -753,6 +754,22 @@ export class MediaSessionAdapter extends BaseAdapter {
     LogUtil.info(TAG, `enqueue command #${item.id}: ${cmd} (target=${this.lastActiveIid !== '' ? this.lastActiveIid : 'any'})`);
     // 长轮询——命令到达时立即唤醒全部挂起请求(转译延迟从 ≤1s 降至 ~0ms)
     this.flushWaiters();
+  }
+
+  // feat(quickbar-task): 快捷栏右键菜单「暂停 / 继续」的入口（QuickBarTasks.handleAction 调用）。
+  // 直接用 AVSession 侧维护的 lastPlayState 判断该发哪条命令，不额外探测 video 元素。
+  togglePlayFromQuickBar(): void {
+    const cmd: string = this.lastPlayState ? 'pause' : 'play';
+    LogUtil.info(TAG, 'quick bar toggle -> ' + cmd + ' (playing=' + this.lastPlayState + ')');
+    this.enqueueCommand(cmd);
+  }
+
+  // feat(quickbar-task): 快捷栏右键菜单「首页/动态/历史/稍后再看」跳转入口。
+  // 命令走现成的 /media/commands 长轮询通道；preload 的 execCommand 收到 nav:<hash> 后
+  // 只在主窗（pathname 含 index.html）执行 location.hash = '#/' + hash。
+  navigateToPage(hash: string): void {
+    LogUtil.info(TAG, 'quick bar navigate -> ' + hash);
+    this.enqueueCommand('nav:' + hash);
   }
 
   private async handleMediaStatus(payload: MediaStatusPayload): Promise<void> {
@@ -1548,6 +1565,14 @@ export class MediaSessionAdapter extends BaseAdapter {
         ShareMetaService.onPageReport(payload);
       } catch (eSp) {
         LogUtil.warn(TAG, 'share/page failed: ' + JSON.stringify(eSp));
+      }
+      // feat(tray-state): 播放窗/直播窗开关 → 托盘菜单里「播放/暂停」「小窗」「静音」三项
+      // 出现或消失（鸿蒙 StatusBarMenuItem 没有 disabled 字段，只能这个等价做法）。
+      // StatusBarManagerAdapter 内部有状态去重，5s 一次心跳不会反复重建菜单。
+      try {
+        Inject.getOrCreate(StatusBarManagerAdapter).updateMenuForPlayerState(
+          ShareMetaService.hasPlayerWindow());
+      } catch (eMenu) {
       }
       this.respond(cid, st.client, 200, '{"ok":true}', closeRequested);
     } else if (method === 'GET' && path.startsWith('/probe')) {

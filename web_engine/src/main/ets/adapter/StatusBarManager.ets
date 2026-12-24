@@ -20,6 +20,11 @@ const TAG: string = 'statusBar';
 const TRAY_IMAGE_EDITABLE: boolean = false;
 const TRAY_IMAGE_PIXEL_FORMAT: number = 4;
 const MENU_TYPE_SEPARATOR: number = 3;
+// feat(tray-state): 托盘菜单里随「播放窗/直播窗开关」出现/消失的三项，按 label 前缀识别
+const MENU_LABEL_PLAY: string = '播放';
+const MENU_LABEL_MINI: string = '小窗';
+const MENU_LABEL_MUTE: string = '静音';
+const MENU_LABEL_UNMUTE: string = '取消静音';
 
 interface MenuItem {
   title?: string,
@@ -57,6 +62,9 @@ export class StatusBarManagerAdapter extends BaseAdapter {
   // 系统按 24vp 显示发糊；且鸿蒙规范状态栏图标应为黑白单色。加载一次后缓存。
   private trayIconWhite: image.PixelMap | undefined = undefined;
   private trayIconBlack: image.PixelMap | undefined = undefined;
+  // feat(tray-state): 保留客户端最近一次给的菜单原文 + 最近一次「有没有播放窗/直播窗」结论
+  private lastMenuRaw: MenuRawData[] | undefined = undefined;
+  private lastHasPlayer: boolean | undefined = undefined;
   private ctxAdapter: ContextAdapter;
 
   constructor(
@@ -173,6 +181,7 @@ async SetImage(
     LogUtil.debug(TAG, `JS SetContextMenu:: ${menu_model}`);
     try {
       let menu_json: MenuRawData[] = JSON.parse(menu_model) as MenuRawData[];
+      this.lastMenuRaw = menu_json;
       const groups: statusBarManager.StatusBarGroupMenu[] = this.buildGroupMenus(menu_json);
       if (groups.length === 0) {
         LogUtil.warn(TAG, 'menu is empty after grouping, skip update');
@@ -196,6 +205,14 @@ async SetImage(
         onCompleted && onCompleted(false);
       }
       this.rightMenuCallback = callback;
+      // fix(tray-menu-dedupe v1): 新菜单原文到达后，上一轮的「播放态」结论作废——
+      // 否则 lastHasPlayer 仍等于当前值时会 early-return，播放类项可能停留在错误可见性。
+      // 立即用已知状态重放一次（不依赖下一次 5s 心跳）。
+      const knownState: boolean | undefined = this.lastHasPlayer;
+      if (knownState !== undefined) {
+        this.lastHasPlayer = undefined;
+        this.updateMenuForPlayerState(knownState);
+      }
     } catch (err) {
       LogUtil.error(TAG, 'SetContextMenu Error: ' + err);
       onCompleted && onCompleted(false);
@@ -302,6 +319,53 @@ async SetImage(
 
   private transformJsonToMenus(jsonData: MenuRawData[]): statusBarManager.StatusBarMenuItem[] {
     return jsonData.map(item => this.transformMenuItem(item) as statusBarManager.StatusBarMenuItem);
+  }
+
+  // feat(tray-state): 按「当前有没有播放窗/直播窗」重建托盘菜单。
+  // 鸿蒙 StatusBarMenuItem 没有 disabled 字段，只能不可用时整项移除、可用时再放回来。
+  // 识别播放相关项靠 label 前缀（这几项是我们在 app.js 里写的，文案可控）。
+  updateMenuForPlayerState(hasPlayer: boolean): void {
+    if (this.lastMenuRaw === undefined || this.lastMenuRaw.length === 0) {
+      return;
+    }
+    if (this.lastHasPlayer === hasPlayer) {
+      return;
+    }
+    this.lastHasPlayer = hasPlayer;
+    const patched: MenuRawData[] = [];
+    for (let i = 0; i < this.lastMenuRaw.length; i++) {
+      const raw: MenuRawData = this.lastMenuRaw[i];
+      if (raw.type !== MENU_TYPE_SEPARATOR && StatusBarManagerAdapter.isPlayerMenuLabel(raw.label)) {
+        raw.enabled = hasPlayer;
+      }
+      patched.push(raw);
+    }
+    const groups: statusBarManager.StatusBarGroupMenu[] = this.buildGroupMenus(patched);
+    if (groups.length === 0) {
+      return;
+    }
+    const sig: string = this.menuSignature(groups);
+    if (sig === this.lastMenuSig) {
+      return;
+    }
+    try {
+      statusBarManager.updateStatusBarMenu(this.ctxAdapter.getActiveContext(), groups, () => {});
+      this.lastMenuSig = sig;
+      LogUtil.info(TAG, 'menu refreshed for player state: hasPlayer=' + hasPlayer +
+        ', groups=' + groups.length);
+    } catch (err) {
+      LogUtil.warn(TAG, 'refresh menu failed: ' + JSON.stringify(err));
+    }
+  }
+
+  private static isPlayerMenuLabel(label: string | undefined): boolean {
+    if (label === undefined || label === null || label.length === 0) {
+      return false;
+    }
+    return label.indexOf(MENU_LABEL_PLAY) === 0 ||
+      label.indexOf(MENU_LABEL_MINI) === 0 ||
+      label.indexOf(MENU_LABEL_MUTE) === 0 ||
+      label.indexOf(MENU_LABEL_UNMUTE) === 0;
   }
 
   // feat(tray-mono): 系统状态栏（托盘）图标要求**单色**——同一形状出黑白两套，系统按深浅色主题挑。

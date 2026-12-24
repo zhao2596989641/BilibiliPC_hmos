@@ -1,15 +1,57 @@
 {
   "shortcuts": [
     {
-      "shortcutId": "OpenNewWindow",
-      "label": "$string:OpenNewWindow_label",
+      "shortcutId": "shortcut_home",
+      "label": "$string:shortcut_home",
       "wants": [
         {
-          "bundleName": "com.huawei.ohos_electron",
+          "bundleName": "com.lyldeer.bilibiliPC",
           "moduleName": "electron",
           "abilityName": "EntryAbility",
           "parameters": {
-            "openInNewWindow": "true"
+            "qbAction": "nav:page/home/recommends"
+          }
+        }
+      ]
+    },
+    {
+      "shortcutId": "shortcut_dynamic",
+      "label": "$string:shortcut_dynamic",
+      "wants": [
+        {
+          "bundleName": "com.lyldeer.bilibiliPC",
+          "moduleName": "electron",
+          "abilityName": "EntryAbility",
+          "parameters": {
+            "qbAction": "nav:page/dynamic"
+          }
+        }
+      ]
+    },
+    {
+      "shortcutId": "shortcut_history",
+      "label": "$string:shortcut_history",
+      "wants": [
+        {
+          "bundleName": "com.lyldeer.bilibiliPC",
+          "moduleName": "electron",
+          "abilityName": "EntryAbility",
+          "parameters": {
+            "qbAction": "nav:page/mine/history"
+          }
+        }
+      ]
+    },
+    {
+      "shortcutId": "shortcut_watchlater",
+      "label": "$string:shortcut_watchlater",
+      "wants": [
+        {
+          "bundleName": "com.lyldeer.bilibiliPC",
+          "moduleName": "electron",
+          "abilityName": "EntryAbility",
+          "parameters": {
+            "qbAction": "nav:page/mine/watch-later"
           }
         }
       ]

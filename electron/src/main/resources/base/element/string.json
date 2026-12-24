@@ -47,6 +47,22 @@
     {
       "name": "OpenNewWindow_label",
       "value": "OpenNewWindow"
+    },
+    {
+      "name": "shortcut_home",
+      "value": "首页"
+    },
+    {
+      "name": "shortcut_dynamic",
+      "value": "动态"
+    },
+    {
+      "name": "shortcut_history",
+      "value": "历史记录"
+    },
+    {
+      "name": "shortcut_watchlater",
+      "value": "稍后再看"
     }
   ]
 }

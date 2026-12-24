@@ -7,7 +7,7 @@ import Want from '@ohos.app.ability.Want';
 import AbilityConstant from '@ohos.app.ability.AbilityConstant';
 import { Configuration } from '@ohos.app.ability.Configuration';
 
-import { WebAbility } from 'web_engine';
+import { WebAbility, QuickBarTasks, QB_PARAM_ACTION } from 'web_engine';
 
 export default class EntryAbility extends WebAbility {
   onConfigurationUpdate(config: Configuration) {
@@ -16,6 +16,35 @@ export default class EntryAbility extends WebAbility {
 
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam) {
     super.onCreate(want, launchParam);
+    // feat(quickbar-task): 清理旧版 addQuickTask 分组；shortcuts 静态快捷方式接管 Dock 右键菜单。
+    try {
+      QuickBarTasks.init(this.context);
+    } catch (e) {
+      console.warn('[quickBarTask] init failed: ' + JSON.stringify(e));
+    }
+    // 冷启动也可能带着快捷方式动作（应用没在跑时点 Dock 快捷项走 onCreate 而非 onNewWant）
+    this.consumeQuickBarWant(want);
+  }
+
+  // feat(quickbar-task): 点击 Dock 右键快捷方式 → 系统拉起本 Ability 并带 want.parameters.qbAction
+  onNewWant(want: Want, launchParam: AbilityConstant.LaunchParam) {
+    super.onNewWant(want, launchParam);
+    this.consumeQuickBarWant(want);
+  }
+
+  private consumeQuickBarWant(want: Want): void {
+    try {
+      const p = want.parameters;
+      if (p === undefined || p === null) {
+        return;
+      }
+      const action = p[QB_PARAM_ACTION];
+      if (action !== undefined && action !== null) {
+        QuickBarTasks.handleAction(String(action));
+      }
+    } catch (e) {
+      console.warn('[quickBarTask] consume want failed: ' + JSON.stringify(e));
+    }
   }
 
   async onDestroy(): Promise<void> {

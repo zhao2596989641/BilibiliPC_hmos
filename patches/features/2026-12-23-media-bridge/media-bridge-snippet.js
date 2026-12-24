@@ -1067,6 +1067,16 @@
     var lastExecId = 0;
     function execCommand(item) {
       var cmd = (item && item.cmd) ? String(item.cmd) : '';
+      // feat(quickbar-task): 页面跳转不依赖 video，必须在 hooked 检查之前处理；
+      // 只在主窗执行（命令是广播给所有窗口的，播放窗改 hash 会污染播放页）。
+      if (cmd.indexOf('nav:') === 0) {
+        try {
+          var pthNav = String(location.pathname || '');
+          if (pthNav.indexOf('index.html') >= 0) { location.hash = '#/' + cmd.substring(4); }
+        } catch (eNav) {}
+        probe('exec', 'cmd=' + encodeURIComponent(cmd) + '&nav=1');
+        return;
+      }
       var v = hooked;
       if (!v) {
         probe('exec', 'cmd=' + encodeURIComponent(cmd) + '&nohook=1');
