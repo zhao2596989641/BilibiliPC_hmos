@@ -338,6 +338,226 @@
       }
     } catch (eHP0) {}
 
+    // feat(adblock v3, 2026-12-24): 广告屏蔽——首页推荐流 + 搜索页（iframe/独立页）+ 播放页。
+    // 依据 v1.21.2-1 render 包源码核对（不靠线上网页版猜）：
+    //   · 首页（index.458ec876.js）：PictureAdCard 根 `.picture-ad-card`，渲染在栅格项
+    //     `.app_home--video-item` 内；隐藏栅格项后后面的卡片自动补位（旧壳实测）。首页只有这一种广告卡。
+    //   · 搜索页（search.8cefc34f.js，主窗 `iframe#appSearchFrame` 内嵌 search.html，同源）：
+    //     结果项 `.video-list-item` 内有两种广告卡：
+    //       picture_ad → `.picture-ad-card.search-ad`；
+    //       video_ad   → `.bili-video-card`，新样式带 `.bili-video-card__stats__ad-icon` 或
+    //                    `.bili-video-card__info--author-rcmd`（广告文案），旧样式带广告统计图标
+    //                    `.danmaku-icon`（该 class 全包仅 isAd 分支渲染），以及作者行的
+    //                    PaletteCreativeAd 粉色图标（svg 内 fill="#F69"/"#FFBAD1"；正常卡是
+    //                    WidgetUp 的 currentColor 图标，class 同名，所以按 svg fill 区分）。
+    //     隐藏目标统一是 `.video-list-item`（flex 栅格项，隐藏后自动补位，不留空白）。
+    //   · 播放页（player.38376ca7.js）：右侧栏广告块容器 `.ad-area`（PictureAdCard / flyVideo /
+    //     占位都在这一个块里），整块隐藏后推荐列表自动上移。
+    // 所有隐藏都用 display:none!important + data-bili-ad-hidden 标记（幂等）；不删节点（Vue 复用）；
+    // 5s 自愈校验：被藏元素里已无广告标记（Vue 复用成正常卡）就还原。关闭开关：
+    // localStorage.__bili_adblock_off = '1' 后刷新。
+    function startAdblock() {
+      try {
+        var pth = String((location && location.pathname) || '');
+        var pageKind = '';
+        if (pth.indexOf('index.html') >= 0) { pageKind = 'home'; }
+        else if (pth.indexOf('player.html') >= 0) { pageKind = 'player'; }
+        else if (pth.indexOf('search.html') >= 0) { pageKind = 'search'; }
+        if (pageKind === '') { return; }
+        try { if (localStorage.getItem('__bili_adblock_off') === '1') { return; } } catch (eAB1) {}
+        var AD_SEL_HOME = '.picture-ad-card';
+        var AD_SEL_SEARCH = '.picture-ad-card, .bili-video-card__stats__ad-icon, .bili-video-card__info--author-rcmd, .danmaku-icon';
+        var PINK_SEL = '.bili-video-card__info--author-ico svg [fill="#F69"], .bili-video-card__info--author-ico svg [fill="#FFBAD1"]';
+        var ATTR = 'data-bili-ad-hidden';
+        var hiddenN = 0, lastRep = 0;
+
+        function report(kind) {
+          var now = 0;
+          try { now = Date.now(); } catch (eT) {}
+          if (hiddenN <= 10 || now - lastRep > 15000) {
+            lastRep = now;
+            try { probe('adblock', 'hidden=' + hiddenN + '&page=' + kind); } catch (eP) {}
+          }
+        }
+        function hideEl(el, kind) {
+          if (!el || !el.style) { return; }
+          try {
+            if (el.getAttribute(ATTR) === '1') { return; }
+            el.setAttribute(ATTR, '1');
+            el.style.setProperty('display', 'none', 'important');
+            hiddenN += 1;
+          } catch (eH) { return; }
+          report(kind);
+        }
+        function upTo(el, re, max) {
+          var cur = el;
+          for (var i = 0; i < max && cur; i++) {
+            cur = cur.parentElement;
+            if (!cur) { break; }
+            var cn = '';
+            try { cn = cur.getAttribute('class') || ''; } catch (eC) { continue; }
+            if (cn && re.test(cn)) { return cur; }
+          }
+          return null;
+        }
+        // 从广告标记向上找「要隐藏的容器」；找不到就退化隐藏标记自身（宁可留缝，不可漏）。
+        function pickHost(mark, kind) {
+          var host = null;
+          if (kind === 'home') {
+            host = upTo(mark, /(^|\s)app_home--video-item(\s|$)/, 4);
+            return host || mark;
+          }
+          if (kind === 'search') {
+            host = upTo(mark, /(^|\s)video-list-item(\s|$)/, 8);
+            if (host) { return host; }
+            host = upTo(mark, /(^|\s)bili-video-card(\s|$)/, 6);
+            return host || mark;
+          }
+          return mark;
+        }
+        function scanRoot(root, kind) {
+          if (!root || !root.querySelectorAll) { return; }
+          try {
+            if (kind === 'home') {
+              try {
+                if (root.nodeType === 1 && root.matches && root.matches(AD_SEL_HOME)) {
+                  hideEl(pickHost(root, kind), kind);
+                }
+              } catch (eSelf) {}
+              var marks = null;
+              try { marks = root.querySelectorAll(AD_SEL_HOME); } catch (eS0) { return; }
+              for (var i = 0; i < marks.length; i++) { hideEl(pickHost(marks[i], kind), kind); }
+            } else if (kind === 'search') {
+              try {
+                if (root.nodeType === 1 && root.matches && root.matches(AD_SEL_SEARCH)) {
+                  hideEl(pickHost(root, kind), kind);
+                }
+              } catch (eSelf2) {}
+              var marks2 = null;
+              try { marks2 = root.querySelectorAll(AD_SEL_SEARCH); } catch (eS1) { return; }
+              for (var j = 0; j < marks2.length; j++) { hideEl(pickHost(marks2[j], kind), kind); }
+              var pinks = null;
+              try { pinks = root.querySelectorAll(PINK_SEL); } catch (eS2) { pinks = null; }
+              if (pinks) {
+                for (var k = 0; k < pinks.length; k++) { hideEl(pickHost(pinks[k], kind), kind); }
+              }
+            }
+          } catch (eScan) {}
+        }
+        function verifyDoc(doc, kind) {
+          if (!doc || !doc.querySelectorAll) { return; }
+          var list = null;
+          try { list = doc.querySelectorAll('[' + ATTR + '="1"]'); } catch (eV0) { return; }
+          for (var i = 0; i < list.length; i++) {
+            var h = list[i], stillAd = false;
+            try {
+              if (kind === 'home') {
+                stillAd = !!h.querySelector(AD_SEL_HOME);
+              } else if (kind === 'search') {
+                stillAd = !!h.querySelector(AD_SEL_SEARCH) || !!h.querySelector(PINK_SEL);
+              }
+            } catch (eV1) { continue; }
+            if (stillAd) { continue; }
+            try {
+              h.style.removeProperty('display');
+              h.removeAttribute(ATTR);
+            } catch (eV2) {}
+          }
+        }
+        function injectCss(doc, kind) {
+          try {
+            var id = '__bili_adblock_css_' + kind;
+            if (doc.getElementById(id)) { return; }
+            var css = '';
+            if (kind === 'home') {
+              css = '.app_home--video-item:has(' + AD_SEL_HOME + '),' + AD_SEL_HOME + '{display:none!important}';
+            } else if (kind === 'search') {
+              css = '.video-list-item:has(.picture-ad-card),' +
+                '.video-list-item:has(.bili-video-card__stats__ad-icon),' +
+                '.video-list-item:has(.bili-video-card__info--author-rcmd),' +
+                '.video-list-item:has(.danmaku-icon),' +
+                '.video-list-item:has(' + PINK_SEL + '),' +
+                '.picture-ad-card{display:none!important}';
+            } else if (kind === 'player') {
+              css = '.ad-area{display:none!important}';
+            }
+            var st = doc.createElement('style');
+            st.id = id;
+            st.textContent = css;
+            (doc.head || doc.documentElement).appendChild(st);
+          } catch (eCss) {}
+        }
+        // 给一个 document 挂上「广告扫描 + 观察 + 自愈」（kind: home / search / player）
+        function attachDoc(doc, kind) {
+          if (!doc || !doc.documentElement) { return; }
+          var flag = '__bpcAdblock_' + kind;
+          try {
+            if (doc[flag]) { return; }
+            doc[flag] = true;
+          } catch (eFl) { return; }
+          try { probe('adblock', 'attached=' + kind); } catch (eAt) {}
+          injectCss(doc, kind);
+          if (kind === 'player') { return; }
+          var boot = function () {
+            injectCss(doc, kind);
+            scanRoot(doc.documentElement, kind);
+            try {
+              var mo = new MutationObserver(function (muts) {
+                var pend = [], i = 0, j = 0;
+                for (i = 0; i < muts.length; i++) {
+                  var added = muts[i].addedNodes;
+                  for (j = 0; j < added.length; j++) {
+                    var nd = added[j];
+                    if (nd && nd.nodeType === 1) { pend.push(nd); }
+                  }
+                }
+                if (pend.length === 0) { return; }
+                if (pend.length > 40) { scanRoot(doc.documentElement, kind); return; }
+                for (i = 0; i < pend.length; i++) { scanRoot(pend[i], kind); }
+              });
+              mo.observe(doc.documentElement, { childList: true, subtree: true });
+            } catch (eMO) {}
+            try { setInterval(function () { verifyDoc(doc, kind); }, 5000); } catch (eIV) {}
+          };
+          try {
+            if (doc.readyState === 'loading') {
+              doc.addEventListener('DOMContentLoaded', boot, { once: true });
+            } else {
+              boot();
+            }
+          } catch (eBoot) {}
+        }
+        // 主窗 / 独立搜索页
+        attachDoc(document, pageKind);
+        if (pageKind === 'home') {
+          // 搜索页是主窗里的同源 iframe（index.html 的 Search 组件：iframe#appSearchFrame src=/search.html）
+          var attachSearchFrame = function () {
+            try {
+              var fr = document.getElementById('appSearchFrame');
+              if (!fr) { return; }
+              var d = null;
+              try { d = fr.contentDocument; } catch (eCd) { return; }
+              if (!d || !d.documentElement) { return; }
+              attachDoc(d, 'search');
+              if (!fr.__bpcAdblockBound) {
+                fr.__bpcAdblockBound = true;
+                fr.addEventListener('load', function () {
+                  setTimeout(function () {
+                    try {
+                      var d2 = fr.contentDocument;
+                      if (d2) { attachDoc(d2, 'search'); }
+                    } catch (eLd) {}
+                  }, 50);
+                });
+              }
+            } catch (eFr) {}
+          };
+          attachSearchFrame();
+          try { setInterval(attachSearchFrame, 1000); } catch (eAf) {}
+        }
+      } catch (eAB) {}
+    }
+
     // feat(syswinbtn v1, 2026-12-24): 隐藏网页自绘的三键（保留占位、不改间距；系统三键由壳层开启）。
     // 只做 visibility:hidden，不动任何 margin/width/占位元素。
     //   · 主窗 index.html      → .app_header--right-btns（三键容器）
@@ -939,6 +1159,7 @@
     probe('bridgeport', 'src=' + PORT_INFO.src + '&port=' + PORT_INFO.port + '&aidx=' + PORT_INFO.idx);
     try { watchSplashReady(); } catch (eWatch0) {}
     try { injectWinBtnHideCss(); } catch (eWb0) {}
+    try { startAdblock(); } catch (eAb0) {}
     try { reportMiniMode(true); } catch (eMm0) {}
     try { notifyDecorTheme(); } catch (eDecor0) {}
     try { checkUnread(); } catch (eUnread0) {}
@@ -967,6 +1188,15 @@
       try { report(false); } catch (eT2) {}
       try { notifyDecorTheme(); } catch (eT4) {}
       try { checkUnread(); } catch (eT5) {}
+      // feat(quickbar): 播放窗页面心跳（1s 轮询，每 5s 一条）——Dock 观看进度按它判播放窗存活；
+      // 与视频是否在播无关（暂停也发），关窗即断（关窗时 webview 被直接销毁，pagehide 不触发）。
+      if (tick % 5 === 0) {
+        try {
+          if (String((location && location.pathname) || '').indexOf('player.html') >= 0) {
+            probe('pageTick', 'wid=' + HWID);
+          }
+        } catch (ePt) {}
+      }
       if (tick % 15 === 0) { try { diagnoseNow(); } catch (eT3) {} }
     }, 1000);
     scheduleNextPoll(80);

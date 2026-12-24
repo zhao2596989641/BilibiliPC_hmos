@@ -13,7 +13,7 @@ P2-1（AVSession 媒体播控）里，壳层新写的 `web_engine/src/main/ets/a
 
 | 文件 | 大小 | 作用 |
 |---|---|---|
-| `media-bridge-snippet.js` | 43,682 B（v4，2026-12-24 加 decor-theme/hide-pause/splash 延迟/unread-notify/syswinbtn v2） | 追加到 `main/assets/bili-preload.js` 末尾的 IIFE（`__biliMediaBridgeV2` 幂等标记，沿用 v2 名字免重复注入）；v4 状态体带 `wid`（本窗口 **OHOS 系统窗口 id**，经 `bpc/windowId` 的 `wid=BrowserWindow.getWindowId()` 取得；**未解析时保持 0，不用 eid 顶替**）与 `eid`（Electron `win.id`，仅诊断）；启动/视频挂钩/visibilitychange/focus 时重查窗口 id；用于播控卡片唤起播放窗与关窗释放 |
+| `media-bridge-snippet.js` | 54,845 B（v5，2026-12-24 加 decor-theme/hide-pause/splash 延迟/unread-notify/syswinbtn v2/adblock v3/pageTick） | 追加到 `main/assets/bili-preload.js` 末尾的 IIFE（`__biliMediaBridgeV2` 幂等标记，沿用 v2 名字免重复注入）；v4 状态体带 `wid`（本窗口 **OHOS 系统窗口 id**，经 `bpc/windowId` 的 `wid=BrowserWindow.getWindowId()` 取得；**未解析时保持 0，不用 eid 顶替**）与 `eid`（Electron `win.id`，仅诊断）；启动/视频挂钩/visibilitychange/focus 时重查窗口 id；用于播控卡片唤起播放窗与关窗释放 |
 | `patch.json` | 229 B | `{"mode":"append","inner":"main/assets/bili-preload.js","new":"media-bridge-snippet.js",...}` |
 | `README.md` | 本文件 | 说明与验证记录 |
 
@@ -176,3 +176,5 @@ HTTP 用共享 keep-alive Agent（`keepAliveMsecs:30000, maxSockets:4, maxFreeSo
 > 第十一轮（2026-12-24 20:0x）：新增 `injectWinBtnHideCss()`（注入 `<style id="bpc-hide-web-winbtn">`，用 `visibility:hidden` 隐藏网页自绘三键/分隔线/小窗 `.ico_close`/universal 三键，**保留占位不改间距**；启动 + DOMContentLoaded + 500ms 轮询补回）与 `reportMiniMode()`（`.app_player.screen_mini` 或 `body.bili_mini` → `/probe?event=miniMode&mini=0|1&wid=<HWID>`；启动 + HWID 解析后强制重发 + 500ms 轮询）；配合壳层系统三键（普通窗口三键、小窗仅关闭 ×）。
 
 > 第十二轮（2026-12-24 20:4x）：`reportMiniMode` 升级为读控件显隐——`readCtrlState()` 读 `.app_player.screen_mini`/`body.bili_mini` 与 `.app_player--deactive`，`/probe?event=miniMode&mini=0|1&v=0|1&wid=<HWID>`；MutationObserver 观察 `.app_player`/`body` 的 class（节点重建重挂 + 1s 对账），小窗关闭 × 跟随播放控件显隐（旧壳 `feat(mini-ctrl v2)` 同款）。
+
+> 第十三轮（2026-12-24 21:2x）：新增 `startAdblock()` v3——按页面 profile 屏蔽广告：首页隐藏 `.app_home--video-item`（含 `.picture-ad-card`）、搜索页（主窗同源 iframe `#appSearchFrame`）隐藏 `.video-list-item`（判据 `.picture-ad-card.search-ad` / `.bili-video-card__stats__ad-icon` / `.bili-video-card__info--author-rcmd` / `.danmaku-icon` / PaletteCreativeAd 粉色 svg）、播放页隐藏 `.ad-area`；`:has()` CSS + MutationObserver + 5s 自愈；`localStorage.__bili_adblock_off` 关闭。另新增播放页每 5s `probe('pageTick','wid=…')` 供 QuickBarProgress 判活。

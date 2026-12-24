@@ -1,0 +1,6 @@
+{
+  "inner": "main/app.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "feat(download-notify v2, 2026-12-24): emitDownloadProgressChange 追加 POST /download/progress 给 ArkTS（端口按分身 bridge_port.txt 发现；500ms/任务节流，终态绕过节流）"
+}

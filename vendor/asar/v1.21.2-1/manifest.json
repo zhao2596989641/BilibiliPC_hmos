@@ -57,18 +57,19 @@
     "patches": [
       "patches/fixes/2026-12-23-window-replace-reload (fix(window-replace v1): main/app.js replaceWindowUrl 同 URL 改 reload())",
       "patches/features/2026-12-23-is-ohos-inject (feat(is-ohos v1): index.js app/getInitInfo IS_OHOS:!0 / platform:\"ohos\")",
-      "patches/features/2026-12-23-media-bridge (feat(media-bridge v4 + splashReady/计时 + decor-theme + hide-pause + splash 260ms + unread-notify + syswinbtn v2): main/assets/bili-preload.js 末尾追加 43,682 B；v4 wid 未解析保持 0；watchSplashReady 延后 260ms；preload end 计时；theme-decor 上报；window/willClose → video.pause；checkUnread 标题 (n) → POST /notify；injectWinBtnHideCss 隐藏网页三键（visibility:hidden，保留占位与分隔线）；reportMiniMode 读 .app_player class（screen_mini / app_player--deactive）→ /probe?event=miniMode&mini&v&wid，MutationObserver 同步控件显隐)",
+      "patches/features/2026-12-23-media-bridge (feat(media-bridge v5 + splashReady/计时 + decor-theme + hide-pause + splash 260ms + unread-notify + syswinbtn v2 + adblock v3 + pageTick): main/assets/bili-preload.js 末尾追加 54,845 B；v4 wid 未解析保持 0；watchSplashReady 延后 260ms；preload end 计时；theme-decor 上报；window/willClose → video.pause；checkUnread 标题 (n) → POST /notify；injectWinBtnHideCss 隐藏网页三键（visibility:hidden，保留占位与分隔线）；reportMiniMode 读 .app_player class（screen_mini / app_player--deactive）→ /probe?event=miniMode&mini&v&wid；startAdblock 首页/搜索(iframe)/播放页广告屏蔽（:has() CSS + MutationObserver + 5s 自愈）；播放页每 5s probe pageTick)",
       "patches/features/2026-12-23-sendkey (feat(sendkey v1 + bpc/log + systemTheme + main-system-theme v4 + backgroundThrottling + quit-by-close): index.js 末尾追加 window/sendKey + bpc/windowId + bpc/log + bpc/systemTheme + bpc/systemThemeChanged；main-system-theme v4；browser-window-created → setBackgroundThrottling(false)；主窗 prependListener('close') 读 getIsQuitByCloseMain 为真则 app.quit())",
       "patches/features/2026-12-23-theme (feat(theme-system v3 + __bpcThemeState + hide-web-splash CSS): main/assets/bili-preload.js 最前 prepend 19,561 B；壳层 .bpc-system-theme.json 优先/轮询/广播；app/getTheme 首帧解析；setTheme 持久化；preload start 计时；暴露主窗/播放窗生效主题；注入 #bili-splash{display:none!important} 隐藏网页开屏大 logo)",
       "patches/fixes/2026-12-24-tray-menu (feat(tray-menu v1): main/app.js 托盘菜单 4 项 → 旧壳 12 项 + 退出应用（播放/暂停、小窗、静音、首页、动态、历史记录、稍后再看、个人主页、设置、官网、退出）)",
       "patches/fixes/2026-12-24-tray-nav (feat(tray-nav v1): render/assets/index.458ec876.js goToPage 增 MinePage→MineHistory / MineWatchLaterPage→MineWatchLater / MineFavoritePage→MineFavorite / MessagePage→Message)",
-      "patches/fixes/2026-12-24-close-owner (fix(close-owner v3): main/app.js 非主窗 close 先 setFullScreen(false) + 0ms 补发 window/leaveFullScreen/fullScreenChange + 1200ms close-watchdog，治 CPF 不回发 leave-full-screen 导致全屏关窗挂死)"
+      "patches/fixes/2026-12-24-close-owner (fix(close-owner v3): main/app.js 非主窗 close 先 setFullScreen(false) + 0ms 补发 window/leaveFullScreen/fullScreenChange + 1200ms close-watchdog，治 CPF 不回发 leave-full-screen 导致全屏关窗挂死)",
+      "patches/fixes/2026-12-24-download-notify (feat(download-notify v2): main/app.js emitDownloadProgressChange 追加 POST /download/progress（端口 env/两处 bridge_port.txt/23333；500ms 节流、终态绕过；keep-alive Agent）)"
     ],
     "result": {
       "path": "web_engine/src/main/resources/resfile/resources/app.asar",
-      "size": 79144625,
-      "sha256": "c3ed77fbaa9f4d5d00a4d8c7d1ae0a84117dd9da432523941530e6351c4c17fc",
-      "md5": "1abce4724436cd26e631d40ffb00b319",
+      "size": 79158536,
+      "sha256": "0d2a81f6610549aa55878bfb803c48440aaeaa41d04d6796f9728f3f2912f91e",
+      "md5": "201953924394a712930f937a7ce0a0c2",
       "files_changed_vs_upstream": [
         {
           "file": "index.js",
@@ -78,15 +79,15 @@
         },
         {
           "file": "main/app.js",
-          "size": 962686,
-          "delta": 3339,
-          "note": "window-replace + is-ohos + tray-menu（旧壳 12 项 + 退出）+ close-owner（全屏关窗/看门狗）"
+          "size": 965430,
+          "delta": 2744,
+          "note": "tray-menu + tray-nav + close-owner v3 + download-notify v2（/download/progress 上报）"
         },
         {
           "file": "main/assets/bili-preload.js",
-          "size": 98597,
-          "delta": 63243,
-          "note": "theme 19,561 B（含 hide-web-splash CSS）+ media-bridge 43,682 B（含 unread-notify / syswinbtn v2 / splash 260ms / theme-decor / hide-pause / 计时）"
+          "size": 109760,
+          "delta": 74406,
+          "note": "theme 19,561 B（含 hide-web-splash CSS）+ media-bridge 54,845 B（含 unread-notify / syswinbtn v2 / adblock v3 / pageTick / splash 260ms / theme-decor / hide-pause / 计时）"
         },
         {
           "file": "render/assets/index.458ec876.js",
@@ -96,6 +97,6 @@
         }
       ]
     },
-    "note": "2026-12-24 20:40：第十二轮（小窗关闭 × 跟随播放控件显隐：借鉴旧壳 mini-ctrl v2，观察 .app_player class → /probe miniMode v → biliMiniCtrl → 三键状态 001/000）从 ebedae32 基线重放 media-bridge → sendkey → theme → tray-menu → tray-nav → close-owner 后构建；相对上游 7,842 文件仅 4 个变化。signed HAP 310,244,383 B（sha256 abedba8e1c78d0eb4d6cf86909aebeea52c92a0bfceb037639f1f82479cb2001），HAP 内 asar md5 一致、无 .bak。第八轮包：asar 79,142,538 B / md5 fa7e23dd… / HAP 310,247,850 B（系统三键，待验收）；第七轮包：asar 79,139,390 B / md5 2a138f7f… / HAP 310,236,188 B（未读通知，待验收）；第六轮包：asar 79,137,954 B / md5 ed8cc848… / HAP 310,234,034 B（开屏大 logo + 全屏悬停，已验收通过）；第五轮包：asar 79,136,206 B / md5 d5aeb2e0… / HAP 310,227,330 B（已验收通过）。备份 /tmp/bpc-backups/：app.asar.bak-ebedae32（基线）、bak-fa7e23dd（第八轮包）、bak-2a138f7f（第七轮包）、bak-ed8cc848（第六轮包）、bak-d5aeb2e0（第五轮包）、bak-a78792d2、bak-7c86d495、bak-d6c80fe0、bak-6655d44a。"
+    "note": "2026-12-24 21:20：第十三轮（广告屏蔽 v3 首页/搜索/播放页 + 下载进度圆环通知 + QuickBarProgress Dock 观看进度）从 ebedae32 基线重放 media-bridge → sendkey → theme → tray-menu → tray-nav → close-owner → download-notify 后构建；相对上游 7,842 文件仅 4 个变化。signed HAP 310,314,409 B（sha256 c19b6796dd752c177a3fabde71aa6bc55e416af36d74d3ad5699ad581f71272e），HAP 内 asar md5 一致、无 .bak。第九轮包：asar 79,144,625 B / md5 1abce472… / HAP 310,244,384 B（系统三键 + 小窗关闭跟随控件，已验收通过）；第八轮包：asar 79,142,538 B / md5 fa7e23dd… / HAP 310,247,850 B（系统三键）；第七轮包：asar 79,139,390 B / md5 2a138f7f… / HAP 310,236,188 B（未读通知，待验收）；第六轮包：asar 79,137,954 B / md5 ed8cc848… / HAP 310,234,034 B（已验收通过）；第五轮包：asar 79,136,206 B / md5 d5aeb2e0… / HAP 310,227,330 B（已验收通过）。备份 /tmp/bpc-backups/：app.asar.bak-ebedae32（基线）、bak-1abce472（第九轮包）、bak-fa7e23dd（第八轮包）、bak-2a138f7f（第七轮包）、bak-ed8cc848（第六轮包）、bak-d5aeb2e0（第五轮包）、bak-a78792d2、bak-7c86d495、bak-d6c80fe0、bak-6655d44a。"
   }
 }

@@ -1,0 +1,1 @@
+["emitDownloadProgressChange"](r) {this["sendEventToWindow"](this["configService"]["mainWindow"], "download/progressChange", {"data": r});}

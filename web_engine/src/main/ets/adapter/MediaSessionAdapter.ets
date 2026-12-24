@@ -34,6 +34,7 @@ import Inject from '../common/InjectModule';
 import { AbilityManager } from '../common/AbilityManager';
 import { ConfigData } from '../common/Constants';
 import lazy { AppWindowAdapter } from './AppWindowAdapter';
+import { QuickBarProgress } from './QuickBarProgress';
 
 const TAG: string = 'MediaSession';
 const LISTEN_PORT: number = 23333;
@@ -48,6 +49,11 @@ const CMD_HISTORY_MAX: number = 60;
 const LONGPOLL_MAX_WAIT: number = 60;
 // 连接缓冲硬上限——超出视为异常流量，丢弃整段防内存无限增长
 const CONN_BUF_LIMIT: number = 131072;
+// feat(dlnotify-v6, 2026-12-24): 下载通知回收——取消/删除任务后客户端不再上报，按「多久没进度」回收
+const DL_REAP_IDLE_MS: number = 6000;
+const DL_REAP_TICK_MS: number = 3000;
+// fix(dl-table-cap): 四张状态表总上限（超过后淘汰最老的已完成条目并撤通知）
+const DL_TABLE_MAX: number = 32;
 
 interface MediaStatusPayload {
   // 上报实例标识（preload 端生成，用于区分窗口来源与命令目标）
@@ -78,6 +84,16 @@ interface NotifyPayload {
   title?: string;
   text?: string;
   url?: string;
+}
+
+// feat(dlnotify-v1, 2026-12-24): 下载进度上报（asar 主进程 emitDownloadProgressChange 直报 /download/progress）
+interface DownloadProgressPayload {
+  // 客户端发的 itemId 是数字（JSON 里无引号），不是字符串
+  itemId?: string | number;
+  title?: string;
+  progress?: number; // 0-100（前端以 ${progress}% 渲染，为百分比值）
+  speed?: number;
+  status?: string;   // completed / error / damaged / downloading / ...
 }
 
 // feat(avcover-api): B 站网页侧从不上报封面（旧项目 2026-10-18 实测 cover 恒为 0），
@@ -185,6 +201,18 @@ export class MediaSessionAdapter extends BaseAdapter {
   // feat(avcover-api): tag → 封面图 URL 缓存（避免重复调 view/live 接口）
   private coverPicCache: Map<string, string> = new Map<string, string>();
 
+  // feat(dlnotify-v1, 2026-12-24): 下载进度通知状态——itemId→通知id 映射 / 上次整数百分比 / 终态标记
+  private dlNotifyIds: Map<string, number> = new Map<string, number>();
+  private dlNotifySeq: number = 0;
+  private dlLastPct: Map<string, number> = new Map<string, number>();
+  private dlFinished: Map<string, boolean> = new Map<string, boolean>();
+  private dlLastAt: Map<string, number> = new Map<string, number>();
+  private dlReaperTimer: number = -1;
+  private dlWantAgent: WantAgent | undefined = undefined;
+  private dlTemplateChecked: boolean = false;
+  private dlTemplateSupported: boolean = false;
+  private dlNotifAuthTried: boolean = false;
+
   // 启动入口: WebAbility.onWindowStageCreate 调用一次（start 内幂等）
   start(context: common.Context): void {
     if (this.context !== undefined) {
@@ -200,6 +228,14 @@ export class MediaSessionAdapter extends BaseAdapter {
       this.appIndex = 0;
     }
     this.startHttpServer();
+    // feat(dlnotify-v6): 启动下载通知回收器（取消/删除任务后客户端不再上报，只能靠超时回收）
+    this.startDlNotifyReaper();
+    // feat(quickbar): Dock 图标观看进度（Desktop Extension Kit quickBarManager，能力不支持则静默降级）
+    try {
+      QuickBarProgress.init(context);
+    } catch (eQb) {
+      LogUtil.warn(TAG, 'QuickBarProgress init failed: ' + JSON.stringify(eQb));
+    }
   }
 
   // ==================== 系统通知(站内未读转发) ====================
@@ -237,6 +273,238 @@ export class MediaSessionAdapter extends BaseAdapter {
       LogUtil.info(TAG, 'system notification published: ' + (payload.title ?? '') + ' / ' + (payload.text ?? ''));
     } catch (err) {
       LogUtil.error(TAG, 'publishSystemNotification failed: ' + JSON.stringify(err));
+    }
+  }
+
+  // ==================== 系统通知(下载进度·圆环) feat(dlnotify-v1) ====================
+
+  // 下载进度 → downloadTemplate 圆环通知：
+  //   · itemId 映射固定通知 id：首次 publish 创建，后续同 id 更新（updateOnly+isAlertOnce 静默）；
+  //   · 节流：整数百分比未变则跳过（主进程侧另有 500ms/任务节流兜底）；
+  //   · 终态：completed/进度≥100 → 进度环消失（缓存完成）；error/damaged → 缓存失败；
+  //   · 终态幂等：重复终态不重复发布；终态后再来非终态（同 itemId 重新下载）则重置状态。
+  private async handleDownloadProgress(payload: DownloadProgressPayload): Promise<void> {
+    try {
+      if (this.context === undefined) {
+        return;
+      }
+      const itemIdRaw = payload.itemId;
+      const itemId: string =
+        (itemIdRaw === undefined || itemIdRaw === null) ? '' : String(itemIdRaw);
+      if (itemId.length === 0) {
+        LogUtil.warn(TAG, 'download progress without itemId, skipped: ' +
+          JSON.stringify(payload).substring(0, 160));
+        return;
+      }
+      this.dlLastAt.set(itemId, Date.now());
+      const titleRaw = payload.title;
+      const title = (titleRaw !== undefined && titleRaw.length > 0) ? titleRaw : '哔哩哔哩视频';
+      const pctRaw = payload.progress ?? 0;
+      let pct = Math.round(pctRaw);
+      if (pct < 0) {
+        pct = 0;
+      }
+      if (pct > 100) {
+        pct = 100;
+      }
+      const status = payload.status ?? '';
+      const done = status === 'completed' || pct >= 100;
+      const failed = status === 'error' || status === 'damaged';
+      const finished = this.dlFinished.get(itemId) === true;
+      if (finished && (done || failed)) {
+        return;
+      }
+      if (finished && !done && !failed) {
+        this.dlFinished.delete(itemId);
+        this.dlLastPct.delete(itemId);
+      }
+      const lastPct = this.dlLastPct.get(itemId);
+      if (!done && !failed && lastPct !== undefined && lastPct === pct) {
+        return;
+      }
+      this.dlLastPct.set(itemId, pct);
+      if (done || failed) {
+        this.dlFinished.set(itemId, true);
+      }
+      let nid = this.dlNotifyIds.get(itemId);
+      const firstPublish = nid === undefined;
+      if (nid === undefined) {
+        this.dlNotifySeq += 1;
+        nid = 31000 + this.dlNotifySeq;
+        this.dlNotifyIds.set(itemId, nid);
+      }
+      await this.publishDownloadNotification(nid, title, pct, done, failed, firstPublish);
+    } catch (err) {
+      LogUtil.error(TAG, 'handleDownloadProgress failed: ' + JSON.stringify(err));
+    }
+  }
+
+  // 发布/更新下载模板通知（圆环）。wantAgent 复用缓存（点击拉起应用主窗）。
+  private async publishDownloadNotification(nid: number, title: string, pct: number,
+    done: boolean, failed: boolean, firstPublish: boolean): Promise<void> {
+    try {
+      if (!this.dlNotifAuthTried) {
+        this.dlNotifAuthTried = true;
+        try {
+          const enabled = await notificationManager.isNotificationEnabled();
+          LogUtil.info(TAG, 'notification enabled: ' + enabled);
+          if (!enabled && this.context !== undefined) {
+            await notificationManager.requestEnableNotification(this.context as common.UIAbilityContext);
+            LogUtil.info(TAG, 'requestEnableNotification done');
+          }
+        } catch (authErr) {
+          LogUtil.warn(TAG, 'ensureNotifyAuth failed: ' + JSON.stringify(authErr));
+        }
+      }
+      if (!this.dlTemplateChecked) {
+        this.dlTemplateChecked = true;
+        try {
+          this.dlTemplateSupported = await notificationManager.isSupportTemplate('downloadTemplate');
+        } catch (e) {
+          this.dlTemplateSupported = true;
+        }
+        LogUtil.info(TAG, 'downloadTemplate supported: ' + this.dlTemplateSupported);
+      }
+      if (!this.dlTemplateSupported) {
+        return;
+      }
+      let agent = this.dlWantAgent;
+      if (agent === undefined) {
+        agent = await wantAgent.getWantAgent({
+          wants: [
+            {
+              bundleName: this.selfBundleName(),
+              abilityName: 'EntryAbility'
+            }
+          ],
+          actionType: wantAgent.OperationType.START_ABILITY,
+          requestCode: 0,
+          actionFlags: [wantAgent.WantAgentFlags.UPDATE_PRESENT_FLAG]
+        });
+        this.dlWantAgent = agent;
+      }
+      const fileName = title.length > 100 ? title.substring(0, 100) : title;
+      let stateText = '正在下载 ' + pct + '%';
+      if (done) {
+        stateText = '下载完成';
+      }
+      if (failed) {
+        stateText = '下载失败';
+      }
+      let mainTitle: string = '正在缓存';
+      if (done) {
+        mainTitle = '缓存完成';
+      } else if (failed) {
+        mainTitle = '缓存失败';
+      }
+      const template: notificationManager.NotificationTemplate = {
+        name: 'downloadTemplate',
+        data: {
+          'title': mainTitle,
+          'fileName': fileName,
+          'progressValue': done ? 100 : pct
+        }
+      };
+      const request: notificationManager.NotificationRequest = {
+        id: nid,
+        content: {
+          notificationContentType: notificationManager.ContentType.NOTIFICATION_CONTENT_BASIC_TEXT,
+          normal: {
+            title: fileName,
+            text: stateText,
+            additionalText: done ? '' : pct + '%'
+          }
+        },
+        notificationSlotType: notificationManager.SlotType.CONTENT_INFORMATION,
+        template: template,
+        wantAgent: agent,
+        isAlertOnce: true
+      };
+      if (!firstPublish) {
+        request.updateOnly = true;
+      }
+      await notificationManager.publish(request);
+      LogUtil.info(TAG, `download notify id=${nid} pct=${pct} done=${done} failed=${failed} first=${firstPublish}`);
+    } catch (err) {
+      LogUtil.error(TAG, 'publishDownloadNotification failed: ' + JSON.stringify(err));
+    }
+  }
+
+  // feat(dlnotify-v6): 下载通知回收器——只回收未到终态的通知；completed/error/damaged 保留。
+  private startDlNotifyReaper(): void {
+    if (this.dlReaperTimer !== -1) {
+      return;
+    }
+    this.dlReaperTimer = setInterval(() => {
+      this.reapStaleDlNotifications();
+      this.trimFinishedDlNotifications();
+    }, DL_REAP_TICK_MS);
+  }
+
+  // fix(dl-table-cap v1): 淘汰最老的已完成下载通知，给四张状态表封顶。
+  private trimFinishedDlNotifications(): void {
+    if (this.dlNotifyIds.size <= DL_TABLE_MAX) {
+      return;
+    }
+    const drop: string[] = [];
+    const excess: number = this.dlNotifyIds.size - DL_TABLE_MAX;
+    this.dlNotifyIds.forEach((nid: number, itemId: string) => {
+      if (drop.length >= excess) {
+        return;
+      }
+      if (this.dlFinished.get(itemId) === true) {
+        drop.push(itemId);
+      }
+    });
+    for (let i = 0; i < drop.length; i++) {
+      const itemId: string = drop[i];
+      const nid: number | undefined = this.dlNotifyIds.get(itemId);
+      if (nid === undefined) {
+        continue;
+      }
+      this.dlNotifyIds.delete(itemId);
+      this.dlLastPct.delete(itemId);
+      this.dlFinished.delete(itemId);
+      this.dlLastAt.delete(itemId);
+      notificationManager.cancel(nid).then(() => {
+        LogUtil.info(TAG, 'download notify trimmed id=' + nid + ' (cap=' + DL_TABLE_MAX + ')');
+      }).catch((err: Error) => {
+        LogUtil.warn(TAG, 'download notify trim cancel failed id=' + nid + ': ' + JSON.stringify(err));
+      });
+    }
+  }
+
+  private reapStaleDlNotifications(): void {
+    if (this.dlNotifyIds.size === 0) {
+      return;
+    }
+    const now: number = Date.now();
+    const staleIds: string[] = [];
+    this.dlNotifyIds.forEach((nid: number, itemId: string) => {
+      if (this.dlFinished.get(itemId) === true) {
+        return;
+      }
+      const at: number | undefined = this.dlLastAt.get(itemId);
+      if (at === undefined || now - at >= DL_REAP_IDLE_MS) {
+        staleIds.push(itemId);
+      }
+    });
+    for (let i = 0; i < staleIds.length; i++) {
+      const itemId: string = staleIds[i];
+      const nid: number | undefined = this.dlNotifyIds.get(itemId);
+      if (nid === undefined) {
+        continue;
+      }
+      this.dlNotifyIds.delete(itemId);
+      this.dlLastPct.delete(itemId);
+      this.dlFinished.delete(itemId);
+      this.dlLastAt.delete(itemId);
+      notificationManager.cancel(nid).then(() => {
+        LogUtil.info(TAG, 'download notify recycled id=' + nid + ' (no progress ' +
+          DL_REAP_IDLE_MS + 'ms)');
+      }).catch((err: Error) => {
+        LogUtil.warn(TAG, 'download notify cancel failed id=' + nid + ': ' + JSON.stringify(err));
+      });
     }
   }
 
@@ -442,6 +710,10 @@ export class MediaSessionAdapter extends BaseAdapter {
       return;
     }
     LogUtil.info(TAG, `player window id=${id} hidden/closed -> release AVSession content`);
+    try {
+      QuickBarProgress.onPlayerClosed();
+    } catch (eQbC) {
+    }
     this.hiddenPlayerWindowId = id;
     this.activePlayerWindowId = 0;
     this.lastActiveIid = '';
@@ -498,6 +770,11 @@ export class MediaSessionAdapter extends BaseAdapter {
       // 已关闭（隐藏）的播放窗仍可能继续上报（页面未销毁）：重新显示前忽略，避免播控内容被建回来。
       if (widVal > 0 && widVal === this.hiddenPlayerWindowId) {
         return;
+      }
+      // feat(quickbar): Dock 图标观看进度（播放窗媒体状态；暂停也更新为 PAUSED）
+      try {
+        QuickBarProgress.update(payload.position ?? 0, payload.duration ?? 0, payload.state === 'playing');
+      } catch (eQbU) {
       }
       if (widVal > 0) {
         this.activePlayerWindowId = widVal;
@@ -1198,6 +1475,18 @@ export class MediaSessionAdapter extends BaseAdapter {
       LogUtil.info(TAG, 'notify received: ' + (payload.title ?? '') + ' / ' + (payload.text ?? ''));
       this.publishSystemNotification(payload);
       this.respond(cid, st.client, 200, '{"ok":true}', closeRequested);
+    } else if (method === 'POST' && path.startsWith('/download/progress')) {
+      // feat(dlnotify-v1): 主进程下载进度 → 系统下载模板通知（圆环进度）
+      let payload: DownloadProgressPayload = {};
+      try {
+        payload = JSON.parse(body) as DownloadProgressPayload;
+      } catch (e) {
+        LogUtil.error(TAG, `bad json (${body.length}B): ${body.substring(0, 150)}`);
+        this.respond(cid, st.client, 400, '{"error":"bad json"}', closeRequested);
+        return;
+      }
+      this.handleDownloadProgress(payload);
+      this.respond(cid, st.client, 200, '{"ok":true}', closeRequested);
     } else if (method === 'GET' && path.startsWith('/probe')) {
       // 诊断探针：只记日志，不参与任何业务（hello/hooked/found/diag/exec/httperr/bridgeport）
       const qIdxP = path.indexOf('?');
@@ -1239,6 +1528,13 @@ export class MediaSessionAdapter extends BaseAdapter {
           LogUtil.info(TAG, 'decor theme <- main=' + mainDark + ' player=' + playerDark);
         } catch (eDecor) {
           LogUtil.warn(TAG, 'decor theme apply failed: ' + JSON.stringify(eDecor));
+        }
+      }
+      // feat(quickbar): 播放窗页面心跳（preload 每 5s 一条 /probe?event=pageTick）→ Dock 进度续期。
+      if (qText.indexOf('event=pageTick') >= 0) {
+        try {
+          QuickBarProgress.keepAlive();
+        } catch (eQbK) {
         }
       }
       // feat(syswinbtn v2, 2026-12-24): 小窗模式 + 控件显隐 → 系统三键（旧壳 feat(mini-ctrl v2) 同款）。
