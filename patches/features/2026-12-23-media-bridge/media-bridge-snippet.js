@@ -340,21 +340,20 @@
 
     // feat(syswinbtn v1, 2026-12-24): 隐藏网页自绘的三键（保留占位、不改间距；系统三键由壳层开启）。
     // 只做 visibility:hidden，不动任何 margin/width/占位元素。
-    //   · 主窗 index.html      → .app_header--right-btns（三键容器）+ .app_header--right-divider
-    //   · 播放窗 player.html   → .right-window-btns（三键容器）+ .app_player--header-right .right-divider
+    //   · 主窗 index.html      → .app_header--right-btns（三键容器）
+    //   · 播放窗 player.html   → .right-window-btns（三键容器）
     //   · 播放窗小窗拖条       → .app_video--dragbar-right .ico_close（系统只留关闭 ×，网页关闭图标隐藏）
-    //   · universal.html       → .min-window-btn/.max-window-btn/.close-window-btn + 分隔线
+    //   · universal.html       → .min-window-btn/.max-window-btn/.close-window-btn
+    // 分隔线（.app_header--right-divider / .right-divider）保持可见——系统三键占位与网页三键占位等宽，
+    // 分隔线在系统三键左侧，不需要隐藏（保持原样）。
     function injectWinBtnHideCss() {
       try {
         if (document.getElementById('bpc-hide-web-winbtn')) { return; }
         var css = '' +
           '.app_header--right-btns{visibility:hidden!important}' +
-          '.app_header--right-divider{visibility:hidden!important}' +
           '.right-window-btns{visibility:hidden!important}' +
-          '.app_player--header-right .right-divider{visibility:hidden!important}' +
           '.app_video--dragbar-right .ico_close{visibility:hidden!important}' +
-          '.min-window-btn,.max-window-btn,.close-window-btn{visibility:hidden!important}' +
-          '.right-divider[data-v-2921c215]{visibility:hidden!important}';
+          '.min-window-btn,.max-window-btn,.close-window-btn{visibility:hidden!important}';
         var st = document.createElement('style');
         st.id = 'bpc-hide-web-winbtn';
         st.textContent = css;
