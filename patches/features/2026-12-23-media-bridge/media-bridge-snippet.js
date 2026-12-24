@@ -280,6 +280,37 @@
       } catch (eWatch) {}
     }
 
+    // feat(unread-notify v1, 2026-12-24): 站内未读消息 → 系统通知（旧壳同款）。
+    // B 站页面有未读时 document.title 以 "(n) " 开头；标题变化且 n 比上次大 → POST /notify
+    // → MediaSessionAdapter.publishSystemNotification（点击通知拉起主窗）。
+    var lastUnread = -1;
+    var lastUnreadTitle = '';
+    function checkUnread() {
+      var t = '';
+      try { t = document.title || ''; } catch (e) {}
+      if (t === lastUnreadTitle) { return; }
+      lastUnreadTitle = t;
+      var m = /^\((\d+)\)\s*/.exec(t);
+      var n = m ? parseInt(m[1], 10) : 0;
+      if (n > 0 && n > lastUnread) {
+        var body = JSON.stringify({
+          title: '哔哩哔哩',
+          text: '有 ' + n + ' 条新消息，点击查看',
+          url: 'https://message.bilibili.com/'
+        });
+        try {
+          var req = http.request({
+            host: '127.0.0.1', port: PORT, path: '/notify', method: 'POST', agent: agent,
+            headers: { 'Content-Type': 'application/json', 'Content-Length': byteLen(body) }
+          }, function (res) { try { res.resume(); } catch (eR) {} });
+          req.on('error', function () { probe('httperr', 'w=notify'); });
+          req.end(body);
+          bridgeLog('unread notify n=' + n);
+        } catch (eU) {}
+      }
+      lastUnread = n;
+    }
+
     // feat(hide-pause v1, 2026-12-24): 关播放窗即暂停（旧壳 hide-pause v2 精简版）。
     // 播放页 mount/show 时会调 window/catchClose → 主进程把该窗加入 catchCloseWinIds；
     // 用户关窗时主进程 preventDefault 并 send('window/willClose')；页面自身随后会调
@@ -822,6 +853,7 @@
     probe('bridgeport', 'src=' + PORT_INFO.src + '&port=' + PORT_INFO.port + '&aidx=' + PORT_INFO.idx);
     try { watchSplashReady(); } catch (eWatch0) {}
     try { notifyDecorTheme(); } catch (eDecor0) {}
+    try { checkUnread(); } catch (eUnread0) {}
     tryHello();
     var helloTimer = setInterval(function () {
       tryHello();
@@ -834,6 +866,7 @@
       try { ensureHook(); } catch (eT1) {}
       try { report(false); } catch (eT2) {}
       try { notifyDecorTheme(); } catch (eT4) {}
+      try { checkUnread(); } catch (eT5) {}
       if (tick % 15 === 0) { try { diagnoseNow(); } catch (eT3) {} }
     }, 1000);
     scheduleNextPoll(80);

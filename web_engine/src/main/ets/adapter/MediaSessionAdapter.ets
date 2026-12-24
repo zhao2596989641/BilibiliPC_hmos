@@ -24,6 +24,7 @@ import { avSession as AVSessionManager } from '@kit.AVSessionKit';
 import { image } from '@kit.ImageKit';
 import { fileIo } from '@kit.CoreFileKit';
 import { http } from '@kit.NetworkKit';
+import { notificationManager } from '@kit.NotificationKit';
 import { wantAgent, WantAgent } from '@kit.AbilityKit';
 import Want from '@ohos.app.ability.Want';
 import socket from '@ohos.net.socket';
@@ -69,6 +70,13 @@ interface MediaStatusPayload {
   hasPrev?: boolean;
   hasNext?: boolean;
   // 当前页面 URL（用于识别主窗预览 video 与提取 bvid/直播 id）
+  url?: string;
+}
+
+// feat(unread-notify v1, 2026-12-24): 站内未读通知转发（preload 检测标题 (n) → POST /notify）
+interface NotifyPayload {
+  title?: string;
+  text?: string;
   url?: string;
 }
 
@@ -192,6 +200,44 @@ export class MediaSessionAdapter extends BaseAdapter {
       this.appIndex = 0;
     }
     this.startHttpServer();
+  }
+
+  // ==================== 系统通知(站内未读转发) ====================
+  // feat(unread-notify v1, 2026-12-24): preload 检测到 document.title 前缀 (n) 且未读数增加时
+  // POST /notify → 这里发一条系统通知；点击通知拉起 EntryAbility（主窗）。
+  private async publishSystemNotification(payload: NotifyPayload): Promise<void> {
+    if (this.context === undefined) {
+      return;
+    }
+    try {
+      const agent: WantAgent = await wantAgent.getWantAgent({
+        wants: [
+          {
+            bundleName: this.selfBundleName(),
+            abilityName: 'EntryAbility'
+          }
+        ],
+        actionType: wantAgent.OperationType.START_ABILITY,
+        requestCode: 0,
+        actionFlags: [wantAgent.WantAgentFlags.UPDATE_PRESENT_FLAG]
+      });
+      const request: notificationManager.NotificationRequest = {
+        id: Math.floor(Date.now() / 1000) % 2147483647,
+        content: {
+          notificationContentType: notificationManager.ContentType.NOTIFICATION_CONTENT_BASIC_TEXT,
+          normal: {
+            title: payload.title ?? '哔哩哔哩',
+            text: payload.text ?? '',
+            additionalText: ''
+          }
+        },
+        wantAgent: agent
+      };
+      await notificationManager.publish(request);
+      LogUtil.info(TAG, 'system notification published: ' + (payload.title ?? '') + ' / ' + (payload.text ?? ''));
+    } catch (err) {
+      LogUtil.error(TAG, 'publishSystemNotification failed: ' + JSON.stringify(err));
+    }
   }
 
   // ==================== AVSession ====================
@@ -1138,6 +1184,19 @@ export class MediaSessionAdapter extends BaseAdapter {
         return;
       }
       this.handleMediaStatus(payload);
+      this.respond(cid, st.client, 200, '{"ok":true}', closeRequested);
+    } else if (method === 'POST' && path.startsWith('/notify')) {
+      // feat(unread-notify v1): 站内未读 → 系统通知
+      let payload: NotifyPayload = {};
+      try {
+        payload = JSON.parse(body) as NotifyPayload;
+      } catch (e) {
+        LogUtil.error(TAG, `bad json (${body.length}B): ${body.substring(0, 150)}`);
+        this.respond(cid, st.client, 400, '{"error":"bad json"}', closeRequested);
+        return;
+      }
+      LogUtil.info(TAG, 'notify received: ' + (payload.title ?? '') + ' / ' + (payload.text ?? ''));
+      this.publishSystemNotification(payload);
       this.respond(cid, st.client, 200, '{"ok":true}', closeRequested);
     } else if (method === 'GET' && path.startsWith('/probe')) {
       // 诊断探针：只记日志，不参与任何业务（hello/hooked/found/diag/exec/httperr/bridgeport）
