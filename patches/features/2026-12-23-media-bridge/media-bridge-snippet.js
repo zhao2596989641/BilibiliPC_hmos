@@ -338,6 +338,31 @@
       }
     } catch (eHP0) {}
 
+    // fix(tray-state v2, 2026-12-24): 关播放窗/直播窗时页面调 window/forceClose（hideAbility），
+    // pagehide/beforeunload 不触发、页面实例仍在（旧壳实测）。在调用处补发 kind='gone'，
+    // 让 ArkTS 立刻把该窗口从 ShareMetaService 页面表移除（托盘三项与碰一碰候选同步更新）。
+    try {
+      var _eFC = require('electron');
+      if (_eFC && _eFC.ipcRenderer) {
+        var _wrapIpc = function (name) {
+          var orig = _eFC.ipcRenderer[name];
+          if (typeof orig !== 'function') { return; }
+          _eFC.ipcRenderer[name] = function () {
+            try {
+              var ch = arguments.length > 0 ? String(arguments[0]) : '';
+              if (ch === 'window/forceClose') {
+                try { reportGone(); } catch (eFG) {}
+              }
+            } catch (eFW) {}
+            return orig.apply(_eFC.ipcRenderer, arguments);
+          };
+        };
+        _wrapIpc('invoke');
+        _wrapIpc('send');
+        _wrapIpc('sendSync');
+      }
+    } catch (eFC0) {}
+
     // feat(adblock v3, 2026-12-24): 广告屏蔽——首页推荐流 + 搜索页（iframe/独立页）+ 播放页。
     // 依据 v1.21.2-1 render 包源码核对（不靠线上网页版猜）：
     //   · 首页（index.458ec876.js）：PictureAdCard 根 `.picture-ad-card`，渲染在栅格项
@@ -1619,6 +1644,9 @@
       // feat(share-card): 页面信息轮询（1s 一次，变化即报 / 5s 心跳；同时兼作 QuickBarProgress 的
       // 播放窗存活信号——播放窗 pageTick 在 ArkTS /share/page 路由里续期，关窗心跳断即回收）。
       try { pageTick(); } catch (ePt0) {}
+      // fix(tray-state v2): goneSent 是一次性标记，播放窗是 hidden 复用、页面不销毁——
+      // 页面还活着就重新武装，保证下一次关窗仍能立刻发 kind='gone'。
+      try { if (document.visibilityState !== 'hidden') { goneSent = false; } } catch (eRG) {}
       if (tick % 15 === 0) { try { diagnoseNow(); } catch (eT3) {} }
     }, 1000);
     scheduleNextPoll(80);

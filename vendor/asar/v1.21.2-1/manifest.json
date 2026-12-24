@@ -69,9 +69,9 @@
     ],
     "result": {
       "path": "web_engine/src/main/resources/resfile/resources/app.asar",
-      "size": 79178464,
-      "sha256": "f9ce77714de3b0817a526dae0e1970ffa665932b2c9a0ef2ccf1af3e140c3b55",
-      "md5": "83e8be814cbf29d6a499a87b12dfcbc7",
+      "size": 79180353,
+      "sha256": "d5c56f45c32eb9bd276360e380764ec8cacdedf70498451c9a8b3fad72078c61",
+      "md5": "e4536a609ecb1e8ae213d6dc93a8ae77",
       "files_changed_vs_upstream": [
         {
           "file": "index.js",
@@ -81,15 +81,15 @@
         },
         {
           "file": "main/app.js",
-          "size": 965848,
-          "delta": 3162,
-          "note": "tray-menu（去退出、tray-mute v3）+ tray-nav + close-owner v3 + download-notify v2 + live-show v1 + player-show v1"
+          "size": 966379,
+          "delta": 3693,
+          "note": "tray-menu（去退出、tray-mute v3）+ tray-nav + close-owner v3 + download-notify v2 + live-show v2（show 后 400ms loadURL + did-fail-load 重试/日志）+ player-show v1"
         },
         {
           "file": "main/assets/bili-preload.js",
-          "size": 129270,
-          "delta": 93916,
-          "note": "theme 19,561 B（含 hide-web-splash CSS）+ media-bridge 73,826 B（含 unread-notify / syswinbtn v2 / adblock v4 / share-card pageTick / splash 260ms / theme-decor / hide-pause / 计时） + quickbar nav: 分支"
+          "size": 130628,
+          "delta": 95274,
+          "note": "theme 19,561 B（含 hide-web-splash CSS）+ media-bridge 73,826 B（含 unread-notify / syswinbtn v2 / adblock v4 / share-card pageTick / splash 260ms / theme-decor / hide-pause / 计时） + quickbar nav: 分支 + forceClose gone + goneSent 重新武装"
         },
         {
           "file": "render/assets/index.458ec876.js",
@@ -99,6 +99,6 @@
         }
       ]
     },
-    "note": "2026-12-24 23:02：第十八轮（快捷栏右键快捷方式 QuickBarTasks + 托盘三项随播放/直播窗显隐 tray-state + 取消静音 tray-mute v3）从 ebedae32 基线重放 media-bridge（含 nav: 分支）→ sendkey → theme → tray-menu（含 tray-mute v3、无退出应用）→ tray-nav → close-owner → download-notify → live-show → player-show 后构建；相对上游 7,842 文件仅 4 个变化。signed HAP 310,528,615 B（sha256 1be03516ca08ff98f97f3477c6b028dd6bc065f24fd14a7843fc1c7b50674831），含 tray 资源与 shortcuts_config（4 项），HAP 内 asar md5 一致、无 .bak。第十四轮包：asar 79,177,490 B / md5 ec5e93c5… / HAP 310,514,013 B（托盘高清单色图标 + 菜单去退出）；第十三轮包：asar 79,177,567 B / md5 2e80f4f9… / HAP 310,496,259 B（直播窗首次点击不出窗口修复，已验收通过）；第十二轮包：asar 79,177,517 B / md5 95ca9223… / HAP 310,496,309 B（P2-2 碰一碰/分享/接续，已验收通过）；第十一轮包：asar 79,161,956 B / md5 0a710bd7… / HAP 310,310,988 B（广告屏蔽 v4，已验收通过）；第十轮包：asar 79,158,536 B / md5 20195392… / HAP 310,314,409 B；第九轮包：asar 79,144,625 B / md5 1abce472… / HAP 310,244,384 B（系统三键，已验收通过）；第八轮包：asar 79,142,538 B / md5 fa7e23dd… / HAP 310,247,850 B；第七轮包：asar 79,139,390 B / md5 2a138f7f… / HAP 310,236,188 B；第六轮包：asar 79,137,954 B / md5 ed8cc848… / HAP 310,234,034 B（已验收通过）；第五轮包：asar 79,136,206 B / md5 d5aeb2e0… / HAP 310,227,330 B（已验收通过）。备份 /tmp/bpc-backups/：app.asar.bak-ebedae32（基线）、bak-ec5e93c5（第十四轮包）、bak-2e80f4f9（第十三轮包）、bak-95ca9223（第十二轮包）、bak-0a710bd7（第十一轮包）、bak-20195392（第十轮包）、bak-1abce472（第九轮包）、bak-fa7e23dd（第八轮包）、bak-2a138f7f（第七轮包）、bak-ed8cc848（第六轮包）、bak-d5aeb2e0（第五轮包）、bak-a78792d2、bak-7c86d495、bak-d6c80fe0、bak-6655d44a。"
+    "note": "2026-12-24 23:19：第十九轮（关播放窗后托盘三项不消失：播控中心 hidden 判定复用 + preload forceClose gone；直播页加载加固 live-show v2）从 ebedae32 基线重放 media-bridge（含 nav:/forceClose gone）→ sendkey → theme → tray-menu（tray-mute v3、无退出应用）→ tray-nav → close-owner → download-notify → live-show v2 → player-show 后构建；相对上游 7,842 文件仅 4 个变化。signed HAP 310,534,235 B（sha256 b0c09c46e8c9f6ebb265dc4478ce19d1999c698dbdba15c82df30344b5f10603），HAP 内 asar md5 一致、无 .bak。第十五轮包：asar 79,178,464 B / md5 83e8be81… / HAP 310,528,615 B（快捷栏 + 托盘播放态 + 取消静音）；第十四轮包：asar 79,177,490 B / md5 ec5e93c5… / HAP 310,514,013 B（托盘高清单色图标 + 菜单去退出）；第十三轮包：asar 79,177,567 B / md5 2e80f4f9… / HAP 310,496,259 B（直播窗首次点击不出窗口修复，已验收通过）；第十二轮包：asar 79,177,517 B / md5 95ca9223… / HAP 310,496,309 B（P2-2 碰一碰/分享/接续，已验收通过）；第十一轮包：asar 79,161,956 B / md5 0a710bd7… / HAP 310,310,988 B（广告屏蔽 v4，已验收通过）；第十轮包：asar 79,158,536 B / md5 20195392… / HAP 310,314,409 B；第九轮包：asar 79,144,625 B / md5 1abce472… / HAP 310,244,384 B（系统三键，已验收通过）；第八轮包：asar 79,142,538 B / md5 fa7e23dd… / HAP 310,247,850 B；第七轮包：asar 79,139,390 B / md5 2a138f7f… / HAP 310,236,188 B；第六轮包：asar 79,137,954 B / md5 ed8cc848… / HAP 310,234,034 B（已验收通过）；第五轮包：asar 79,136,206 B / md5 d5aeb2e0… / HAP 310,227,330 B（已验收通过）。备份 /tmp/bpc-backups/：app.asar.bak-ebedae32（基线）、bak-83e8be81（第十五轮包）、bak-ec5e93c5（第十四轮包）、bak-2e80f4f9（第十三轮包）、bak-95ca9223（第十二轮包）、bak-0a710bd7（第十一轮包）、bak-20195392（第十轮包）、bak-1abce472（第九轮包）、bak-fa7e23dd（第八轮包）、bak-2a138f7f（第七轮包）、bak-ed8cc848（第六轮包）、bak-d5aeb2e0（第五轮包）、bak-a78792d2、bak-7c86d495、bak-d6c80fe0、bak-6655d44a。"
   }
 }

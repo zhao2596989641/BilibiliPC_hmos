@@ -744,6 +744,13 @@ export class MediaSessionAdapter extends BaseAdapter {
     }
   }
 
+  // fix(tray-state v2, 2026-12-24): 播控中心的「播放窗是否已关闭/隐藏」判定（onWindowHidden 置位、
+  // onWindowShown 清除）——托盘三项的显隐与播控中心共用同一判定，避免关闭播放窗后页面实例
+  // 仍存活（hideAbility、visibilityState 不变）继续心跳导致托盘三项不消失。
+  isPlayerWindowHidden(): boolean {
+    return this.hiddenPlayerWindowId > 0;
+  }
+
   private enqueueCommand(cmd: string): void {
     this.cmdSeq += 1;
     const item: CommandItem = { id: this.cmdSeq, cmd: cmd };
@@ -1571,7 +1578,7 @@ export class MediaSessionAdapter extends BaseAdapter {
       // StatusBarManagerAdapter 内部有状态去重，5s 一次心跳不会反复重建菜单。
       try {
         Inject.getOrCreate(StatusBarManagerAdapter).updateMenuForPlayerState(
-          ShareMetaService.hasPlayerWindow());
+          ShareMetaService.hasPlayerWindow(this.isPlayerWindowHidden()));
       } catch (eMenu) {
       }
       this.respond(cid, st.client, 200, '{"ok":true}', closeRequested);

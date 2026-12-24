@@ -639,7 +639,7 @@ export class ShareMetaService {
   // 判定口径与碰一碰一致：非主窗 + 页面自己没报隐藏 + 心跳没过期 + url 是播放页/直播页。
   // 用 url 而不是 kind：主窗里 hover 预览、直播卡片也会报 kind=live，
   // 只有 url 能区分"独立窗口"和"主窗里的卡片"。
-  static hasPlayerWindow(): boolean {
+  static hasPlayerWindow(ignorePlayerPage: boolean = false): boolean {
     const now: number = Date.now();
     for (let i = 0; i < ShareMetaService.pages.length; i++) {
       const e: PageEntry = ShareMetaService.pages[i];
@@ -650,6 +650,12 @@ export class ShareMetaService {
         continue;
       }
       const url: string = e.page.url !== undefined && e.page.url !== null ? e.page.url : '';
+      // fix(tray-state v2, 2026-12-24): 播放窗关闭走 hideAbility（页面实例仍在、visibilityState 不变），
+      // 其 /share/page 心跳会继续上报 player.html；由 MediaSessionAdapter 的播控中心判定
+      // （onWindowHidden → hiddenPlayerWindowId>0）告诉这里忽略播放页，直播窗仍按心跳/关闭回收。
+      if (ignorePlayerPage && url.indexOf('player.html') >= 0) {
+        continue;
+      }
       if (url.indexOf('player.html') >= 0 || url.indexOf('live.bilibili.com') >= 0) {
         return true;
       }
