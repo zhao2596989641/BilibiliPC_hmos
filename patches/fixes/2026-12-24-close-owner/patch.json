@@ -1,0 +1,6 @@
+{
+  "inner": "main/app.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(close-owner v3, 2026-12-24): 非主窗 close 时先退全屏并 0ms 补发 window/leaveFullScreen + fullScreenChange（CPF setFullScreen(false) 不回发原生事件），并加 1200ms close-watchdog（isVisible 判据）防全屏关窗挂死"
+}

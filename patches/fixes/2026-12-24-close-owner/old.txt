@@ -1,0 +1,1 @@
+const {isForceCloseWindows: a6, catchCloseWinIds: a7, isAppQuited: a8} = this["configService"];if (a6) return;

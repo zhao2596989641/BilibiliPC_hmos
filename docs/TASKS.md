@@ -71,7 +71,7 @@
     - 第五轮日志排查：30s 冷启动未复现（新日志主窗 13.6s 显示、preload 96ms、无 19s 静默）；首次播放窗预热 24.4s 空档 → `sendkey/new.txt` 新增 `browser-window-created` → `webContents.setBackgroundThrottling(false)`（`[bpc-main] backgroundThrottling=false window=…`）。
   - [~] P2-4b 三键配色（已实现，待验收）：`theme-snippet` 暴露 `__bpcThemeState`；media-bridge 上报 `/probe?event=theme-decor&main=..&player=..`；`MediaSessionAdapter` 写 `AppStorage.biliDecorMainDark/biliDecorPlayerDark`；`WebAbility` 轮询并调 `setDecorButtonStyle`（主窗 1s / 非主窗 500ms），日志 `decor button -> dark/light (win=…)`。
   - [~] P2-4c 托盘菜单 + 退出（已实现，待验收）：新增 `patches/fixes/2026-12-24-tray-menu`（app.js 旧壳 12 项 + 退出）与 `patches/fixes/2026-12-24-tray-nav`（web `goToPage` 补 MinePage/MineWatchLaterPage/MineFavoritePage/MessagePage）；`StatusBarManager` 修 `moduleName='electron'`、separator 分组、菜单去重。
-  - [~] P2-4d 关窗行为（已实现，待验收）：media-bridge 监听 `window/willClose`（仅 player.html）立即 pause，日志 `probe: event=hidepause&reason=willClose`；关播放窗隐藏不带走主窗、全屏关窗沿用上游 `window/leaveFullScreen`+`window/forceClose`，待真机确认。
+  - [~] P2-4d 关窗行为（已实现，待验收）：media-bridge 监听 `window/willClose`（仅 player.html）立即 pause；关播放窗隐藏不带走主窗（已由日志 12:41 确认 OK）；全屏关窗新增 `patches/fixes/2026-12-24-close-owner`（非主窗 `setFullScreen(false)` + 0ms 补发 `window/leaveFullScreen`/`fullScreenChange` + 1200ms close-watchdog）；`sendkey/new.txt` 新增 quit-by-close-main（主窗 `prependListener('close')` 读 `getIsQuitByCloseMain` 为真则 `app.quit()`）。日志 `close-fs` / `close-watchdog` / `hidepause` / `quit-by-close-main`。
   - [ ] P2-4e 其它 preload 注入与窗口事件（待调研/分批）
   - [ ] P2-4e 其它 preload 注入与窗口事件（旧壳 `main/index.js` 注入 / `windowEvents` 等，按需）
 - [ ] P2-5 应用分身/下载通知/广告屏蔽/播放自愈（与 Phase 3 收敛一起；前后台先用 v40 `windowVisibilityChange` + `PowerMonitor`）

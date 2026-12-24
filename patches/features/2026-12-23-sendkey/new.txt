@@ -86,3 +86,28 @@ try{const _e2=require("electron");const _ipc=_e2.ipcMain;
 _ipc.on('bpc/systemTheme',(ev)=>{try{ev.returnValue=(_e2.nativeTheme&&_e2.nativeTheme.shouldUseDarkColors)?'dark':'light'}catch(_e){ev.returnValue='light'}});
 _ipc.on('bpc/systemThemeChanged',(ev,payload)=>{try{const sys=((payload&&payload.system)==='dark')?'dark':'light';const app=global.biliApp;try{if(_e2.nativeTheme&&_e2.nativeTheme.themeSource!==sys){_e2.nativeTheme.themeSource=sys}}catch(_eNt){}try{if(app&&app.configService){app.configService.isSystemDarkTheme=(sys==='dark')}}catch(_e3){}try{if(app&&app.eventsService&&typeof app.eventsService.emitAppThemeChange==='function'){app.eventsService.emitAppThemeChange('SystemTheme')}}catch(_e4){}try{const _l=require("electron-log");const _g=(_l&&_l.default)?_l.default:_l;if(_g&&typeof _g.info==='function'){_g.info('[bpc-main] systemThemeChanged -> '+sys)}}catch(_e5){}}catch(_e){}});
 }catch(_eSystemTheme){}
+
+// ===== feat(quit-by-close v1, 2026-12-24): 主窗「关闭即退出」设置 =====
+// 上游 handleMainWindowClose 默认只 hide 到托盘；旧壳 index.js 用 prependListener('close')
+// 读 storeService.getIsQuitByCloseMain()，为真则 app.quit()。这里按旧壳实现，轮询等 global.mainWindow 出现。
+try {
+  const _qbc = () => {
+    const w = global.mainWindow;
+    if (!w || w.__biliQuitByCloseHooked) return false;
+    w.__biliQuitByCloseHooked = true;
+    w.prependListener('close', () => {
+      try {
+        const _s = global.biliApp && global.biliApp.storeService;
+        if (_s && _s.getIsQuitByCloseMain && _s.getIsQuitByCloseMain()) {
+          try {
+            const _elQ = require('electron-log'); const _lgQ = (_elQ && _elQ.default) ? _elQ.default : _elQ;
+            if (_lgQ && typeof _lgQ.info === 'function') { _lgQ.info('quit-by-close-main: quitting app'); }
+          } catch (_eLQ) {}
+          setTimeout(() => { try { require('electron').app.quit(); } catch (_eQ) {} }, 0);
+        }
+      } catch (_eS) {}
+    });
+    return true;
+  };
+  const _qbt = setInterval(() => { try { if (_qbc()) clearInterval(_qbt); } catch (_eT) {} }, 500);
+} catch (_eQBC) {}
