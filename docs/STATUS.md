@@ -1,6 +1,6 @@
 # STATUS · bilibili_PC 当前状态（唯一真相源）
 
-> 最后更新：**2026-12-24 21:2x**（Phase 2：**第十轮完成待验收**——广告屏蔽 v3（首页/搜索 iframe/播放页，已按 v1.21.2-1 源码核对判据与隐藏容器）、下载进度圆环通知（app.js `/download/progress` + `downloadTemplate`）、QuickBarProgress（Dock 观看进度，`@kit.DeskTopExtensionKit` 编译验证通过）；HAP **310,314,409 B** 待验收）
+> 最后更新：**2026-12-24 22:0x**（Phase 2：**广告屏蔽 v4** 修复播放页「相关推荐」上方 `.ad-area` 漏网（根因：预加载在 document_start 时 documentElement 未就绪导致主文档 attach 直接 return；v4 等 DOMContentLoaded + 1s 重试 + 播放页 JS 扫描 `.ad-area` 与相关推荐卡广告）；HAP **310,310,988 B** 待验收）
 > 历史：**2026-12-23 17:4x**（P2-1 第三轮验收：窗口 id 映射生效前 preload 在预热窗拿不到 `getWindowId()` 而回退到 Electron id=2，`bpcTargetWindow=browser2` 不存在 → 系统新建 Ability 并弹出残留实例键 `browser4` → 重复窗口 id → **最小化点卡片闪退**。第四轮修复：wid 未解析保持 0（不再用 eid 顶替）+ 视频挂钩/可见/聚焦时重查 + ArkTS 与 onAcceptWant 双重校验目标窗口必须存在/活跃；新包 **待验收**）
 > 修改规则：动过工程/版本/决策后立即更新本文件；过程细节放 `sessions/`。
 
@@ -28,7 +28,7 @@
 | 签名 | 已配置（主人 2026-12-22 在 DevEco 自动签名，写回 `build-profile.json5` 的 signingConfigs；材料在 `~/.ohos/config/default_bilibili_PC*.{p12,p7b,cer}`，不入库） |
 | 签名构建 | `electron-default-signed.hap` 220,399,091 B（sha256 `6685aae3…`）；`hap-sign-tool verify-app` → `hap verify successed!`；profile: debug / bundle-name `com.lyldeer.bilibiliPC` |
 | 设备验证 | Phase 0：✅ 默认 app 启动/加载网页正常。Phase 1（v1.21.2-1 asar）：✅ 启动/登录（修复后立即刷新）/首页/播放/全屏/小窗。Phase 2：P2-0 `feat(is-ohos v1)` 回归通过（2026-12-23）；P2-1 第一轮：标题/进度/控制/hover/回归通过；第二轮：封面通过，最小化点卡片拉主窗、关播放窗未释放播控；第三轮：最小化点卡片**闪退**；第四轮：修复后**主人验收通过**（最小化点卡片唤起播放窗、关播放窗释放播控均 OK）✅；P2-4 主题/开屏第一轮：启动页深色 ✅、跟随系统 ❌、视频页启动页 logo ❌（第二轮已修待验收）；P2-4 主题/开屏第二轮：系统深浅色跟随 ✅；视频页启动页 logo 仍在 ❌（第三轮改为 OPTIONAL_SHOW 待验收）；P2-4 主题/开屏第三轮：系统深浅色跟随 ✅；播放页应用图标启动页仍在 ❌；开屏序列怪/偶发 30s 冷启动 → 第四轮修复待验收；P2-4 主题/开屏第四轮：✅ 主人 12-24 12:48 验收通过；P2-4b/c/d 第五轮待验收 |
-| 当前构建（第十轮：广告屏蔽 + 下载通知 + Dock 进度，待验收） | resfile `app.asar` = 上游 v1.21.2-1 + `fix(window-replace v1)` + `feat(is-ohos v1)` + `feat(media-bridge v5: splashReady/计时/decor-theme/hide-pause/unread-notify/syswinbtn v2/adblock v3/pageTick)` + `feat(sendkey + bpc/log + systemTheme + main-system-theme v4 + backgroundThrottling + quit-by-close)` + `feat(theme-system v3 + __bpcThemeState + hide-web-splash CSS)` + `feat(tray-menu v1)` + `feat(tray-nav v1)` + `fix(close-owner v3)` + `feat(download-notify v2)`；相对上游 **4 个文件**变化（index.js 3,142,644 B / main/app.js 965,430 B / preload 109,760 B / render/assets/index.458ec876.js 533,931 B）；md5 `201953924394a712930f937a7ce0a0c2` / sha256 `0d2a81f6610549aa55878bfb803c48440aaeaa41d04d6796f9728f3f2912f91e` / 79,158,536 B；signed HAP **310,314,409 B（sha256 `c19b6796dd752c177a3fabde71aa6bc55e416af36d74d3ad5699ad581f71272e`）**；壳层同轮：`QuickBarProgress.ets`（新）、`MediaSessionAdapter`（dlnotify + quickbar + pageTick）、`web_engine/src/main/module.json5` 权限已含 SET_ABILITY_INSTANCE_INFO；备份 `/tmp/bpc-backups/`（`ebedae32` 基线、`1abce472` 第九轮包、`fa7e23dd` 第八轮包、`2a138f7f` 第七轮包）；详见 `docs/sessions/2026-12-24-p2-4bcd-tray.md` §11 与 `vendor/asar/v1.21.2-1/manifest.json` |
+| 当前构建（第十一轮：广告屏蔽 v4 播放页修复，待验收） | resfile `app.asar` = 上游 v1.21.2-1 + `fix(window-replace v1)` + `feat(is-ohos v1)` + `feat(media-bridge v6: splashReady/计时/decor-theme/hide-pause/unread-notify/syswinbtn v2/adblock v4/pageTick)` + `feat(sendkey + bpc/log + systemTheme + main-system-theme v4 + backgroundThrottling + quit-by-close)` + `feat(theme-system v3 + __bpcThemeState + hide-web-splash CSS)` + `feat(tray-menu v1)` + `feat(tray-nav v1)` + `fix(close-owner v3)` + `feat(download-notify v2)`；相对上游 **4 个文件**变化（index.js 3,142,644 B / main/app.js 965,430 B / preload 109,760 B / render/assets/index.458ec876.js 533,931 B）；md5 `0a710bd7024fa2cc214ba48b2341db8d` / sha256 `5fbc58f1fcca7a011d8e2f755de65a51ceff15131b9c26908cef185850d64696` / 79,161,956 B；signed HAP **310,310,988 B（sha256 `d6afccd072c19466944711c66df3b82b71091507f87a33919a83b9dcac4a2a02`）**；壳层同轮：`QuickBarProgress.ets`（新）、`MediaSessionAdapter`（dlnotify + quickbar + pageTick）、`web_engine/src/main/module.json5` 权限已含 SET_ABILITY_INSTANCE_INFO；备份 `/tmp/bpc-backups/`（`ebedae32` 基线、`20195392` 第十轮包、`1abce472` 第九轮包、`fa7e23dd` 第八轮包）；详见 `docs/sessions/2026-12-24-p2-4bcd-tray.md` §11 与 `vendor/asar/v1.21.2-1/manifest.json` |
 | git | 本地 `main` 已推送远端 `gitcode`：`git@gitcode.com:zhao2596989641/BilibiliPC_hmos.git` |
 | 旧仓库 | `../bilibili-electron-HarmonyOS`（根迁移提交 `c3b0b5a`，已推 gitcode；旧内容完整保留） |
 
@@ -59,7 +59,7 @@
 - [x] **第五轮验收（2026-12-24 18:56 主人）**：通过——「看起来没啥大问题」（三键/托盘/关窗/预热包整体验收通过）。
 - [x] **第六轮验收（2026-12-24 19:53 主人）**：开屏末尾大 logo、全屏悬停标题栏/任务栏 **通过**；未读系统通知暂缓验收（没人发消息）。
 - [x] **第九轮验收（2026-12-24 20:4x 主人）**：**通过**——「系统三键验收完毕，没啥问题」；系统三键 + 小窗关闭 × 跟随播放控件显隐 完结（P2-4b2 done）。
-- [ ] **待验收第十轮（2026-12-24 21:2x）**：① 广告屏蔽（首页/搜索页/播放页，不误杀、不留空白）；② 下载进度圆环通知（进行中/完成/失败/取消回收）；③ QuickBarProgress（Dock 图标观看进度，播放/暂停/关窗回收）。当前 HAP **310,314,409 B**（asar md5 `20195392…` / sha256 `0d2a81f6…` / 79,158,536 B）。
+- [ ] **待验收第十一轮（2026-12-24 22:0x）**：广告屏蔽 v4 —— 播放页「相关推荐」上方（合集与推荐之间）广告块消失、推荐列表上移无空白；回归首页/搜索广告屏蔽。其余第十轮功能（下载圆环通知、QuickBarProgress）同包待验收。当前 HAP **310,310,988 B**（asar md5 `0a710bd7…` / sha256 `5fbc58f1…` / 79,161,956 B）。
 - 安装命令（同签名覆盖安装即可）：
   ```bash
   hdc install -r "/storage/Users/currentUser/Documents/codes/bilibili_hmos/codes/bilibili_PC/electron/build/default/outputs/default/electron-default-signed.hap"

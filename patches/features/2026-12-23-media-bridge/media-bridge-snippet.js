@@ -466,6 +466,9 @@
         }
         function injectCss(doc, kind) {
           try {
+            if (!doc) { return; }
+            var host = doc.head || doc.documentElement;
+            if (!host) { return; }
             var id = '__bili_adblock_css_' + kind;
             if (doc.getElementById(id)) { return; }
             var css = '';
@@ -479,48 +482,102 @@
                 '.video-list-item:has(' + PINK_SEL + '),' +
                 '.picture-ad-card{display:none!important}';
             } else if (kind === 'player') {
-              css = '.ad-area{display:none!important}';
+              // 播放页：右侧栏广告块 .ad-area（PictureAdCard/flyVideo/占位都在这一个块里，位于
+              // 合集与相关推荐之间）；另兜底相关推荐卡（.app_video--rec-card / .app_ogv--rec-card）
+              // 里若混入广告卡（PictureAdCard 或 shared BiliVideoCard 的 stats--adicon 广告角标）。
+              css = '.ad-area{display:none!important}' +
+                '.app_video--rec-card:has(.picture-ad-card),' +
+                '.app_ogv--rec-card:has(.picture-ad-card),' +
+                '.app_video--rec-card:has(.bili-video-card__stats--adicon),' +
+                '.app_ogv--rec-card:has(.bili-video-card__stats--adicon),' +
+                '.picture-ad-card{display:none!important}';
             }
             var st = doc.createElement('style');
             st.id = id;
             st.textContent = css;
-            (doc.head || doc.documentElement).appendChild(st);
+            host.appendChild(st);
           } catch (eCss) {}
+        }
+        // 播放页广告扫描：.ad-area 整块 + 相关推荐卡里若混入广告卡
+        function scanPlayer(root) {
+          if (!root || !root.querySelectorAll) { return; }
+          try {
+            if (root.nodeType === 1 && root.matches && root.matches('.ad-area')) {
+              hideEl(root, 'player');
+            }
+          } catch (eP0) {}
+          var areas = null;
+          try { areas = root.querySelectorAll('.ad-area'); } catch (eP1) { areas = null; }
+          if (areas) {
+            for (var a = 0; a < areas.length; a++) { hideEl(areas[a], 'player'); }
+          }
+          var adMarks = null;
+          try { adMarks = root.querySelectorAll('.picture-ad-card, .bili-video-card__stats--adicon'); } catch (eP2) { adMarks = null; }
+          if (adMarks) {
+            for (var b = 0; b < adMarks.length; b++) {
+              var host = upTo(adMarks[b], /(^|\s)app_video--rec-card(\s|$)/, 10) ||
+                upTo(adMarks[b], /(^|\s)app_ogv--rec-card(\s|$)/, 10);
+              if (host) { hideEl(host, 'player'); }
+            }
+          }
         }
         // 给一个 document 挂上「广告扫描 + 观察 + 自愈」（kind: home / search / player）
         function attachDoc(doc, kind) {
-          if (!doc || !doc.documentElement) { return; }
+          if (!doc) { return; }
           var flag = '__bpcAdblock_' + kind;
           try {
             if (doc[flag]) { return; }
             doc[flag] = true;
           } catch (eFl) { return; }
           try { probe('adblock', 'attached=' + kind); } catch (eAt) {}
-          injectCss(doc, kind);
-          if (kind === 'player') { return; }
           var boot = function () {
-            injectCss(doc, kind);
-            scanRoot(doc.documentElement, kind);
             try {
-              var mo = new MutationObserver(function (muts) {
-                var pend = [], i = 0, j = 0;
-                for (i = 0; i < muts.length; i++) {
-                  var added = muts[i].addedNodes;
-                  for (j = 0; j < added.length; j++) {
-                    var nd = added[j];
-                    if (nd && nd.nodeType === 1) { pend.push(nd); }
+              injectCss(doc, kind);
+              if (!doc.documentElement) { return; }
+              if (kind === 'player') {
+                scanPlayer(doc.documentElement);
+                try {
+                  var moP = new MutationObserver(function (muts) {
+                    var pend = [], i = 0, j = 0;
+                    for (i = 0; i < muts.length; i++) {
+                      var added = muts[i].addedNodes;
+                      for (j = 0; j < added.length; j++) {
+                        var nd = added[j];
+                        if (nd && nd.nodeType === 1) { pend.push(nd); }
+                      }
+                    }
+                    if (pend.length === 0) { return; }
+                    if (pend.length > 40) { scanPlayer(doc.documentElement); return; }
+                    for (i = 0; i < pend.length; i++) { scanPlayer(pend[i]); }
+                  });
+                  moP.observe(doc.documentElement, { childList: true, subtree: true });
+                } catch (eMOP) {}
+                try { setInterval(function () { injectCss(doc, kind); }, 1000); } catch (eIVP) {}
+                return;
+              }
+              scanRoot(doc.documentElement, kind);
+              try {
+                var mo = new MutationObserver(function (muts) {
+                  var pend = [], i = 0, j = 0;
+                  for (i = 0; i < muts.length; i++) {
+                    var added = muts[i].addedNodes;
+                    for (j = 0; j < added.length; j++) {
+                      var nd = added[j];
+                      if (nd && nd.nodeType === 1) { pend.push(nd); }
+                    }
                   }
-                }
-                if (pend.length === 0) { return; }
-                if (pend.length > 40) { scanRoot(doc.documentElement, kind); return; }
-                for (i = 0; i < pend.length; i++) { scanRoot(pend[i], kind); }
-              });
-              mo.observe(doc.documentElement, { childList: true, subtree: true });
-            } catch (eMO) {}
-            try { setInterval(function () { verifyDoc(doc, kind); }, 5000); } catch (eIV) {}
+                  if (pend.length === 0) { return; }
+                  if (pend.length > 40) { scanRoot(doc.documentElement, kind); return; }
+                  for (i = 0; i < pend.length; i++) { scanRoot(pend[i], kind); }
+                });
+                mo.observe(doc.documentElement, { childList: true, subtree: true });
+              } catch (eMO) {}
+              try { setInterval(function () { injectCss(doc, kind); verifyDoc(doc, kind); }, 5000); } catch (eIV) {}
+            } catch (eB) {}
           };
           try {
-            if (doc.readyState === 'loading') {
+            // 预加载在 document_start 执行时 documentElement 可能尚未创建：等 DOMContentLoaded 再 boot
+            if (doc.readyState === 'loading' || !doc.documentElement) {
               doc.addEventListener('DOMContentLoaded', boot, { once: true });
             } else {
               boot();
@@ -529,32 +586,40 @@
         }
         // 主窗 / 独立搜索页
         attachDoc(document, pageKind);
+        var attachSearchFrame = function () {
+          try {
+            var fr = document.getElementById('appSearchFrame');
+            if (!fr) { return; }
+            var d = null;
+            try { d = fr.contentDocument; } catch (eCd) { return; }
+            if (!d || !d.documentElement) { return; }
+            attachDoc(d, 'search');
+            if (!fr.__bpcAdblockBound) {
+              fr.__bpcAdblockBound = true;
+              fr.addEventListener('load', function () {
+                setTimeout(function () {
+                  try {
+                    var d2 = fr.contentDocument;
+                    if (d2) { attachDoc(d2, 'search'); }
+                  } catch (eLd) {}
+                }, 50);
+              });
+            }
+          } catch (eFr) {}
+        };
         if (pageKind === 'home') {
           // 搜索页是主窗里的同源 iframe（index.html 的 Search 组件：iframe#appSearchFrame src=/search.html）
-          var attachSearchFrame = function () {
-            try {
-              var fr = document.getElementById('appSearchFrame');
-              if (!fr) { return; }
-              var d = null;
-              try { d = fr.contentDocument; } catch (eCd) { return; }
-              if (!d || !d.documentElement) { return; }
-              attachDoc(d, 'search');
-              if (!fr.__bpcAdblockBound) {
-                fr.__bpcAdblockBound = true;
-                fr.addEventListener('load', function () {
-                  setTimeout(function () {
-                    try {
-                      var d2 = fr.contentDocument;
-                      if (d2) { attachDoc(d2, 'search'); }
-                    } catch (eLd) {}
-                  }, 50);
-                });
-              }
-            } catch (eFr) {}
-          };
           attachSearchFrame();
-          try { setInterval(attachSearchFrame, 1000); } catch (eAf) {}
         }
+        // 1s 重试兜底：防首拍时 documentElement/head 未就绪导致整套漏挂（attachDoc 幂等）
+        try {
+          setInterval(function () {
+            try { attachDoc(document, pageKind); } catch (eRe0) {}
+            if (pageKind === 'home') {
+              try { attachSearchFrame(); } catch (eRe1) {}
+            }
+          }, 1000);
+        } catch (eAf) {}
       } catch (eAB) {}
     }
 
