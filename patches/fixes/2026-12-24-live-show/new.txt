@@ -1,0 +1,1 @@
+a3["loadURL"](W), (inactive ? a3["showInactive"]() : a3["show"]()), this["configService"]["windowOpenedUrls"]["liveRoomWindow"] = W

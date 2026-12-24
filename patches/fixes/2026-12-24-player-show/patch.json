@@ -1,0 +1,6 @@
+{
+  "inner": "main/app.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(player-show v1, 2026-12-24): 播放窗冷创建（无预热窗可复用）时立即 show()，不等 ready-to-show（CPF v40 下无 ArkTS 窗口时 ready-to-show 不触发会死锁）"
+}
