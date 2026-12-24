@@ -62,14 +62,17 @@
 - [ ] P2-2 接续/分享/碰一碰（先验证 v40 自带 ShareAdapter + ContinueAbility；再补旧壳 share-card/share-rect/ShareMetaService 定制）
 - [ ] P2-3 剪贴板/截图/快捷栏/弹窗（旧壳 PasteBoardApadter/ScreenshotAdapter/QuickBar*/PopupWindow*/MessageBox）
 - [~] P2-4 窗口/三键/托盘/主题/深色开屏/preload 注入（v40 已有基础：全屏/小窗已验证；**主题/开屏第一轮已构建待验收**；随后补三键配色、托盘菜单、关窗行为、其它 preload 注入；**丢弃 win-show-early/warmshow/guard 等历史绕过**）
-  - [~] P2-4a **主题跟随系统 + 深色开屏**（2026-12-23 第二轮，待真机验收）：
+  - [x] P2-4a **主题跟随系统 + 深色开屏**（2026-12-24 第四轮验收通过）：
     - 第一轮（已部分通过）：壳层 `startWindow` 深色资源 + logo + `FOLLOW_SYSTEM`；`WebAbility` 首帧底色；preload 前置 `feat(theme-system v2)`。主人验收：启动页深色 ✅；跟随系统 ❌（matchMedia / nativeTheme 在 OHOS 都不可靠）；视频页启动页 logo ❌。
     - 第二轮（已验收：主题通过）：`SystemThemeFile.ets` 壳层把 `config.colorMode` 写 `.bpc-system-theme.json`（WebAbility/WebAbilityStage 启动 + 配置更新）；preload `theme-system v3` 优先读该文件（400ms 节流 / 1s 轮询；缺失回退 `bpc/systemTheme` → matchMedia）；变化时重上色 + `bpc/systemThemeChanged` → 主进程更新 `isSystemDarkTheme` + `emitAppThemeChange('SystemTheme')` 广播 `config/themeChange`；`bpc/log` 改 electron-log；`AppWindowAdapter` `StartOptions.hideStartWindow: true`；`NativeThemeAdapter.DARK_BACKGROUND_COLOR` → `#FF17181A`。
     - 第三轮（验收：系统跟随通过；播放页图标仍在）：视频页 logo 根因 = `start_window.json` 的 `startWindowType: REQUIRED_SHOW` 强制显示、无视 `hideStartWindow` → 改 **`OPTIONAL_SHOW`**；`LaunchHelper` 16000067 回退分支保留 `hideStartWindow`。
     - 第四轮（已构建待验收）：① 播放页 logo——按旧壳修法，`AppWindowAdapter.createWindow` 对非主窗传 **透明 64×64 `StartOptions.startWindowIcon`**（`image.createPixelMapSync`），保留 `hideStartWindow`/`OPTIONAL_SHOW` 双保险；② 白闪——`sendkey/new.txt` 开头新增 main-system-theme v4（index.js 读 `.bpc-system-theme.json` 设 `nativeTheme.themeSource`，`bpc/systemThemeChanged` 同步更新）；③ 开屏序列——`NodeHandleWindow` 加 ArkUI splash overlay（主窗 `showSplashOverlay` + `AppStorage.bpcSplashReady`，30s 兜底），media-bridge `watchSplashReady` 监听 `#bili-splash` 移除 → `/probe?event=splashReady` → `MediaSessionAdapter` 置 `bpcSplashReady=true`；④ 30s 冷启动——已分析 19.3s 静默（见 session §10.3），加 `preload start`/`preload end`/`startup systemTheme`/`splashReady` 打点。详见 `docs/sessions/2026-12-23-p2-4-theme-splash.md` §10
-  - [ ] P2-4b 三键配色（系统标题栏三键随应用主题；旧壳 `feat(decor-theme)` 参考，本轮未搬）
-  - [ ] P2-4c 托盘菜单 + 退出（旧壳 `feat(tray-menu)` / `tray-nav` 参考，v40 官方托盘已有 `tray_icon_ohos`）
-  - [ ] P2-4d 关窗行为（关播放窗不带走主窗 / 关窗即暂停 / 全屏关窗）
+    - 第四轮验收（2026-12-24 12:48 主人）：**通过**（「看起来没什么大问题了」）。播放页透明启动图、开屏 overlay/白闪修复均通过；P2-4a 完结。
+    - 第五轮日志排查：30s 冷启动未复现（新日志主窗 13.6s 显示、preload 96ms、无 19s 静默）；首次播放窗预热 24.4s 空档 → `sendkey/new.txt` 新增 `browser-window-created` → `webContents.setBackgroundThrottling(false)`（`[bpc-main] backgroundThrottling=false window=…`）。
+  - [~] P2-4b 三键配色（已实现，待验收）：`theme-snippet` 暴露 `__bpcThemeState`；media-bridge 上报 `/probe?event=theme-decor&main=..&player=..`；`MediaSessionAdapter` 写 `AppStorage.biliDecorMainDark/biliDecorPlayerDark`；`WebAbility` 轮询并调 `setDecorButtonStyle`（主窗 1s / 非主窗 500ms），日志 `decor button -> dark/light (win=…)`。
+  - [~] P2-4c 托盘菜单 + 退出（已实现，待验收）：新增 `patches/fixes/2026-12-24-tray-menu`（app.js 旧壳 12 项 + 退出）与 `patches/fixes/2026-12-24-tray-nav`（web `goToPage` 补 MinePage/MineWatchLaterPage/MineFavoritePage/MessagePage）；`StatusBarManager` 修 `moduleName='electron'`、separator 分组、菜单去重。
+  - [~] P2-4d 关窗行为（已实现，待验收）：media-bridge 监听 `window/willClose`（仅 player.html）立即 pause，日志 `probe: event=hidepause&reason=willClose`；关播放窗隐藏不带走主窗、全屏关窗沿用上游 `window/leaveFullScreen`+`window/forceClose`，待真机确认。
+  - [ ] P2-4e 其它 preload 注入与窗口事件（待调研/分批）
   - [ ] P2-4e 其它 preload 注入与窗口事件（旧壳 `main/index.js` 注入 / `windowEvents` 等，按需）
 - [ ] P2-5 应用分身/下载通知/广告屏蔽/播放自愈（与 Phase 3 收敛一起；前后台先用 v40 `windowVisibilityChange` + `PowerMonitor`）
 - **验收**：每项功能独立模块/补丁 + 开关 + 手测通过；官方壳核心文件尽量不改（必须改的走 `patches/` 可重放）。
@@ -101,4 +104,4 @@
 
 ## 九、阻塞 / 风险
 
-- 2026-12-23：Phase 1 **Go**（暂停恢复/前后台待验收）；Phase 2：P2-0 IS_OHOS 回归通过；**P2-1 第四轮验收通过并完结**；**P2-4 主题/开屏第一轮部分通过**（启动页深色 ✅；跟随系统 ❌ / 视频页启动页 logo ❌ → 第二轮修：壳层系统色落盘 + preload 轮询/广播 + `hideStartWindow`；第二轮验收：**系统深浅色跟随通过 ✅**、视频页 logo 仍在 → 第三轮：`startWindowType` `REQUIRED_SHOW` → `OPTIONAL_SHOW`；第三轮验收：系统跟随 ✅、播放页**应用图标**仍在、开屏序列怪、偶发 30s 冷启动 → 第四轮：非主窗透明 `startWindowIcon` + 主进程 nativeTheme 启动同步 + ArkUI logo 覆盖层 + 计时打点，已构建待验收）；性能两项（冷启动、首个播放页黑屏）入 P3 待办；**CPF 实例键队列隐患已收敛**：`onAcceptWant` 的 `instanceKey` 分支在 want 带 `xcomponentId` 时不再 `cacheUniqueId`，避免残留旧键；`AbilityIdController` 本体未改。暂无阻塞。
+- 2026-12-23：Phase 1 **Go**（暂停恢复/前后台待验收）；Phase 2：P2-0 IS_OHOS 回归通过；**P2-1 第四轮验收通过并完结**；**P2-4 主题/开屏**：第四轮已验收通过（2026-12-24 12:48）；**P2-4b 三键 / P2-4c 托盘 / P2-4d 关窗**第五轮已实现待验收；P2-4e 待做；性能两项（冷启动、首个播放页黑屏）入 P3 待办；**CPF 实例键队列隐患已收敛**：`onAcceptWant` 的 `instanceKey` 分支在 want 带 `xcomponentId` 时不再 `cacheUniqueId`，避免残留旧键；`AbilityIdController` 本体未改。暂无阻塞。

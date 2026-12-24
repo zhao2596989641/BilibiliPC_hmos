@@ -40,6 +40,29 @@
   } catch(_eSys) {}
 })();
 
+// ===== feat(first-player-window v1, 2026-12-24): 关闭后台节流，治预创建播放窗页面加载慢 =====
+// 播放窗是 show:false 预创建的；隐藏 renderer 被 Chromium 后台节流。2026-12-24 日志实测：
+// 11:57:18.298 loadURL player.html → 18.989 preload start → 19.084 preload end（preload 仅 95ms）
+// → 41.653 getWindowId(4)=-1 → 42.798 bridgeport(player.html) → 43.477 theme startup player，
+// 即 preload 后页面脚本拖了 24.4s 才跑；主窗资源在 19.984 已下发完。这里对所有窗口关闭
+// backgroundThrottling，让预创建/隐藏窗口的 renderer 不再被节流；并打日志便于验证。
+try {
+  const _eBT = require('electron');
+  if (_eBT && _eBT.app && typeof _eBT.app.on === 'function') {
+    _eBT.app.on('browser-window-created', function (_evBT, _winBT) {
+      try {
+        if (_winBT && _winBT.webContents && typeof _winBT.webContents.setBackgroundThrottling === 'function') {
+          _winBT.webContents.setBackgroundThrottling(false);
+          try {
+            const _elBT = require('electron-log'); const _lgBT = (_elBT && _elBT.default) ? _elBT.default : _elBT;
+            if (_lgBT && typeof _lgBT.info === 'function') { _lgBT.info('[bpc-main] backgroundThrottling=false window=' + String(_winBT.id)); }
+          } catch (_eLBT) {}
+        }
+      } catch (_eWBT) {}
+    });
+  }
+} catch (_eBT0) {}
+
 // ===== feat(sendkey v1, 2026-12-23): window/sendKey IPC（播控上一集/下一集注入真实按键） =====
 // 供 preload 媒体桥的 next/prev 命令调用：webContents.sendInputEvent 注入 [ / ] 键，
 // 与用户物理按压等价（页面合成 KeyboardEvent 不被 B 站播放器接受）。

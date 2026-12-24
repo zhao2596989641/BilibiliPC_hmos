@@ -45,6 +45,9 @@ export class WebAbility extends WebBaseAbility {
   private contextAdapter: ContextAdapter | undefined = undefined;
   private createElectronWindowForExternalInstance: boolean = false;
   private restoreHiddenWindowForExternalRelaunch: boolean = false;
+  // feat(decor-theme v1, 2026-12-24): 系统三键颜色跟随应用内主题（旧壳同款）
+  private decorDark: number = -1;
+  private decorTimer: number = -1;
 
   onConfigurationUpdate(config: Configuration) {
     if (config.colorMode !== undefined) {
@@ -394,8 +397,24 @@ export class WebAbility extends WebBaseAbility {
       let window: window.Window = windowStage.getMainWindowSync();
       // hide title bar
       window.setWindowDecorVisible(!this.hideTitleBar);
-      if (this.useDarkMode) {
-        this.setDarkModeButton(window);
+      // feat(decor-theme v1, 2026-12-24): 系统三键颜色跟随应用内主题。
+      // 主题桥上报 → MediaSessionAdapter 写 AppStorage.biliDecorMainDark/biliDecorPlayerDark；
+      // 这里先按系统色兜底，随后定时轮询 AppStorage 重设 setDecorButtonStyle。
+      try {
+        const decorWinId: string = this.xcomponentId ? this.xcomponentId : ConfigData.DEFAULT_WINDOW_ID;
+        this.applyDecorButtonColor(window, decorWinId);
+        if (this.decorTimer >= 0) {
+          clearInterval(this.decorTimer);
+        }
+        const decorInterval: number = (decorWinId === ConfigData.DEFAULT_WINDOW_ID) ? 1000 : 500;
+        this.decorTimer = setInterval(() => {
+          try {
+            this.applyDecorButtonColor(window, decorWinId);
+          } catch (eDecorTick) {
+          }
+        }, decorInterval);
+      } catch (eDecorTimer) {
+        LogUtil.warn(TAG, 'decor timer start failed: ' + JSON.stringify(eDecorTimer));
       }
       this.maximizable = this.maximizable && !this.hideTitleBar;
       this.minimizable = this.minimizable && !this.hideTitleBar;
@@ -490,6 +509,10 @@ export class WebAbility extends WebBaseAbility {
 
   onWindowStageDestroy() {
     LogUtil.info(TAG, '[ohoswindow] in WebAbility onWindowStageDestroy.');
+    if (this.decorTimer >= 0) {
+      clearInterval(this.decorTimer);
+      this.decorTimer = -1;
+    }
     if (CheckEmptyUtils.isEmpty(this.xcomponentId)) {
       LogUtil.warn(TAG, 'onWindowStageDestroy component is not instantiated');
       return;
@@ -684,18 +707,54 @@ export class WebAbility extends WebBaseAbility {
     this.nativeContext.ExecuteCommand(CommandType.kOpenURL, { url: url });
   }
 
-  private setDarkModeButton(window: window.Window) {
-    let isPadDarkButtonSupported = deviceInfo.deviceType === 'tablet' && deviceInfo.sdkApiVersion >= 18;
-    if (deviceInfo.deviceType !== '2in1' && !isPadDarkButtonSupported) {
-      return;
+  private needDarkMode(): boolean {
+    if (this.useDarkMode) {
+      return true;
     }
     try {
-      let buttonStyle: window.DecorButtonStyle = {
-        colorMode: ConfigurationConstant.ColorMode.COLOR_MODE_DARK
+      const currentColorMode: ConfigurationConstant.ColorMode | undefined = this.context.config.colorMode;
+      if (currentColorMode !== undefined) {
+        return currentColorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+      }
+    } catch (eNd) {
+    }
+    return false;
+  }
+
+  // feat(decor-theme v1, 2026-12-24): 应用三键颜色。
+  // 优先级：AppStorage 里网页上报的值 > 系统深浅色。只在值变化时调用系统接口。
+  private applyDecorButtonColor(win: window.Window, winId: string): void {
+    try {
+      const isPadButtonSupported: boolean = deviceInfo.deviceType === 'tablet' && deviceInfo.sdkApiVersion >= 18;
+      if (deviceInfo.deviceType !== '2in1' && !isPadButtonSupported) {
+        return;
+      }
+      let dark: number = -1;
+      try {
+        const key: string = (winId === ConfigData.DEFAULT_WINDOW_ID) ?
+          'biliDecorMainDark' : 'biliDecorPlayerDark';
+        const v: number | undefined = AppStorage.get<number>(key);
+        if (v === 0 || v === 1) {
+          dark = v;
+        }
+      } catch (eGet) {
+      }
+      if (dark < 0) {
+        // 网页还没上报（启动早期 / 媒体桥没起来）→ 退回系统色，至少不会全白
+        dark = this.needDarkMode() ? 1 : 0;
+      }
+      if (dark === this.decorDark) {
+        return;
+      }
+      const buttonStyle: window.DecorButtonStyle = {
+        colorMode: (dark === 1) ? ConfigurationConstant.ColorMode.COLOR_MODE_DARK :
+          ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT
       };
-      window.setDecorButtonStyle(buttonStyle);
+      win.setDecorButtonStyle(buttonStyle);
+      this.decorDark = dark;
+      LogUtil.info(TAG, 'decor button -> ' + (dark === 1 ? 'dark' : 'light') + ' (win=' + winId + ')');
     } catch (exception) {
-      LogUtil.error(TAG, 'Failed to set the style of button: ' + JSON.stringify(exception));
+      LogUtil.warn(TAG, 'setDecorButtonStyle failed: ' + JSON.stringify(exception));
     }
   }
 };

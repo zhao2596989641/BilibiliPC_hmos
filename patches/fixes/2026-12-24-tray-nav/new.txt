@@ -1,0 +1,1 @@
+case"MinePage":s.push({name:"MineHistory"});return;case"MineWatchLaterPage":s.push({name:"MineWatchLater"});return;case"MineFavoritePage":s.push({name:"MineFavorite"});return;case"MessagePage":s.push({name:"Message"});return;case"RecommendPage":s.push({name:"HomeRecommends"});return;

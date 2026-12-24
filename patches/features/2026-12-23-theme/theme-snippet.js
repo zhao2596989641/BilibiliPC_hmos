@@ -306,6 +306,14 @@
       return mainEff;
     }
 
+    // feat(decor-theme v1, 2026-12-24): 供媒体桥读取「主窗/播放窗实际生效主题」，
+    // 上报 /probe?event=theme-decor 给 ArkTS 着系统三键颜色（旧壳同款机制）。
+    try {
+      window.__bpcThemeState = function () {
+        return { main: resolveTheme('MainWindowTheme'), player: resolveTheme('PlayerWindowTheme') };
+      };
+    } catch (eExposeThemeState) {}
+
     function isPlayerWindow() {
       try {
         var p = String((window.location && window.location.pathname) || '');

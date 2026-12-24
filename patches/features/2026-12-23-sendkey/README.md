@@ -27,7 +27,7 @@ require("electron").ipcMain.handle('window/sendKey',(r,e)=>{try{const wc=r.sende
 
 | 文件 | 大小 | 作用 |
 |---|---|---|
-| `new.txt` | 5,656 B（2026-12-23 第七轮：新增 main-system-theme v4，启动时读壳层系统色设 nativeTheme） | 追加到 `index.js` 末尾的文本：`window/sendKey` + `bpc/windowId`（返回 `{eid, wid}`）+ `bpc/log`（渲染层诊断日志 → `electron-log`，hilog 可见）+ `bpc/systemTheme`（sendSync 返回 `nativeTheme.shouldUseDarkColors ? 'dark':'light'`，preload 兜底）+ `bpc/systemThemeChanged`（send：更新 `nativeTheme.themeSource` / `global.biliApp.configService.isSystemDarkTheme` 并 `eventsService.emitAppThemeChange('SystemTheme')` 广播 `config/themeChange`）+ **main-system-theme v4**：index.js 末尾（`main/app.js` 已 require、`bootstrapBiliApp` 前）读 `.bpc-system-theme.json` 把 `nativeTheme.themeSource` 设为 dark/light（治开屏白闪） |
+| `new.txt` | 7,050 B（2026-12-24 第八轮：新增 backgroundThrottling 钩子） | 追加到 `index.js` 末尾的文本：`window/sendKey` + `bpc/windowId`（返回 `{eid, wid}`）+ `bpc/log`（渲染层诊断日志 → `electron-log`，hilog 可见）+ `bpc/systemTheme`（sendSync 返回 `nativeTheme.shouldUseDarkColors ? 'dark':'light'`，preload 兜底）+ `bpc/systemThemeChanged`（send：更新 `nativeTheme.themeSource` / `global.biliApp.configService.isSystemDarkTheme` 并 `eventsService.emitAppThemeChange('SystemTheme')` 广播 `config/themeChange`）+ **main-system-theme v4**：index.js 末尾（`main/app.js` 已 require、`bootstrapBiliApp` 前）读 `.bpc-system-theme.json` 把 `nativeTheme.themeSource` 设为 dark/light（治开屏白闪）+ **backgroundThrottling**：`app.on('browser-window-created')` → `webContents.setBackgroundThrottling(false)`（治预创建播放窗页面 24s 才初始化） |
 | `patch.json` | 218 B | `{"mode":"append","inner":"index.js","new":"new.txt",...}` |
 | `README.md` | 本文件 | 说明与验证记录 |
 
@@ -74,3 +74,5 @@ python3 patches/apply_patch.py patches/features/2026-12-23-sendkey
 - 本补丁只注册通道，不做调用方鉴权；任何渲染进程都能调它向**自身** webContents 发按键，影响面限于自身窗口。
 - `index.js` 是 3.1 MB 的混淆 bundle，末尾是 `//# sourceMappingURL=...` 行注释；`new.txt` 以换行开头，
   不会把代码拼到注释行上（已用拼接 + `node --check` 验证）。
+
+> 第八轮（2026-12-24 12:5x）：新增 `browser-window-created` 钩子，对所有窗口关闭后台节流并打 `[bpc-main] backgroundThrottling=false window=<id>`；针对首次播放窗预热 24.4s 空档（隐藏 renderer 被节流）。详见 `docs/sessions/2026-12-24-p2-4bcd-tray.md` §1.2。

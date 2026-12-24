@@ -1150,6 +1150,38 @@ export class MediaSessionAdapter extends BaseAdapter {
         AppStorage.setOrCreate('bpcSplashReady', true);
         LogUtil.info(TAG, 'splashReady received -> hide ArkUI splash overlay');
       }
+      // feat(decor-theme v1, 2026-12-24): 网页侧主题 → 系统三键颜色（旧壳同款通道）。
+      // 只存主窗/播放窗两个布尔值，WebAbility 定时轮询 AppStorage 后调 setDecorButtonStyle。
+      if (qText.indexOf('event=theme-decor') >= 0) {
+        let mainDark: number = -1;
+        let playerDark: number = -1;
+        const dparts: string[] = qText.split('&');
+        for (let di = 0; di < dparts.length; di++) {
+          const dkv: string = dparts[di];
+          const deq: number = dkv.indexOf('=');
+          if (deq < 0) {
+            continue;
+          }
+          const dk: string = dkv.substring(0, deq);
+          const dv: string = dkv.substring(deq + 1);
+          if (dk === 'main') {
+            mainDark = (dv === '1') ? 1 : 0;
+          } else if (dk === 'player') {
+            playerDark = (dv === '1') ? 1 : 0;
+          }
+        }
+        try {
+          if (mainDark >= 0) {
+            AppStorage.setOrCreate('biliDecorMainDark', mainDark);
+          }
+          if (playerDark >= 0) {
+            AppStorage.setOrCreate('biliDecorPlayerDark', playerDark);
+          }
+          LogUtil.info(TAG, 'decor theme <- main=' + mainDark + ' player=' + playerDark);
+        } catch (eDecor) {
+          LogUtil.warn(TAG, 'decor theme apply failed: ' + JSON.stringify(eDecor));
+        }
+      }
       this.respond(cid, st.client, 200, '{"ok":true}', closeRequested);
     } else if (method === 'GET' && path.startsWith('/media/commands')) {
       // 目标化命令响应——附活跃实例 id + 长轮询

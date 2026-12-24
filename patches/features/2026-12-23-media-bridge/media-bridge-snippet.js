@@ -274,6 +274,50 @@
       } catch (eWatch) {}
     }
 
+    // feat(hide-pause v1, 2026-12-24): 关播放窗即暂停（旧壳 hide-pause v2 精简版）。
+    // 播放页 mount/show 时会调 window/catchClose → 主进程把该窗加入 catchCloseWinIds；
+    // 用户关窗时主进程 preventDefault 并 send('window/willClose')；页面自身随后会调
+    // window/forceClose 隐藏窗口。这里在 willClose 到达时立即 pause，避免页面处理/隐藏
+    // 期间继续出声（旧壳实测会漏 0.2~1s 声音）。最小化不发 willClose，因此不会暂停。
+    try {
+      var _eHP = require('electron');
+      if (_eHP && _eHP.ipcRenderer && typeof _eHP.ipcRenderer.on === 'function') {
+        _eHP.ipcRenderer.on('window/willClose', function () {
+          try {
+            if (String((location && location.href) || '').indexOf('player.html') < 0) { return; }
+            var vids = document.querySelectorAll('video');
+            for (var vi = 0; vi < vids.length; vi++) {
+              try {
+                if (vids[vi] && !vids[vi].paused) {
+                  vids[vi].pause();
+                  probe('hidepause', 'reason=willClose');
+                }
+              } catch (eP) {}
+            }
+          } catch (eHP2) {}
+        });
+      }
+    } catch (eHP0) {}
+
+    // feat(decor-theme v1, 2026-12-24): 系统三键颜色跟随应用内主题。
+    // 主题桥暴露 window.__bpcThemeState() → 这里把「主窗/播放窗是否深色」上报给 ArkTS
+    // （旧壳同款 /probe?event=theme-decor&main=..&player=..；WebAbility 轮询 AppStorage 后
+    // 调 setDecorButtonStyle）。1s 主循环里调用，内容不变时按签名去重。
+    var decorSig = '';
+    function notifyDecorTheme() {
+      try {
+        var fn = window.__bpcThemeState;
+        if (typeof fn !== 'function') { return; }
+        var st = fn();
+        var mainDark = (st && st.main === 'dark') ? 1 : 0;
+        var playerDark = (st && st.player === 'dark') ? 1 : 0;
+        var sig = mainDark + ':' + playerDark;
+        if (sig === decorSig) { return; }
+        decorSig = sig;
+        probe('theme-decor', 'main=' + mainDark + '&player=' + playerDark);
+      } catch (eDecor) {}
+    }
+
     // UTF-8 字节数（Content-Length 用；不依赖 Node 的字节缓冲对象）。
     function byteLen(s) {
       s = String(s);
@@ -771,6 +815,7 @@
     // 端口发现结果（和 ArkTS 的 listening / persisted 日志对账）。
     probe('bridgeport', 'src=' + PORT_INFO.src + '&port=' + PORT_INFO.port + '&aidx=' + PORT_INFO.idx);
     try { watchSplashReady(); } catch (eWatch0) {}
+    try { notifyDecorTheme(); } catch (eDecor0) {}
     tryHello();
     var helloTimer = setInterval(function () {
       tryHello();
@@ -782,6 +827,7 @@
       tick += 1;
       try { ensureHook(); } catch (eT1) {}
       try { report(false); } catch (eT2) {}
+      try { notifyDecorTheme(); } catch (eT4) {}
       if (tick % 15 === 0) { try { diagnoseNow(); } catch (eT3) {} }
     }, 1000);
     scheduleNextPoll(80);

@@ -1,0 +1,6 @@
+{
+  "inner": "render/assets/index.458ec876.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "feat(tray-nav v1, 2026-12-24): goToPage 增 MinePage→MineHistory / MineWatchLaterPage→MineWatchLater / MineFavoritePage→MineFavorite / MessagePage→Message（供托盘菜单导航）"
+}
