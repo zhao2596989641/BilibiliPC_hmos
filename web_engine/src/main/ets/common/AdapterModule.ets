@@ -17,6 +17,8 @@ import lazy { PermissionManagerAdapter } from '../adapter/PermissionManagerAdapt
 import lazy { ShareAdapter } from '../adapter/ShareAdapter';
 // feat(avsession): 媒体桥 + 系统播控中心转译层
 import lazy { MediaSessionAdapter } from '../adapter/MediaSessionAdapter';
+// feat(share): 碰一碰/隔空传送分享入口（旧壳 ContinuationShareAdapter + ShareMetaService 移植）
+import lazy { ContinuationShareAdapter } from '../adapter/ContinuationShareAdapter';
 
 // Only the adapters which used in WebAbility or WebWindow should be added here.
 export const adapterModule = new ContainerModule((bind) => {
@@ -31,4 +33,5 @@ export const adapterModule = new ContainerModule((bind) => {
   bind(PermissionManagerAdapter).toSelf();
   bind(ShareAdapter).toSelf();
   bind(MediaSessionAdapter).toSelf();
+  bind(ContinuationShareAdapter).toSelf();
 });

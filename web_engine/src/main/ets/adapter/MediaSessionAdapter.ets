@@ -35,6 +35,8 @@ import { AbilityManager } from '../common/AbilityManager';
 import { ConfigData } from '../common/Constants';
 import lazy { AppWindowAdapter } from './AppWindowAdapter';
 import { QuickBarProgress } from './QuickBarProgress';
+import { ContinuationShareAdapter } from './ContinuationShareAdapter';
+import { ShareMetaService, PageReport } from '../utils/ShareMetaService';
 
 const TAG: string = 'MediaSession';
 const LISTEN_PORT: number = 23333;
@@ -226,6 +228,12 @@ export class MediaSessionAdapter extends BaseAdapter {
       this.appIndex = (idx !== undefined && idx !== null && idx > 0) ? idx : 0;
     } catch (eIdx) {
       this.appIndex = 0;
+    }
+    // feat(share-card): 分享元数据服务需要 filesDir 落盘缩略图
+    try {
+      ShareMetaService.init(context);
+    } catch (eSm0) {
+      LogUtil.warn(TAG, 'ShareMetaService init failed: ' + JSON.stringify(eSm0));
     }
     this.startHttpServer();
     // feat(dlnotify-v6): 启动下载通知回收器（取消/删除任务后客户端不再上报，只能靠超时回收）
@@ -763,6 +771,23 @@ export class MediaSessionAdapter extends BaseAdapter {
         `cover=${payload.cover !== undefined && payload.cover.length > 0 ? '1' : '0'}, ` +
         `wid=${widRaw}${widVal !== widRaw ? ('->' + widVal) : ''}, eid=${payload.eid ?? 0}` +
         (isShellWin ? ', shell=1(skip-avsession)' : ''));
+      // feat(share-card): 分享元数据服务预热（视频 view 接口 + 封面 + b23 短链）——
+      // 全部在碰一碰回调之外完成，回调里只读缓存（3 秒铁律）。
+      try {
+        const urlNow: string = urlEarly;
+        const curUrl: string | undefined = AppStorage.get<string>('mediaCurUrl');
+        const curStr: string = curUrl !== undefined ? curUrl : '';
+        const newIsVideo: boolean = urlNow.indexOf('BV') >= 0 || urlNow.indexOf('player.html') >= 0;
+        const curIsVideo: boolean = curStr.indexOf('BV') >= 0 || curStr.indexOf('player.html') >= 0;
+        if (newIsVideo || !curIsVideo) {
+          AppStorage.setOrCreate('mediaCurTitle', titleRaw !== undefined ? titleRaw : '');
+          AppStorage.setOrCreate('mediaCurUrl', urlNow);
+        }
+        ShareMetaService.onMediaStatus(urlNow, titleRaw !== undefined ? titleRaw : '',
+          payload.cover !== undefined ? payload.cover : '',
+          payload.iid !== undefined ? payload.iid : '');
+      } catch (eSm) {
+      }
       // 主窗预览 video 到此为止——不碰元数据/播放状态/命令目标。
       if (isShellWin) {
         return;
@@ -782,6 +807,13 @@ export class MediaSessionAdapter extends BaseAdapter {
       // 记录活跃实例(命令目标)
       const iidVal: string | undefined = payload.iid;
       if (iidVal !== undefined && iidVal.length > 0) {
+        // fix(share-v4): 新媒体实例出现(新窗口桥首报) → 通知分享适配器重新枚举本应用窗口并补注册
+        if (iidVal !== this.lastActiveIid) {
+          try {
+            Inject.get(ContinuationShareAdapter).notifyWindowMaybeChanged();
+          } catch (eShareWin) {
+          }
+        }
         this.lastActiveIid = iidVal;
       }
       await this.ensureSession();
@@ -1486,6 +1518,37 @@ export class MediaSessionAdapter extends BaseAdapter {
         return;
       }
       this.handleDownloadProgress(payload);
+      this.respond(cid, st.client, 200, '{"ok":true}', closeRequested);
+    } else if (method === 'POST' && path.startsWith('/share/page')) {
+      // feat(share-card): preload 1s 页面轮询——上报"当前窗口在哪一页"（空间/直播/番剧/专栏/搜索/动态/全屏图片）。
+      // 与 /media/status 分开：这些页面没有 video 元素，report() 会早退。
+      let payload: PageReport = {};
+      try {
+        payload = JSON.parse(body) as PageReport;
+      } catch (e) {
+        LogUtil.error(TAG, `bad json (${body.length}B): ${body.substring(0, 150)}`);
+        this.respond(cid, st.client, 400, '{"error":"bad json"}', closeRequested);
+        return;
+      }
+      // feat(quickbar): 播放窗页面心跳 → Dock 进度续期；播放窗关闭(gone) → 回收。
+      const pageUrl: string = payload.url !== undefined ? payload.url : '';
+      const isPlayerPage: boolean = pageUrl.indexOf('player.html') >= 0;
+      if (payload.kind === 'gone' && isPlayerPage) {
+        try {
+          QuickBarProgress.onPlayerClosed();
+        } catch (eQbG) {
+        }
+      } else if (isPlayerPage) {
+        try {
+          QuickBarProgress.keepAlive();
+        } catch (eQbK2) {
+        }
+      }
+      try {
+        ShareMetaService.onPageReport(payload);
+      } catch (eSp) {
+        LogUtil.warn(TAG, 'share/page failed: ' + JSON.stringify(eSp));
+      }
       this.respond(cid, st.client, 200, '{"ok":true}', closeRequested);
     } else if (method === 'GET' && path.startsWith('/probe')) {
       // 诊断探针：只记日志，不参与任何业务（hello/hooked/found/diag/exec/httperr/bridgeport）

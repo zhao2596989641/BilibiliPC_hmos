@@ -1223,6 +1223,359 @@
     // 端口发现结果（和 ArkTS 的 listening / persisted 日志对账）。
     probe('bridgeport', 'src=' + PORT_INFO.src + '&port=' + PORT_INFO.port + '&aidx=' + PORT_INFO.idx);
     try { watchSplashReady(); } catch (eWatch0) {}
+    // ===== feat(share-card): 页面信息轮询 (2026-10-18) =====
+    // 为什么单独上报：空间页 / 直播页 / 全屏图片**没有 video 元素**，
+    // report() 在 `if (!v) return` 处早退，ArkTS 永远收不到"用户在哪一页"。
+    // 这里 1s 检查一次，只在 (kind|id|img|url) 变化时 POST /share/page，开销可忽略。
+    var lastPageSig = '';
+
+    // feat(share-window): ArkTS 侧在加载 URL 时追加的窗口 id（`__arkwid=<windowId>`）。
+    // 为什么需要：碰一碰回调是**按 windowId 分发**的，但页面状态是按 iid 上报的，
+    // 两者对不上号 → 同时开播放页 + 直播页时只能"猜最新的"，必然串（实测 2026-10-18）。
+    // 读一次就缓存：页面内部路由跳转（hash 变化）保留 query，但导航到别的 URL 可能丢，缓存兜住。
+    var ARK_WID = (function () {
+      try {
+        var m = /[?&]__arkwid=(\d+)/.exec(String(location.search || ''));
+        if (m) { return m[1]; }
+        m = /[?&]__arkwid=(\d+)/.exec(String(location.href || ''));
+        if (m) { return m[1]; }
+      } catch (eW) {}
+      return '';
+    })();
+    try {
+      if (ARK_WID) { window.__biliArkWid = ARK_WID; }
+    } catch (eW2) {}
+
+    function isBiliImg(src) {
+      return /^https?:\/\/[^\/]*hdslb\.com\//.test(src) || /^https?:\/\/[^\/]*bilibili\.com\//.test(src);
+    }
+
+    // ===== 全屏图片识别 =====
+    // B1 修复（2026-10-18 实测）：B 站评论图片查看器是 Gallery 组件，图片挂在
+    // `.v_gallery--screen--pic` 的 **background-image** 上（不是 <img>），
+    // 上一版只找 <img> 永远命中不了，于是碰一碰仍然分享当前视频。
+    // 元素及其祖先链是否"此刻真的显示在屏幕上"。
+    // 为什么必须查祖先：B 站查看器关闭时**不销毁 DOM**，只把外层容器隐藏/透明，
+    // 于是 `.v_gallery--screen--pic` 依然存在、background-image 依然在 —— 只看元素自身会一直命中
+    // （实测 2026-10-18：已退出全屏仍传图片）。display / visibility / opacity / 尺寸四项都查。
+    function chainVisible(el) {
+      var e = el;
+      for (var d = 0; e && d < 12; d++, e = e.parentElement) {
+        try {
+          var st = getComputedStyle(e);
+          if (!st) { continue; }
+          if (st.display === 'none' || st.visibility === 'hidden') { return false; }
+          if (parseFloat(st.opacity || '1') < 0.05) { return false; }
+          if (st.pointerEvents === 'none' && d === 0) {
+            // 查看器遮罩层通常带 pointer-events:none 的只是内部装饰，不据此判死；
+            // 这里仅记录（真正的判据是尺寸与可见性）。
+          }
+          if (e.getBoundingClientRect) {
+            var r0 = e.getBoundingClientRect();
+            if (r0.width <= 1 || r0.height <= 1) { return false; }
+          }
+        } catch (eV) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    function galleryImageUrl() {
+      try {
+        var g = document.querySelector('.v_gallery');
+        if (!g) { return ''; }
+        var pic = g.querySelector('.v_gallery--screen--pic');
+        if (!pic) { return ''; }
+        // 【关键】必须确认查看器此刻真的盖在屏幕上：
+        //   ① 自身与祖先链可见（display/visibility/opacity/尺寸）
+        //   ② 图片层矩形覆盖屏幕中心（查看器必然盖住中心；关闭后矩形塌陷或移走）
+        if (!chainVisible(pic)) { return ''; }
+        var vw0 = window.innerWidth || 0;
+        var vh0 = window.innerHeight || 0;
+        if (vw0 <= 0 || vh0 <= 0) { return ''; }
+        try {
+          var rp = pic.getBoundingClientRect();
+          var cx0 = vw0 / 2;
+          var cy0 = vh0 / 2;
+          if (!(rp.left <= cx0 && cx0 <= rp.right && rp.top <= cy0 && cy0 <= rp.bottom)) {
+            return '';
+          }
+        } catch (eRect) { return ''; }
+        var bg = '';
+        try { bg = getComputedStyle(pic).backgroundImage || ''; } catch (eBg) {}
+        var m = /url\(\s*["']?(.*?)["']?\s*\)/.exec(bg);
+        if (m && m[1] && m[1].indexOf('data:') !== 0) { return m[1]; }
+        var im = pic.querySelector('img');
+        if (im) {
+          var s1 = im.currentSrc || im.src || '';
+          if (s1) { return s1; }
+        }
+      } catch (eG) {}
+      return '';
+    }
+
+    // 兜底：屏幕中心命中（O(1)，不遍历 DOM）。放大图必然盖住屏幕中心，
+    // 从命中的元素向上找 8 层，接受 <img> 或 background-image。
+    function pickImgFromElement(start) {
+      var e = start;
+      for (var d = 0; e && d < 8; d++, e = e.parentElement) {
+        try {
+          // 排除播放器自身的封面海报/视频层（那也是大 <img>，但不是"用户点开的大图"）
+          if (e.closest && e.closest('.bpx-player-container, .app_player--wrap, .bpx-player-video-wrap')) {
+            return null;
+          }
+          if (e.tagName === 'IMG') {
+            var s2 = e.currentSrc || e.src || '';
+            if (s2 && isBiliImg(s2)) { return { el: e, src: s2 }; }
+            continue;
+          }
+          var bg2 = '';
+          try { bg2 = getComputedStyle(e).backgroundImage || ''; } catch (eBg2) {}
+          var m2 = /url\(\s*["']?(.*?)["']?\s*\)/.exec(bg2);
+          if (m2 && m2[1] && m2[1].indexOf('data:') !== 0 && isBiliImg(m2[1])) {
+            return { el: e, src: m2[1] };
+          }
+        } catch (eP) {}
+      }
+      return null;
+    }
+
+    function fullscreenImageUrl() {
+      try {
+        var g = galleryImageUrl();
+        if (g) { return g; }
+        var vw = window.innerWidth || 0;
+        var vh = window.innerHeight || 0;
+        if (vw <= 0 || vh <= 0) { return ''; }
+        if (document.visibilityState && document.visibilityState !== 'visible') { return ''; }
+        var cand = null;
+        try {
+          var els = document.elementsFromPoint ? document.elementsFromPoint(vw / 2, vh / 2) : [];
+          for (var i = 0; i < els.length && !cand; i++) { cand = pickImgFromElement(els[i]); }
+        } catch (eEfp) {}
+        if (!cand) { return ''; }
+        var r = cand.el.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) { return ''; }
+        // 面积 ≥40% 视口，或单边覆盖 ≥85%（竖图在宽屏上面积占比天然很小）
+        var big = (r.width * r.height >= vw * vh * 0.40) ||
+          (r.height >= vh * 0.85) || (r.width >= vw * 0.85);
+        if (!big) { return ''; }
+        var st = null;
+        try { st = getComputedStyle(cand.el); } catch (eSt) {}
+        if (st && (st.visibility === 'hidden' || st.display === 'none')) { return ''; }
+        if (st && parseFloat(st.opacity || '1') < 0.5) { return ''; }
+        return cand.src;
+      } catch (eFs) {
+        return '';
+      }
+    }
+
+    // 顶层页面 URL：pageUrl() 取的是"被 hook 的 video 所在文档"，直播页/播放页
+    // 有时视频在 iframe 里 → 拿到 iframe 地址；反之顶层又可能是 universal.html。
+    // 所以下面**两个都算一遍**，取更具体的那个（见 kindRank）。
+    function topUrl() {
+      try {
+        var u = String(location.href || '');
+        if (u.length > 0) { return u.slice(0, 300); }
+      } catch (eTU) {}
+      return pageUrl();
+    }
+
+    function kindRank(k) {
+      if (k === 'image') { return 6; }
+      if (k === 'season' || k === 'live' || k === 'space' || k === 'read' ||
+        k === 'search' || k === 'dynamic') { return 5; }
+      if (k === 'video') { return 4; }
+      return 0;
+    }
+
+    // 单个 URL 的类型判定（url 已含 query；hash 只在顶层有效）
+    function classifyUrl(url, hash) {
+      var q = url + ' ' + hash;
+      var kind = 'other';
+      var id = '';
+
+      // ① 播放页（player.html）——最优先，其余都是主窗 hash 路由
+      if (url.indexOf('player.html') >= 0) {
+        kind = 'video';
+        var mb = /[?&]bvid=(BV[0-9A-Za-z]{10})/.exec(q);
+        if (mb) {
+          id = mb[1];
+        } else {
+          var mb2 = /BV[0-9A-Za-z]{10}/.exec(q);
+          if (mb2) { id = mb2[0]; }
+        }
+      // ② UP主空间
+      } else if (hash.indexOf('/page/space') >= 0) {
+        kind = 'space';
+        var ms = /[?&]mid=(\d+)/.exec(q);
+        if (ms) { id = ms[1]; }
+      // ③ 番剧 / 影视详情（season-details，或 bangumi 的 ss/ep 链接）
+      } else if (hash.indexOf('/page/season-details') >= 0 || url.indexOf('bangumi.bilibili.com') >= 0 ||
+        /bangumi\/play\/(?:ss|ep)\d+/.test(q)) {
+        kind = 'season';
+        var mss = /[?&]season_id=(\d+)/.exec(q);
+        if (mss) { id = mss[1]; }
+        if (id.length === 0) {
+          var mse = /[?&]ep_id=(\d+)/.exec(q);
+          if (mse) { id = 'ep' + mse[1]; }
+        }
+        if (id.length === 0) {
+          var msp = /bangumi\/play\/(ss|ep)(\d+)/.exec(q);
+          if (msp) { id = (msp[1] === 'ep' ? 'ep' : '') + msp[2]; }
+        }
+      // ④ 搜索页
+      } else if (hash.indexOf('/search') >= 0 || url.indexOf('search.bilibili.com') >= 0) {
+        kind = 'search';
+        var mk = /[?&]keyword=([^&#\s]+)/.exec(q);
+        if (mk) {
+          try { id = decodeURIComponent(mk[1]); } catch (eK) { id = mk[1]; }
+        }
+      // ⑤ 专栏
+      } else if (hash.indexOf('/page/read') >= 0 || url.indexOf('read.bilibili.com') >= 0 ||
+        /\/read\/cv\d+/.test(q)) {
+        kind = 'read';
+        var mr = /(?:cvid=|cv=|\/read\/cv|\/cv)(\d+)/.exec(q);
+        if (mr) { id = mr[1]; }
+      // ⑥ 动态（聚合页无 id 也可分享；详情弹窗拿不到 id，按聚合页处理）
+      } else if (hash.indexOf('/page/dynamic') >= 0) {
+        kind = 'dynamic';
+        var md = /[?&](?:dynamic_id|id)=(\d+)/.exec(q);
+        if (md) { id = md[1]; }
+      // ⑦ 直播：live.bilibili.com/{desktop|blanc}/<roomId> 与 /<roomId>、?room_id=
+      } else if (hash.indexOf('/page/live') >= 0 || url.indexOf('live.bilibili.com') >= 0) {
+        kind = 'live';
+        var ml = /live\.bilibili\.com\/(?:[A-Za-z0-9_\-]+\/)*(\d+)/.exec(url);
+        if (!ml) { ml = /[?&]room_id=(\d+)/.exec(q); }
+        if (!ml) { ml = /live\.bilibili\.com\/(?:[A-Za-z0-9_\-]+\/)*(\d+)/.exec(hash); }
+        if (ml) { id = ml[1]; }
+      // ⑧ 主窗内的视频详情页
+      } else if (hash.indexOf('/page/video') >= 0) {
+        kind = 'video';
+        var mv = /BV[0-9A-Za-z]{10}/.exec(q);
+        if (mv) { id = mv[0]; }
+      }
+      return { kind: kind, id: id };
+    }
+
+    function pageKindInfo() {
+      var url = topUrl();
+      var alt = '';
+      try { alt = pageUrl(); } catch (eAlt) {}
+      var hash = '';
+      try { hash = String(location.hash || ''); } catch (eH) {}
+      var main = classifyUrl(url, hash);
+      var sub = (alt.length > 0 && alt !== url) ? classifyUrl(alt, '') : { kind: 'other', id: '' };
+      var pick = kindRank(main.kind) >= kindRank(sub.kind) ? main : sub;
+      var img = fullscreenImageUrl();
+      var kind = img ? 'image' : pick.kind;
+      return { kind: kind, id: pick.id, img: img, url: url };
+    }
+
+    // B2 修复：页面状态必须能分辨"是哪个窗口"。每次 POST 都带 iid（本窗口唯一），
+    // ArkTS 侧按 iid 分桶；再配合 5s 心跳判断窗口是否还活着。
+    //
+    // 「心跳」= 页面每隔几秒喊一声"我还在"。ArkTS 和网页是两个进程，ArkTS 拿不到
+    // "这个网页窗口被关了"的回调（页面里的 iid 是网页自己生成的，ArkTS 对不上号），
+    // 所以用"多久没喊话"来反推窗口是否已关。
+    //
+    // 但干等超时太笨：**关窗瞬间网页自己最清楚**，所以加了快速通道——
+    //   点右上角 ×、Ctrl+W、terminateSelf、Alt+F4 …… 都会触发 pagehide/beforeunload，
+    //   这里立刻发一条 kind='gone'，ArkTS 收到就把该窗口的页面状态删掉（0 延迟）。
+    // 心跳只剩"兜底"作用：进程被强杀/崩溃时不会触发 pagehide，才靠超时兜。
+    var lastPageSentAt = 0;
+
+    function postPage(payload, cb) {
+      try {
+        var body = JSON.stringify(payload);
+        var req = http.request({
+          host: '127.0.0.1', port: PORT, path: '/share/page', method: 'POST', agent: agent,
+          headers: { 'Content-Type': 'application/json', 'Content-Length': byteLen(body) }
+        }, function (res) {
+          res.resume();
+          if (cb) { try { cb(); } catch (eCb) {} }
+        });
+        req.on('error', function () { if (cb) { try { cb(); } catch (eCb2) {} } });
+        req.end(body);
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function visibilityFlag() {
+      try { return (document.visibilityState === 'hidden') ? 1 : 0; } catch (e) { return 0; }
+    }
+
+    // feat(share-rect): 窗口几何（**物理像素**），用来把"这一页"对上"被碰的那个窗口"。
+    // 背景：碰一碰回调按 windowId 分发，但网页侧拿不到 ArkTS 窗口 id（URL 注入实测无效：
+    //   窗口 URL 由 libelectron 内部决定，ArkTS 的 startUri 恒为空，__arkwid 注不进去）。
+    //   而几何两边都有：renderer 的 screenX/screenY × dpr ↔ ArkTS 的 windowRect（同为物理像素）。
+    // 无装饰窗口（本工程已隐藏系统标题栏）下两者左上角重合，所以可直接比对。
+    function winGeom() {
+      try {
+        var dpr = window.devicePixelRatio || 1;
+        var sx = (typeof window.screenX === 'number') ? window.screenX : (window.screenLeft || 0);
+        var sy = (typeof window.screenY === 'number') ? window.screenY : (window.screenTop || 0);
+        var ow = window.outerWidth || 0;
+        var oh = window.outerHeight || 0;
+        if (ow <= 0 || oh <= 0) { return null; }
+        return {
+          sx: Math.round(sx * dpr),
+          sy: Math.round(sy * dpr),
+          ow: Math.round(ow * dpr),
+          oh: Math.round(oh * dpr)
+        };
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function pageTick() {
+      var info = pageKindInfo();
+      var geom = winGeom();
+      var sig = info.kind + '|' + info.id + '|' + info.img + '|' + info.url + '|' + visibilityFlag() +
+        '|' + (geom ? (geom.sx + ',' + geom.sy + ',' + geom.ow + 'x' + geom.oh) : 'nog');
+      var now = Date.now();
+      var changed = sig !== lastPageSig;
+      // 未变化也要每 5s 发一次心跳（窗口存活信号，ArkTS 侧据此兜底判定窗口是否已关）
+      if (!changed && (now - lastPageSentAt < 5000)) { return; }
+      lastPageSig = sig;
+      lastPageSentAt = now;
+      postPage({
+        iid: IID,
+        url: info.url,
+        kind: info.kind,
+        id: info.id,
+        img: info.img,
+        title: pageTitle(),
+        vis: visibilityFlag(),
+        awid: ARK_WID,
+        sx: geom ? geom.sx : -1,
+        sy: geom ? geom.sy : -1,
+        ow: geom ? geom.ow : -1,
+        oh: geom ? geom.oh : -1
+      });
+    }
+
+    // 快速通道：页面要走了 → 立刻告诉 ArkTS"这个 iid 没了"，不用等超时
+    var goneSent = false;
+    function reportGone() {
+      if (goneSent) { return; }
+      goneSent = true;
+      postPage({ iid: IID, url: topUrl(), kind: 'gone', id: '', img: '', title: '', awid: ARK_WID });
+    }
+    try { window.addEventListener('pagehide', reportGone); } catch (ePh) {}
+    try { window.addEventListener('beforeunload', reportGone); } catch (eBu) {}
+    // 最小化/切到后台：立即补报一次（带 vis=1），ArkTS 侧会让它**直接出局**
+    // （碰一碰语义 = 碰哪个传哪个，碰不到的窗口不该参与候选）
+    try {
+      document.addEventListener('visibilitychange', function () {
+        lastPageSig = '';
+        pageTick();
+      });
+    } catch (eVis) {}
     try { injectWinBtnHideCss(); } catch (eWb0) {}
     try { startAdblock(); } catch (eAb0) {}
     try { reportMiniMode(true); } catch (eMm0) {}
@@ -1253,15 +1606,9 @@
       try { report(false); } catch (eT2) {}
       try { notifyDecorTheme(); } catch (eT4) {}
       try { checkUnread(); } catch (eT5) {}
-      // feat(quickbar): 播放窗页面心跳（1s 轮询，每 5s 一条）——Dock 观看进度按它判播放窗存活；
-      // 与视频是否在播无关（暂停也发），关窗即断（关窗时 webview 被直接销毁，pagehide 不触发）。
-      if (tick % 5 === 0) {
-        try {
-          if (String((location && location.pathname) || '').indexOf('player.html') >= 0) {
-            probe('pageTick', 'wid=' + HWID);
-          }
-        } catch (ePt) {}
-      }
+      // feat(share-card): 页面信息轮询（1s 一次，变化即报 / 5s 心跳；同时兼作 QuickBarProgress 的
+      // 播放窗存活信号——播放窗 pageTick 在 ArkTS /share/page 路由里续期，关窗心跳断即回收）。
+      try { pageTick(); } catch (ePt0) {}
       if (tick % 15 === 0) { try { diagnoseNow(); } catch (eT3) {} }
     }, 1000);
     scheduleNextPoll(80);

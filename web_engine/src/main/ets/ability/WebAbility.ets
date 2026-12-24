@@ -26,6 +26,7 @@ import lazy { GlobalThisHelper } from '../utils/GlobalThisHelper';
 import { CmdArgsHelper } from '../utils/CmdArgsHelper';
 // feat(avsession): 系统播控中心转译层入口
 import { MediaSessionAdapter } from '../adapter/MediaSessionAdapter';
+import { ContinuationShareAdapter } from '../adapter/ContinuationShareAdapter';
 // feat(theme-system v3): 系统深浅色落盘给 Electron preload
 import { SystemThemeFile } from '../utils/SystemThemeFile';
 
@@ -176,6 +177,14 @@ export class WebAbility extends WebBaseAbility {
       Inject.get(MediaSessionAdapter).start(this.context);
     } catch (err) {
       LogUtil.error(TAG, 'MediaSessionAdapter start failed: ' + JSON.stringify(err));
+    }
+
+    // feat(share): 碰一碰/隔空传送分享入口——随首个 ability 启动(start 内幂等;
+    // 枚举非主窗注册 knockShare/gesturesShare 监听, 分享当前视频/页面大卡给手机端直达 B 站)。
+    try {
+      Inject.get(ContinuationShareAdapter).start(this.context, windowStage);
+    } catch (errShare) {
+      LogUtil.error(TAG, 'ContinuationShareAdapter start failed: ' + JSON.stringify(errShare));
     }
 
     if (this.checkSingleInstance()) {

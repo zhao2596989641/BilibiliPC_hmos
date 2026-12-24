@@ -9,3 +9,4 @@ export { ILoginInfo, ILogin, ILoginProviderData } from './src/main/ets/interface
 export { WebNodeHandleWindow } from './src/main/ets/components/WebNodeHandleWindow';
 export { WebNodeHandleSubWindow } from './src/main/ets/components/WebNodeHandleSubWindow';
 export { registerHideKeeperContext } from './src/main/ets/ability/HideKeeperContext';
+export { ContinuationShareAdapter } from './src/main/ets/adapter/ContinuationShareAdapter';
