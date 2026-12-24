@@ -182,6 +182,21 @@ async SetImage(
     try {
       let menu_json: MenuRawData[] = JSON.parse(menu_model) as MenuRawData[];
       this.lastMenuRaw = menu_json;
+      // fix(tray-state v3, 2026-12-25): 启动时 Electron 先下发全量菜单（含播放三项），
+      // 此时还没有任何 /share/page 上报、lastHasPlayer 为 undefined——原来直接按全量渲染，
+      // 主页加载出来之前托盘右键里一直挂着「播放/暂停」「小窗」「静音」三项。
+      // 默认按「没有播放窗/直播窗」渲染（enabled=false 会被 buildGroupMenus 跳过），
+      // 等真实页面状态上报（updateMenuForPlayerState）再显示；updateMenuForPlayerState
+      // 先于菜单到达时也会记下状态（见该函数）由这里应用。
+      if (this.lastHasPlayer === undefined) {
+        this.lastHasPlayer = false;
+      }
+      for (let mi = 0; mi < menu_json.length; mi++) {
+        const rawItem: MenuRawData = menu_json[mi];
+        if (rawItem.type !== MENU_TYPE_SEPARATOR && StatusBarManagerAdapter.isPlayerMenuLabel(rawItem.label)) {
+          rawItem.enabled = this.lastHasPlayer;
+        }
+      }
       const groups: statusBarManager.StatusBarGroupMenu[] = this.buildGroupMenus(menu_json);
       if (groups.length === 0) {
         LogUtil.warn(TAG, 'menu is empty after grouping, skip update');
@@ -205,14 +220,6 @@ async SetImage(
         onCompleted && onCompleted(false);
       }
       this.rightMenuCallback = callback;
-      // fix(tray-menu-dedupe v1): 新菜单原文到达后，上一轮的「播放态」结论作废——
-      // 否则 lastHasPlayer 仍等于当前值时会 early-return，播放类项可能停留在错误可见性。
-      // 立即用已知状态重放一次（不依赖下一次 5s 心跳）。
-      const knownState: boolean | undefined = this.lastHasPlayer;
-      if (knownState !== undefined) {
-        this.lastHasPlayer = undefined;
-        this.updateMenuForPlayerState(knownState);
-      }
     } catch (err) {
       LogUtil.error(TAG, 'SetContextMenu Error: ' + err);
       onCompleted && onCompleted(false);
@@ -326,6 +333,8 @@ async SetImage(
   // 识别播放相关项靠 label 前缀（这几项是我们在 app.js 里写的，文案可控）。
   updateMenuForPlayerState(hasPlayer: boolean): void {
     if (this.lastMenuRaw === undefined || this.lastMenuRaw.length === 0) {
+      // fix(tray-state v3): 菜单还没到（启动竞态）→ 先记下状态，SetContextMenu 到达时按它渲染
+      this.lastHasPlayer = hasPlayer;
       return;
     }
     if (this.lastHasPlayer === hasPlayer) {
