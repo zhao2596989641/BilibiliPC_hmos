@@ -1,0 +1,6 @@
+{
+  "inner": "main/app.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "feat(ctrl-w, 2026-12-25): 非主窗（播放窗/直播窗等）注入 Ctrl+W/Cmd+W 关闭（before-input-event → win.close() → 既有 willClose/forceClose 流程）；OHOS 去掉了菜单加速键所以默认没这个快捷键"
+}

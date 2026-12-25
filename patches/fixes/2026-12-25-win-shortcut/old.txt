@@ -1,0 +1,1 @@
+["registerWindowEvents"](X, Y, Z = ![], a0) {const z7 = z2;(0, I["isFun"])(Z) && (a0 = Z, Z = ![]);const a1 = X["id"];let a2 = ![], a3 = X["isMaximized"](), a4 = ![];

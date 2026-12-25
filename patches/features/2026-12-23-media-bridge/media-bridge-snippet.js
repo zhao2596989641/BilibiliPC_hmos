@@ -84,7 +84,7 @@
               ' ttfb=' + Math.round(n.responseStart - n.requestStart) +
               ' resp=' + Math.round(n.responseEnd - n.responseStart) +
               ' dcl=' + Math.round(n.domContentLoadedEventEnd) +
-              ' load=' + Math.round(n.loadEventEnd) +
+              ' load=' + Math.round(n.loadEventEnd > 0 ? n.loadEventEnd : performance.now()) +
               ' at=' + Math.round(performance.now()));
           }
           var rs = performance.getEntriesByType ? performance.getEntriesByType('resource') : [];
@@ -98,10 +98,37 @@
         } catch (eR) {}
       }
       try {
-        if (document.readyState === 'complete') { reportLoad(); }
-        else { window.addEventListener('load', reportLoad, { once: true }); }
+        if (document.readyState === 'complete') { setTimeout(reportLoad, 0); }
+        else {
+          // fix(perf v2, 2026-12-25): load 事件里同步读 loadEventEnd 恒为 0（规范：等 load 所有回调跑完才写入）→ 推到宏任务
+          window.addEventListener('load', function () { setTimeout(reportLoad, 0); }, { once: true });
+        }
       } catch (eA) {}
     })();
+    // fix(fs-exit v2, 2026-12-25): B 站真全屏走 HTML5 Fullscreen API。退出全屏时 Chromium 只还原页面，
+    // 窗口可能还停在 FULL_SCREEN（老壳 11-28/12-05 顽疾「双击退全屏窗口不缩」）。监听 fullscreenchange：
+    // 全屏→非全屏时主动 invoke('window/setFullScreen', false)（主进程 handleSetFullScreen 做三级复验）；进入只打日志。
+    try {
+      var __fsWas = false;
+      try { __fsWas = !!(document.fullscreenElement || document.webkitFullscreenElement); } catch (eF0) {}
+      var __fsChange = function () {
+        try {
+          var cur = !!(document.fullscreenElement || document.webkitFullscreenElement);
+          var prev = __fsWas;
+          __fsWas = cur;
+          if (cur === prev) { return; }
+          __perfLog('fsx ' + (cur ? 'enter' : 'exit') + ' at=' + Math.round(performance.now()) + ' host=' + (location.host || ''));
+          if (!cur) {
+            var _eFs = require('electron');
+            if (_eFs && _eFs.ipcRenderer && typeof _eFs.ipcRenderer.invoke === 'function') {
+              _eFs.ipcRenderer.invoke('window/setFullScreen', false)['catch'](function () {});
+            }
+          }
+        } catch (eFs1) {}
+      };
+      document.addEventListener('fullscreenchange', __fsChange);
+      document.addEventListener('webkitfullscreenchange', __fsChange);
+    } catch (eFs2) {}
     var TOP = 1;
     try { TOP = (window.top === window.self) ? 1 : 0; } catch (eTop) { TOP = 0; }
 
@@ -1038,7 +1065,17 @@
       }
     }
 
-    function onState() { report(true); }
+    var __perfPlayed = false;
+    function onState() {
+      report(true);
+      // perf(live-load v2): 首次 playing 补抓（hook 晚于 playing 时用）
+      try {
+        if (!__perfPlayed && hooked && !hooked.paused && hooked.readyState >= 2) {
+          __perfPlayed = true;
+          __perfLog('video playing(detected) at=' + Math.round(performance.now()) + ' host=' + (location.host || ''));
+        }
+      } catch (ePo) {}
+    }
 
     function unhook(prev) {
       try {
@@ -1066,7 +1103,12 @@
       } catch (e) {}
       probe('hooked', 'n=1');
       bridgeLog('hooked');
-      // perf(live-load, 2026-12-25): 直播/播放视频生命周期各打一次（loadedmetadata/canplay/playing）
+      // perf(live-load v2, 2026-12-25): 视频事件打点。hook 常在 playing 之后才挂上（video 先播、1s tick 后才 hook），
+      // 所以先打当前状态，再由 onState() 补抓「首次 playing」；loadedmetadata/canplay 监听保留兜底。
+      try {
+        __perfLog('video hook readyState=' + v.readyState + ' paused=' + v.paused + ' at=' + Math.round(performance.now()) + ' host=' + (location.host || ''));
+      } catch (ePh) {}
+      __perfPlayed = false;
       try {
         var vlog = function (ev) { return function () { __perfLog('video ' + ev + ' at=' + Math.round(performance.now()) + ' host=' + (location.host || '')); }; };
         v.addEventListener('loadedmetadata', vlog('loadedmetadata'), { once: true });

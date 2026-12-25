@@ -1,0 +1,18 @@
+/* bili_PC perf(e6): Node V8 compile cache（主进程 JS 装载加速）。
+   Electron 40 = Node 24.11.1，有 module.enableCompileCache / flushCompileCache。
+   放在根 index.js 最顶端 → 之后 require 的 main/app.js 与 node_modules 走缓存；
+   注意：index.js 自身在本行执行前已被 V8 编译，这一版不覆盖它。 */
+(function () {
+  try {
+    var m = require('node:module');
+    if (!m || typeof m.enableCompileCache !== 'function') { return; }
+    var dir = '';
+    try { dir = require('electron').app.getPath('userData') + '/compile-cache'; } catch (e) {}
+    if (!dir) { return; }
+    var r = m.enableCompileCache(dir);
+    if (r && r.status === 0) {
+      // Node 只在正常退出时落盘；OHOS 上多数是强杀 → 10s 后主动 flush 一次
+      setTimeout(function () { try { if (typeof m.flushCompileCache === 'function') { m.flushCompileCache(); } } catch (e) {} }, 10000);
+    }
+  } catch (e) {}
+})();

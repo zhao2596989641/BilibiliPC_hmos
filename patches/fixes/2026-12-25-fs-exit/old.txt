@@ -1,0 +1,1 @@
+async ["handleSetFullScreen"](aH, aI) {this["getSenderWindow"](aH)["setFullScreen"](aI);}

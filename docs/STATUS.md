@@ -1,6 +1,6 @@
 # STATUS · bilibili_PC 当前状态（唯一真相源）
 
-> 最后更新：**2026-12-25 14:1x**（Phase 4：直播加载 v1 审查已读+回复；实施 live-show v2（250ms+重试+看门狗）/ [perf] 打点 / ShareMeta 直播预热延后 2.5s / 修复 player-show 补丁从未生效；HAP **310,542,484 B** 待验收）
+> 最后更新：**2026-12-25 18:5x**（Phase 4：build r28 —— 全屏/退全屏修复（preload fullscreenchange + app.js 三级复验 + ArkTS unMaximize/setBounds）；Ctrl+W 关播放窗；perf 打点修正（load/video hook/ERR_ABORTED/ShareMeta timer 去重）；E6 compile cache；HAP **310,554,384 B** 待验收）
 > 历史：**2026-12-23 17:4x**（P2-1 第三轮验收：窗口 id 映射生效前 preload 在预热窗拿不到 `getWindowId()` 而回退到 Electron id=2，`bpcTargetWindow=browser2` 不存在 → 系统新建 Ability 并弹出残留实例键 `browser4` → 重复窗口 id → **最小化点卡片闪退**。第四轮修复：wid 未解析保持 0（不再用 eid 顶替）+ 视频挂钩/可见/聚焦时重查 + ArkTS 与 onAcceptWant 双重校验目标窗口必须存在/活跃；新包 **待验收**）
 > 修改规则：动过工程/版本/决策后立即更新本文件；过程细节放 `sessions/`。
 
@@ -112,3 +112,5 @@ Phase 2（开始）：
 - [~] **直播加载慢探查**：`share/2026-12-25-perf-live-load-v1-lead.md`（待 bug 对话审查）；实测 Open→playing 6.16s/5.74s；方向 D1 400ms→150ms、D2 gamepad tracker、D3 打点、D4 只打点。
 - [x] **直播加载 v1 回复+实施（2026-12-25 14:06 build r27）**：live-show v2（250ms + promise 重试 + did-start-loading 看门狗）、`[perf]` nav/res/video 打点、ShareMeta live prefetch 延后 2.5s、修复 player-show 补丁从未生效；asar `73c31b77…` / 79,185,343 B；preload 134,413 B；HAP **310,542,484 B**（sha256 `39426706…`）待验收；回复 `share/2026-12-25-perf-live-load-v1-reply-lead.md`。
 - [ ] 待做：D2 gamepad view 延后（17 处空安全审计）；E6 Node compile cache（等 bug 给 patch）；E7 预热窗延后；O4/O1–O3/O5。
+- [x] **build r28（2026-12-25 18:51）**：全屏修复（preload `fullscreenchange`→`window/setFullScreen false`；app.js `handleSetFullScreen` 700/1500/2600 三级复验；ArkTS unMaximize 重试/日志、setBounds 全屏小矩形先 recover）；Ctrl+W 关非主窗（before-input-event）；perf nav load/viewing hook 修正；ERR_ABORTED 过滤；ShareMeta live timer 去重；E6 Node compile cache（prepend index.js）。asar `6f10d063…`/79,190,172 B；preload 136,832 B；HAP **310,554,384 B**（sha256 `323df98d…`）。回复 `share/2026-12-25-perf-live-load-v2-lead.md`。
+- [ ] 待做：D2 gamepad view 延后；等 bug 对 v2 的复核；E6 首启/二次冷启读数；新包验收（全屏/取消全屏/Ctrl+W/[perf]）。

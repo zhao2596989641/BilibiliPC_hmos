@@ -335,6 +335,45 @@ export class AppWindowAdapter extends BaseAdapter {
     bounds.height = bounds.height + xComBorder + xComTop;
 
     try {
+      // fix(fs-exit v2, 2026-12-25): 全屏态收到明显更小的目标矩形（≤ 当前 85%）= 上层要还原窗口
+      // → 先 recover 再落 bounds（原状态守卫会整段跳过 setBounds，是「退全屏窗口不缩」的直接原因之一）。
+      const curStatus = windowClass.getWindowStatus();
+      if (curStatus === window.WindowStatusType.FULL_SCREEN) {
+        let curW: number = 0;
+        let curH: number = 0;
+        try {
+          const wp = windowClass.getWindowProperties();
+          curW = wp.windowRect.width;
+          curH = wp.windowRect.height;
+        } catch (eW) {
+        }
+        const targetArea: number = bounds.width * bounds.height;
+        const curArea: number = curW * curH;
+        if (curW > 0 && curH > 0 && targetArea > 0 && targetArea <= curArea * 0.85) {
+          LogUtil.info(TAG, 'setBounds in FULL_SCREEN: smaller rect -> recover first, id=' + id +
+            ' target=' + bounds.width + 'x' + bounds.height + ' cur=' + curW + 'x' + curH);
+          windowClass.recover().then(() => {
+            try {
+              setTimeout(() => {
+                try {
+                  windowClass?.moveWindowToAsync(bounds.left, bounds.top).then(() => {
+                    windowClass?.resizeAsync(bounds.width, bounds.height).catch((err: BusinessError) => {
+                      LogUtil.error(TAG, 'setBounds-after-recover resize failed: ' + JSON.stringify(err));
+                    });
+                  }).catch((err: BusinessError) => {
+                    LogUtil.error(TAG, 'setBounds-after-recover move failed: ' + JSON.stringify(err));
+                  });
+                } catch (eA) {
+                }
+              }, 350);
+            } catch (eT) {
+            }
+          }).catch((err: BusinessError) => {
+            LogUtil.warn(TAG, 'setBounds recover failed: ' + JSON.stringify(err));
+          });
+          return;
+        }
+      }
       if (windowClass.getWindowStatus() !== window.WindowStatusType.MAXIMIZE &&
         windowClass.getWindowStatus() !== window.WindowStatusType.FULL_SCREEN) {
         windowClass.moveWindowToAsync(bounds.left, bounds.top)
@@ -463,10 +502,34 @@ export class AppWindowAdapter extends BaseAdapter {
       LogUtil.error(TAG, 'Failed to obtain the main window.');
       return;
     }
-
+    // fix(fs-exit v2, 2026-12-25): 退全屏/还原入口留痕 + 350ms 后仍在 FULL_SCREEN 再 recover 一次
+    // 背景（2026-12-25 日志）：全屏退出/关窗时会走这里，但偶发失败（1300001 = already MODE_RECOVER）
+    // 或窗口没缩；老壳 11-28/12-05 的 fs-exit 系列就是修这个。
+    // ArkTS 闭包里不做可选收窄：先固定到非空常量
+    const win: window.Window = windowClass;
+    let before: string = '';
+    try { before = String(win.getWindowStatus()); } catch (e0) {}
+    LogUtil.info(TAG, 'fs-exit-enter: id=' + id + ' status=' + before);
     try {
-      windowClass.recover().then(() => {
+      win.recover().then(() => {
         LogUtil.info(TAG, 'Succeeded in setting the system bar to be invisible.');
+        try {
+          setTimeout(() => {
+            try {
+              const st = win.getWindowStatus();
+              if (st === window.WindowStatusType.FULL_SCREEN) {
+                LogUtil.warn(TAG, 'fs-exit-retry: still FULL_SCREEN after recover, id=' + id);
+                win.recover().then(() => {
+                  LogUtil.info(TAG, 'fs-exit-retry-ok: id=' + id);
+                }).catch((e2: BusinessError) => {
+                  LogUtil.warn(TAG, 'fs-exit-retry-fail: id=' + id + ' ' + JSON.stringify(e2));
+                });
+              } else {
+                LogUtil.info(TAG, 'fs-exit-ok: id=' + id + ' status=' + String(st));
+              }
+            } catch (e3) {}
+          }, 350);
+        } catch (e4) {}
       }).catch((err: BusinessError) => {
         LogUtil.error(TAG, 'Failed to recover the window. Cause: ' + JSON.stringify(err));
       });

@@ -1,0 +1,6 @@
+{
+  "inner": "main/app.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(fs-exit, 2026-12-25): handleSetFullScreen 留痕 + 退全屏三级复验（700/1500/2600ms：重发 setFullScreen(false) → unmaximize+setFullScreen(false) → getNormalBounds+setBounds+setFullScreen(false)）——移植老壳 11-28/12-05 的 fs-exit 方案"
+}

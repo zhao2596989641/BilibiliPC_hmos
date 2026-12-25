@@ -1,0 +1,6 @@
+{
+  "mode": "prepend",
+  "inner": "index.js",
+  "new": "new.txt",
+  "desc": "perf(e6, 2026-12-25): Node V8 compile cache（主进程 JS 装载加速，bug 对话方案）"
+}

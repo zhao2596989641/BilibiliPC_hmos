@@ -572,6 +572,8 @@ export class ShareMetaService {
 
   // fix(share-prefetch-throttle v1): 每个内容 key 的最近一次预热尝试时间（见 prefetch 注释）
   private static prefetchAt: Map<string, number> = new Map<string, number>();
+  // fix(live-prefetch-timer v2): 直播页延迟预热 timer 的去重表（key = 'live:<roomId>'）
+  private static livePrefetchTimers: Map<string, boolean> = new Map<string, boolean>();
   private static readonly PREFETCH_MIN_GAP_MS: number = 30000;
 
   private static prefetchThrottled(key: string): boolean {
@@ -603,12 +605,19 @@ export class ShareMetaService {
       // 碰一碰分享才需要、起播不需要：直播页先等 2.5s 再预热（落到起播之后）；重复上报由 prefetchNow 里的 30s 节流兜底。
       // 副作用：打开直播窗后 ~2.5s 内碰一碰，卡片可能还没准备好（走原有的兜底逻辑）。
       if (info.kind === 'live' && info.id.length > 0) {
-        setTimeout(() => {
-          try {
-            ShareMetaService.prefetchNow(info);
-          } catch (eLv) {
-          }
-        }, 2500);
+        // fix(live-prefetch-timer v2, 2026-12-25): 每 5s 的心跳都会调到这里，原实现每次新建 2.5s timer
+        //（2.5s 窗口里叠 1~2 个）。按 key 去重：同一个 live id 只挂一个 timer。
+        const lk: string = 'live:' + info.id;
+        if (!ShareMetaService.livePrefetchTimers.has(lk)) {
+          ShareMetaService.livePrefetchTimers.set(lk, true);
+          setTimeout(() => {
+            ShareMetaService.livePrefetchTimers.delete(lk);
+            try {
+              ShareMetaService.prefetchNow(info);
+            } catch (eLv) {
+            }
+          }, 2500);
+        }
         return;
       }
       ShareMetaService.prefetchNow(info);
