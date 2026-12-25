@@ -117,3 +117,15 @@
 ## 九、阻塞 / 风险
 
 - 2026-12-23：Phase 1 **Go**（暂停恢复/前后台待验收）；Phase 2：P2-0 IS_OHOS 回归通过；**P2-1 第四轮验收通过并完结**；**P2-4 主题/开屏**：第四轮已验收通过（2026-12-24 12:48）；**P2-4b 三键 / P2-4c 托盘 / P2-4d 关窗**第五轮已实现待验收；P2-4e 待做；性能两项（冷启动、首个播放页黑屏）入 P3 待办；**CPF 实例键队列隐患已收敛**：`onAcceptWant` 的 `instanceKey` 分支在 want 带 `xcomponentId` 时不再 `cacheUniqueId`，避免残留旧键；`AbilityIdController` 本体未改。暂无阻塞。
+
+## 九、Phase 4 · 性能优化（2026-12-25）
+
+- [x] 方案 v1（share/2026-12-25-perf-plan-v1-lead.md）+ bug 对话审查（...-review-bug.md）+ 回复/v2（...-reply-lead.md）
+- [x] **E0 冷启动空档**：删 preload `bili/bridgePortInfo` sendSync（无 handler，阻塞 5.2~5.7s）；加 `[mb-t]` 打点；`tools/perf-report.py`；HAP 310,532,852 B（asar 7fda65b6）——待主人实测
+- [ ] M2 打点：player 窗 did-finish-load/dom-ready/ready-to-show/点击时刻；live 窗 did-start-loading/dom-ready
+- [ ] O1 LogDecorator perf(p1)（METHOD_LOG_ENABLED=false + safeStringify）
+- [ ] O2 WebAbility decor timer：失败也记 sig（停重试）+ 轮询降频/事件驱动
+- [ ] O3 preload 降频：miniMode 每秒重探（MutationObserver+5s 兜底）、theme 文件先 stat 再读、checkUnread 2s、injectWinBtnHideCss 1s、diagnoseNow 60s、ensureHook 未挂钩 5s（pageTick/report(true)/miniMode/hidePause/goneSent 不动）
+- [ ] O4 本地静态服务器缓存/异步化（P2，~1s）：/assets/* immutable、html no-store 不动、ETag=size+构建号、去每请求 log、异步读
+- [ ] O5 启动期清理：bili-helper fork 跳过、watchAppLog、backgroundThrottling 实测量、gamepad 先确认
+- [ ] E1 直播页加载打点定位；E2–E5 按测量结果

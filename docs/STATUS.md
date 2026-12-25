@@ -1,6 +1,6 @@
 # STATUS · bilibili_PC 当前状态（唯一真相源）
 
-> 最后更新：**2026-12-25 00:3x**（Phase 2：**第十七轮启动时托盘三项闪现修复**（tray-state v3：首次菜单默认不显示播放三项 + 启动竞态记状态）；快捷栏右键已验收通过；直播页加载慢归明日性能优化；HAP **310,533,717 B** 待验收）
+> 最后更新：**2026-12-25 12:4x**（Phase 4 性能优化：**E0 冷启动 5.5s 空档修复**——删除 preload `bili/bridgePortInfo` 无 handler 的同步 IPC sendSync + `[mb-t]` 打点；新增 `tools/perf-report.py`；HAP **310,532,852 B** 待验收）
 > 历史：**2026-12-23 17:4x**（P2-1 第三轮验收：窗口 id 映射生效前 preload 在预热窗拿不到 `getWindowId()` 而回退到 Electron id=2，`bpcTargetWindow=browser2` 不存在 → 系统新建 Ability 并弹出残留实例键 `browser4` → 重复窗口 id → **最小化点卡片闪退**。第四轮修复：wid 未解析保持 0（不再用 eid 顶替）+ 视频挂钩/可见/聚焦时重查 + ArkTS 与 onAcceptWant 双重校验目标窗口必须存在/活跃；新包 **待验收**）
 > 修改规则：动过工程/版本/决策后立即更新本文件；过程细节放 `sessions/`。
 
@@ -99,3 +99,11 @@ Phase 2（开始）：
 - [ ] P2-3 剪贴板/截图/快捷栏/弹窗；
 - [~] P2-4 窗口/三键/托盘/主题/深色开屏/preload 注入（v40 已有基础：全屏/小窗已验证；**进行中：主题跟随系统 + 深色开屏（优先）**；随后补托盘菜单、关窗行为、三键配色）；
 - [ ] P2-5 应用分身/下载通知/广告屏蔽（与 Phase 3 收敛一起）。
+
+## 六、Phase 4 · 性能优化（2026-12-25 起）
+
+- [x] 方案 v1 + bug 对话审查 + 回复/v2：`share/2026-12-25-perf-plan-v1-{lead,review-bug,reply-lead}.md`（共享目录，主人不传话）。
+- [x] **E0 冷启动空档修复**（2026-12-25 12:34 构建，待验收）：preload 的 `ipcRenderer.sendSync('bili/bridgePortInfo')` 无主进程 handler → 阻塞渲染进程 5.2~5.7s（三份日志实证；`/index.html`→首个 `/assets/*` 空 6.14s）；已删除该同步 IPC；加 `[mb-t]` 尾段打点（http/portinfo/agent + `bridgeport ...&tailms=`）；新增 `tools/perf-report.py`。预期冷启动 10.9~12.3s → ~5.5~6.5s。
+  - asar **79,181,218 B** / md5 `7fda65b621bd35c024f9e186f85db211` / sha256 `b8ceb1c1c8017b390f21000d06a7a03ffe7c19cd984f7f06e43218fdf372ef91`；preload **131,493 B**；HAP **310,532,852 B** / sha256 `9db595afaf02ead5ac2647140f24a59773021cf05725c3165b793bb01689a4fd`；备份 `/tmp/bpc-backups/app.asar.bak-e4536a60`。
+- [ ] 待做（v2 计划）：M1 perf-report 已完成；M2 打点（player/live 阶段）→ O1–O3 降频/日志清理 → O4 本地服务器缓存（P2，~1s）→ O5 启动期清理 → E1 直播加载专项 → E2–E5。
+- 验收（E0）：冷启动 3 次导日志；`preload end→bridgeport probe` <0.1s、`[mb-t] tailms` <50ms、`appspawn→splashReady` ~5.5~6.5s。

@@ -69,9 +69,9 @@
     ],
     "result": {
       "path": "web_engine/src/main/resources/resfile/resources/app.asar",
-      "size": 79180353,
-      "sha256": "d5c56f45c32eb9bd276360e380764ec8cacdedf70498451c9a8b3fad72078c61",
-      "md5": "e4536a609ecb1e8ae213d6dc93a8ae77",
+      "size": 79181218,
+      "sha256": "b8ceb1c1c8017b390f21000d06a7a03ffe7c19cd984f7f06e43218fdf372ef91",
+      "md5": "7fda65b621bd35c024f9e186f85db211",
       "files_changed_vs_upstream": [
         {
           "file": "index.js",
@@ -87,9 +87,9 @@
         },
         {
           "file": "main/assets/bili-preload.js",
-          "size": 130628,
+          "size": 131493,
           "delta": 95274,
-          "note": "theme 19,561 B（含 hide-web-splash CSS）+ media-bridge 73,826 B（含 unread-notify / syswinbtn v2 / adblock v4 / share-card pageTick / splash 260ms / theme-decor / hide-pause / 计时） + quickbar nav: 分支 + forceClose gone + goneSent 重新武装"
+          "note": "theme 19,561 B（含 hide-web-splash CSS）+ media-bridge 73,826 B（含 unread-notify / syswinbtn v2 / adblock v4 / share-card pageTick / splash 260ms / theme-decor / hide-pause / 计时） + quickbar nav: 分支 + forceClose gone + goneSent 重新武装 + perf-e0 删 bridgePortInfo sendSync + [mb-t] 打点"
         },
         {
           "file": "render/assets/index.458ec876.js",
@@ -99,6 +99,6 @@
         }
       ]
     },
-    "note": "2026-12-24 23:19：第十九轮（关播放窗后托盘三项不消失：播控中心 hidden 判定复用 + preload forceClose gone；直播页加载加固 live-show v2）从 ebedae32 基线重放 media-bridge（含 nav:/forceClose gone）→ sendkey → theme → tray-menu（tray-mute v3、无退出应用）→ tray-nav → close-owner → download-notify → live-show v2 → player-show 后构建；相对上游 7,842 文件仅 4 个变化。第十七轮（2026-12-25 00:31，仅 ArkTS：启动托盘三项闪现修复 tray-state v3）signed HAP 310,533,717 B（sha256 cffa550a6dc0a1e706465d255f82fde5ead93f3e2765b014f01e7e3a8e152d4f），asar 不变（e4536a60… / 79,180,353 B）。第十六轮包：signed HAP 310,534,235 B（sha256 b0c09c46…），HAP 内 asar md5 一致、无 .bak。第十五轮包：asar 79,178,464 B / md5 83e8be81… / HAP 310,528,615 B（快捷栏 + 托盘播放态 + 取消静音）；第十四轮包：asar 79,177,490 B / md5 ec5e93c5… / HAP 310,514,013 B（托盘高清单色图标 + 菜单去退出）；第十三轮包：asar 79,177,567 B / md5 2e80f4f9… / HAP 310,496,259 B（直播窗首次点击不出窗口修复，已验收通过）；第十二轮包：asar 79,177,517 B / md5 95ca9223… / HAP 310,496,309 B（P2-2 碰一碰/分享/接续，已验收通过）；第十一轮包：asar 79,161,956 B / md5 0a710bd7… / HAP 310,310,988 B（广告屏蔽 v4，已验收通过）；第十轮包：asar 79,158,536 B / md5 20195392… / HAP 310,314,409 B；第九轮包：asar 79,144,625 B / md5 1abce472… / HAP 310,244,384 B（系统三键，已验收通过）；第八轮包：asar 79,142,538 B / md5 fa7e23dd… / HAP 310,247,850 B；第七轮包：asar 79,139,390 B / md5 2a138f7f… / HAP 310,236,188 B；第六轮包：asar 79,137,954 B / md5 ed8cc848… / HAP 310,234,034 B（已验收通过）；第五轮包：asar 79,136,206 B / md5 d5aeb2e0… / HAP 310,227,330 B（已验收通过）。备份 /tmp/bpc-backups/：app.asar.bak-ebedae32（基线）、bak-83e8be81（第十五轮包）、bak-ec5e93c5（第十四轮包）、bak-2e80f4f9（第十三轮包）、bak-95ca9223（第十二轮包）、bak-0a710bd7（第十一轮包）、bak-20195392（第十轮包）、bak-1abce472（第九轮包）、bak-fa7e23dd（第八轮包）、bak-2a138f7f（第七轮包）、bak-ed8cc848（第六轮包）、bak-d5aeb2e0（第五轮包）、bak-a78792d2、bak-7c86d495、bak-d6c80fe0、bak-6655d44a。"
+    "note": "2026-12-25 12:34：性能专项 E0（删除 preload `bili/bridgePortInfo` 无 handler 的同步 IPC + [mb-t] 尾段打点）从 ebedae32 基线重放 media-bridge（含 perf-e0）→ sendkey → theme → tray-menu → tray-nav → close-owner → download-notify → live-show v2 → player-show 后构建；相对上游 7,842 文件仅 4 个变化。signed HAP 310,532,852 B（sha256 9db595afaf02ead5ac2647140f24a59773021cf05725c3165b793bb01689a4fd），HAP 内 asar md5 一致、无 .bak。第十七轮包：asar 79,180,353 B / md5 e4536a60… / HAP 310,533,717 B（tray-state v3，已验收通过）；第十六轮包：HAP 310,534,235 B；第十五轮包：asar 79,178,464 B / md5 83e8be81… / HAP 310,528,615 B（已验收通过）；第十四轮包：asar 79,177,490 B / md5 ec5e93c5… / HAP 310,514,013 B；第十三轮包：asar 79,177,567 B / md5 2e80f4f9… / HAP 310,496,259 B；第十二轮包：asar 79,177,517 B / md5 95ca9223… / HAP 310,496,309 B（P2-2 已验收通过）；第十一轮包：asar 79,161,956 B / md5 0a710bd7… / HAP 310,310,988 B（已验收通过）；第十轮包：asar 79,158,536 B / md5 20195392… / HAP 310,314,409 B；第九轮包：asar 79,144,625 B / md5 1abce472… / HAP 310,244,384 B（已验收通过）；第八轮包：asar 79,142,538 B / md5 fa7e23dd… / HAP 310,247,850 B；第七轮包：asar 79,139,390 B / md5 2a138f7f… / HAP 310,236,188 B；第六轮包：asar 79,137,954 B / md5 ed8cc848… / HAP 310,234,034 B（已验收通过）；第五轮包：asar 79,136,206 B / md5 d5aeb2e0… / HAP 310,227,330 B（已验收通过）。备份 /tmp/bpc-backups/：app.asar.bak-ebedae32（基线）、bak-e4536a60（17 轮包）、bak-83e8be81（15 轮包）、bak-ec5e93c5（14 轮包）、bak-2e80f4f9（13 轮包）、bak-95ca9223（12 轮包）、bak-0a710bd7（11 轮包）、bak-20195392（10 轮包）、bak-1abce472（9 轮包）、bak-fa7e23dd（8 轮包）、bak-2a138f7f（7 轮包）、bak-ed8cc848（6 轮包）、bak-d5aeb2e0（5 轮包）、bak-a78792d2、bak-7c86d495、bak-d6c80fe0、bak-6655d44a。"
   }
 }
