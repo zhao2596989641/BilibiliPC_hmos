@@ -129,3 +129,7 @@
 - [ ] O4 本地静态服务器缓存/异步化（P2，~1s）：/assets/* immutable、html no-store 不动、ETag=size+构建号、去每请求 log、异步读
 - [ ] O5 启动期清理：bili-helper fork 跳过、watchAppLog、backgroundThrottling 实测量、gamepad 先确认
 - [ ] E1 直播页加载打点定位；E2–E5 按测量结果
+- [x] **E0 验证（2026-12-25 12:4x）**：冷启动 6.06/6.19/6.38s（原 10.9~12.3s），tailms 7~9ms，`share/2026-12-25-perf-e0-data-lead.md`
+- [x] **tray-state v4（待验收）**：预载播放页（player.html 无 query）不再算「有播放窗」；onPageReport 诊断快照修复；HAP 310,539,744 B（asar 7fda65b6 不变）
+- [~] **E1 直播加载**：探查交接 `share/2026-12-25-perf-live-load-v1-lead.md`（待 bug 审查）→ D1 show→loadURL 400ms 缩到 ~150ms；D2 gamepad view 延后/按需；D3 补 navigation/resource timing 打点；D4 仅打点
+

@@ -389,6 +389,14 @@ export class ShareMetaService {
       const existed: PageEntry | undefined = ShareMetaService.findPageEntry(key);
       const wasMainShareable: boolean = existed !== undefined && existed.isMain &&
         ShareMetaService.isShareableKind(existed.page.kind);
+      // fix(share-log v1, 2026-12-25): 先快照旧值再 upsert——upsertPage 会把 existed.page 指向同一 info 对象，
+      // 之后拿 existed.page 与 info 比较永远相等 → 页面切换诊断日志从第二条起打不出来（排查直播/播放窗切换时发现）。
+      const oldKind: string = existed !== undefined ? existed.page.kind : '';
+      const oldId: string = existed !== undefined ? existed.page.id : '';
+      const oldUrl: string = existed !== undefined ? existed.page.url : '';
+      const oldImg: string = existed !== undefined ? existed.page.img : '';
+      const oldHidden: boolean = existed !== undefined ? existed.hidden : false;
+      const oldArk: number = existed !== undefined ? existed.arkWid : -1;
       // feat(share-rect): 页面自报的窗口几何（物理像素）。缺失时沿用该 iid 的旧值，
       // 免得老 preload / 取不到 screenX 的页面把已知矩形抹掉。
       let rect: PageRect | undefined = undefined;
@@ -411,8 +419,8 @@ export class ShareMetaService {
         }
       }
       // 诊断：页面切换只在变化时打一条（心跳不刷屏）
-      if (existed === undefined || existed.page.kind !== info.kind || existed.page.id !== info.id ||
-        existed.page.url !== info.url || existed.page.img !== info.img) {
+      if (existed === undefined || oldKind !== info.kind || oldId !== info.id ||
+        oldUrl !== info.url || oldImg !== info.img || oldHidden !== hidden || oldArk !== arkWid) {
         LogUtil.info(TAG, `page ${isMain ? 'main' : 'sub'} kind=${info.kind} id=${info.id}` +
           ` img=${info.img.length > 0 ? '1' : '0'} awid=${arkWid} iid=${key}` +
           ` rect=${rect !== undefined ? (rect.left + ',' + rect.top + ',' + rect.width + 'x' + rect.height) : 'none'}` +
@@ -653,10 +661,20 @@ export class ShareMetaService {
       // fix(tray-state v2, 2026-12-24): 播放窗关闭走 hideAbility（页面实例仍在、visibilityState 不变），
       // 其 /share/page 心跳会继续上报 player.html；由 MediaSessionAdapter 的播控中心判定
       // （onWindowHidden → hiddenPlayerWindowId>0）告诉这里忽略播放页，直播窗仍按心跳/关闭回收。
-      if (ignorePlayerPage && url.indexOf('player.html') >= 0) {
-        continue;
+      if (url.indexOf('player.html') >= 0) {
+        if (ignorePlayerPage) {
+          continue;
+        }
+        // fix(tray-state v4, 2026-12-25): 启动预载的空白播放页（url=...player.html 无 query、id 为空）
+        // 只是预热进程，并没有出现在桌面上——不能算「有播放窗」。日志实证：预载窗从没 show 过，
+        // 其 document.visibilityState 仍是 visible（vis=0），所以靠 vis 判不出来，只能看 URL：
+        // 真正打开视频的播放页 URL 必带参数（player.html?type=ugc&bvid=... / ?type=ogv&ep_id=...）。
+        if (url.indexOf('player.html?') < 0) {
+          continue;
+        }
+        return true;
       }
-      if (url.indexOf('player.html') >= 0 || url.indexOf('live.bilibili.com') >= 0) {
+      if (url.indexOf('live.bilibili.com') >= 0) {
         return true;
       }
     }

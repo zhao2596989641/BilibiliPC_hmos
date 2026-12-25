@@ -1,6 +1,6 @@
 # STATUS · bilibili_PC 当前状态（唯一真相源）
 
-> 最后更新：**2026-12-25 12:4x**（Phase 4 性能优化：**E0 冷启动 5.5s 空档修复**——删除 preload `bili/bridgePortInfo` 无 handler 的同步 IPC sendSync + `[mb-t]` 打点；新增 `tools/perf-report.py`；HAP **310,532,852 B** 待验收）
+> 最后更新：**2026-12-25 12:5x**（Phase 4 性能优化：**E0 已验证** 冷启动 10.9~12.3s → 6.06~6.38s；**tray-state v4** 修启动预载播放页导致托盘三项误现；直播加载慢探查交接已写 `share/` 待 bug 对话审查；HAP **310,539,744 B** 待验收）
 > 历史：**2026-12-23 17:4x**（P2-1 第三轮验收：窗口 id 映射生效前 preload 在预热窗拿不到 `getWindowId()` 而回退到 Electron id=2，`bpcTargetWindow=browser2` 不存在 → 系统新建 Ability 并弹出残留实例键 `browser4` → 重复窗口 id → **最小化点卡片闪退**。第四轮修复：wid 未解析保持 0（不再用 eid 顶替）+ 视频挂钩/可见/聚焦时重查 + ArkTS 与 onAcceptWant 双重校验目标窗口必须存在/活跃；新包 **待验收**）
 > 修改规则：动过工程/版本/决策后立即更新本文件；过程细节放 `sessions/`。
 
@@ -107,3 +107,6 @@ Phase 2（开始）：
   - asar **79,181,218 B** / md5 `7fda65b621bd35c024f9e186f85db211` / sha256 `b8ceb1c1c8017b390f21000d06a7a03ffe7c19cd984f7f06e43218fdf372ef91`；preload **131,493 B**；HAP **310,532,852 B** / sha256 `9db595afaf02ead5ac2647140f24a59773021cf05725c3165b793bb01689a4fd`；备份 `/tmp/bpc-backups/app.asar.bak-e4536a60`。
 - [ ] 待做（v2 计划）：M1 perf-report 已完成；M2 打点（player/live 阶段）→ O1–O3 降频/日志清理 → O4 本地服务器缓存（P2，~1s）→ O5 启动期清理 → E1 直播加载专项 → E2–E5。
 - 验收（E0）：冷启动 3 次导日志；`preload end→bridgeport probe` <0.1s、`[mb-t] tailms` <50ms、`appspawn→splashReady` ~5.5~6.5s。
+- [x] **E0 验证（2026-12-25 12:4x 主人 4 份日志）**：`preload end→bridgeport` 5.66/5.23/5.57s → 28/30/29/30ms；`[mb-t] tailms` 7~9ms；`appspawn→splashReady` 6.06/6.19/6.38s（12:38 那份无 splashReady 上报）；数据见 `share/2026-12-25-perf-e0-data-lead.md`。
+- [x] **tray-state v4（2026-12-25 12:52 构建，待验收）**：`hasPlayerWindow` 对 `player.html` 要求 URL 带 query（排除预载空白页）；`onPageReport` 诊断日志快照旧值。asar 不变 `7fda65b6`；HAP **310,539,744 B** / sha256 `bc746921…`。
+- [~] **直播加载慢探查**：`share/2026-12-25-perf-live-load-v1-lead.md`（待 bug 对话审查）；实测 Open→playing 6.16s/5.74s；方向 D1 400ms→150ms、D2 gamepad tracker、D3 打点、D4 只打点。
