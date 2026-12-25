@@ -1,0 +1,2 @@
+(e,t)=>{try{const i=path$1.resolve(__dirname,"./render"),s=e.url?.split("?")[0],n=path$1.resolve(i,`.${s}`);log$2.info(s);const a=MIME_TYPES[path$1.extname(n).toLowerCase()];if(a&&t.setHeader("Content-Type",a),!fs.existsSync(n)){t.writeHead(404),t.write("404 Not Found"),t.end();return}t.writeHead(200),t.write(fs.readFileSync(n)),t.end()}catch(i){log$2.error(i),t.writeHead(500),t.write(`500 Internal Server Error
+`),t.write(i instanceof Error?i.stack:String(i)),t.end()}}

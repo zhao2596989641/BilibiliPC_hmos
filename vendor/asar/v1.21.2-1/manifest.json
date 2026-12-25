@@ -69,27 +69,27 @@
     ],
     "result": {
       "path": "web_engine/src/main/resources/resfile/resources/app.asar",
-      "size": 79190172,
-      "sha256": "ffba5415543471e5adc3a88a2a80b65908fbbe3dbf2c7d45ef1a4e731790eb59",
-      "md5": "6f10d063aaa765382a9d59f3a7e07d5b",
+      "size": 79193840,
+      "sha256": "bac6fb892d4f13d85f70c7927149e0b72d190a9dc079a017923ebe3770dfeb07",
+      "md5": "553617abcceeab70685414f4eb2451b1",
       "files_changed_vs_upstream": [
         {
           "file": "index.js",
-          "size": 3142644,
+          "size": 3144175,
           "delta": 8260,
-          "note": "is-ohos + sendkey + windowId + bpc/log + systemTheme×2 + main-system-theme v4 + backgroundThrottling + quit-by-close + r28 E6 prepend compile cache"
+          "note": "is-ohos + sendkey + windowId + bpc/log + systemTheme×2 + main-system-theme v4 + backgroundThrottling + quit-by-close + r28 E6 prepend compile cache + r29 O4 静态服务器缓存/异步"
         },
         {
           "file": "main/app.js",
-          "size": 969040,
+          "size": 970372,
           "delta": 3693,
-          "note": "tray-menu（去退出、tray-mute v3）+ tray-nav + close-owner v3 + download-notify v2 + live-show v2（show 后 400ms loadURL + did-fail-load 重试/日志）+ player-show v1 + live-show v2 (250ms/retry/watchdog/did-start-loading/dom-ready) + player-show 实际生效 + r28 handleSetFullScreen 三级复验 + Ctrl+W before-input-event"
+          "note": "tray-menu（去退出、tray-mute v3）+ tray-nav + close-owner v3 + download-notify v2 + live-show v2（show 后 400ms loadURL + did-fail-load 重试/日志）+ player-show v1 + live-show v2 (250ms/retry/watchdog/did-start-loading/dom-ready) + player-show 实际生效 + r28 handleSetFullScreen 三级复验 + Ctrl+W before-input-event + r29 E7 预热窗延后/O5 bili-helper+watchAppLog 跳过/D2 gamepad 延后+空安全"
         },
         {
           "file": "main/assets/bili-preload.js",
-          "size": 136832,
+          "size": 138591,
           "delta": 95274,
-          "note": "theme 19,561 B（含 hide-web-splash CSS）+ media-bridge 73,826 B（含 unread-notify / syswinbtn v2 / adblock v4 / share-card pageTick / splash 260ms / theme-decor / hide-pause / 计时） + quickbar nav: 分支 + forceClose gone + goneSent 重新武装 + perf-e0 删 bridgePortInfo sendSync + [mb-t] 打点 + live-load v1 [perf] 打点 + r28 fsx/fullscreenchange + perf 修正"
+          "note": "theme 19,561 B（含 hide-web-splash CSS）+ media-bridge 73,826 B（含 unread-notify / syswinbtn v2 / adblock v4 / share-card pageTick / splash 260ms / theme-decor / hide-pause / 计时） + quickbar nav: 分支 + forceClose gone + goneSent 重新武装 + perf-e0 删 bridgePortInfo sendSync + [mb-t] 打点 + live-load v1 [perf] 打点 + r28 fsx/fullscreenchange + perf 修正 + r29 O3 降频/splashReady 100ms"
         },
         {
           "file": "render/assets/index.458ec876.js",
@@ -99,6 +99,6 @@
         }
       ]
     },
-    "note": "2026-12-25 18:51 build r28：全屏修复（preload fullscreenchange→setFullScreen(false)；app.js handleSetFullScreen 700/1500/2600 三级复验；ArkTS unMaximize 重试、setBounds 全屏小矩形先 recover）、Ctrl+W 关非主窗（before-input-event）、[perf] nav load/video hook 修正、ERR_ABORTED 过滤、ShareMeta live timer 去重、E6 Node compile cache（prepend index.js）；重放 12 补丁（含 node-compile-cache/fs-exit/win-shortcut）。asar 79,190,172 B / md5 6f10d063… / sha256 ffba5415…；preload 136,832 B；app.js 969,040 B；signed HAP 310,554,384 B（sha256 323df98d00cb00b737ca3e073aac1838b54e7a2241272f87a237c1bafd11b819）；HAP 内 asar md5 一致、无 .bak。r27 包：HAP 310,542,484 B（sha256 39426706…，asar 73c31b77/79,185,343 B）。tray-state v4 包：HAP 310,539,744 B（bc746921…）。E0 包：310,532,852 B（9db595af…）。备份 /tmp/bpc-backups/：app.asar.bak-ebedae32（基线）、bak-73c31b77（r27）、bak-7fda65b6（r25/r26）、bak-e4536a60、bak-83e8be81、bak-ec5e93c5、bak-2e80f4f9、bak-95ca9223、bak-0a710bd7、bak-20195392、bak-1abce472、bak-fa7e23dd、bak-2a138f7f、bak-ed8cc848、bak-d5aeb2e0、bak-a78792d2、bak-7c86d495、bak-d6c80fe0、bak-6655d44a。"
+    "note": "2026-12-25 19:49 build r29（Phase 4 收尾批）：O1 LogDecorator(METHOD_LOG_ENABLED=false+safeStringify)；O2 decor timer 1000/500ms + setDecorButtonStyle 401 失败记忆；O3 preload 降频（_ctrlBind 不清 sig、无 .app_player 5s 重找、checkUnread 2s、diagnoseNow 60s、DEEP_WHEN_EMPTY 5s、injectWinBtnHideCss 1500ms）；theme 系统主题文件 stat 签名缓存；E7 预热窗延后 1200ms + watchSplashReady 260→100ms；O4 本地静态服务器（fs.stat/readFile 异步、/assets immutable、no-cache+ETag(size)+304、去每请求日志、Content-Length）；D2 直播窗 gamepad view did-finish-load 后创建 + centerBrowserView/updateViews/getGamepadPagePos/showGpView 空安全；O5 OHOS 跳过 bili-helper fork 与 watchAppLogFile。重放 21 补丁。asar 79,193,840 B / md5 553617ab… / sha256 bac6fb89…；preload 138,591 B；app.js 970,372 B；index.js 3,144,175 B；signed HAP 310,564,078 B（sha256 5d5816f76556ffdb775e0cf8f9bf78561aeccef327cc81e78e627aacff962a5e）；HAP 内 asar md5 一致、无 .bak。r28 包：HAP 310,554,384 B（sha256 323df98d…，asar 6f10d063/79,190,172 B）。r27 包：HAP 310,542,484 B（sha256 39426706…，asar 73c31b77/79,185,343 B）。tray-state v4 包：HAP 310,539,744 B（bc746921…）。E0 包：310,532,852 B（9db595af…）。备份 /tmp/bpc-backups/：app.asar.bak-ebedae32（基线）、bak-6f10d063（r28）、bak-73c31b77（r27）、bak-7fda65b6（r25/r26）、bak-e4536a60、bak-83e8be81、bak-ec5e93c5、bak-2e80f4f9、bak-95ca9223、bak-0a710bd7、bak-20195392、bak-1abce472、bak-fa7e23dd、bak-2a138f7f、bak-ed8cc848、bak-d5aeb2e0、bak-a78792d2、bak-7c86d495、bak-d6c80fe0、bak-6655d44a。"
   }
 }

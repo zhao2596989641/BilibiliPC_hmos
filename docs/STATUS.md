@@ -1,6 +1,6 @@
 # STATUS · bilibili_PC 当前状态（唯一真相源）
 
-> 最后更新：**2026-12-25 18:5x**（Phase 4：build r28 —— 全屏/退全屏修复（preload fullscreenchange + app.js 三级复验 + ArkTS unMaximize/setBounds）；Ctrl+W 关播放窗；perf 打点修正（load/video hook/ERR_ABORTED/ShareMeta timer 去重）；E6 compile cache；HAP **310,554,384 B** 待验收）
+> 最后更新：**2026-12-25 19:5x**（Phase 4 收尾批：build r29 —— O1 LogDecorator / O2 decor timer 降频+失败记忆 / O3 preload 降频 / E7 预热窗延后+splashReady 100ms / O4 静态服务器缓存异步 / D2 gamepad view 延后+空安全 / O5 bili-helper+watchAppLog 跳过；HAP **310,564,078 B**；待 bug 对话通篇复核 + 主人验收）
 > 历史：**2026-12-23 17:4x**（P2-1 第三轮验收：窗口 id 映射生效前 preload 在预热窗拿不到 `getWindowId()` 而回退到 Electron id=2，`bpcTargetWindow=browser2` 不存在 → 系统新建 Ability 并弹出残留实例键 `browser4` → 重复窗口 id → **最小化点卡片闪退**。第四轮修复：wid 未解析保持 0（不再用 eid 顶替）+ 视频挂钩/可见/聚焦时重查 + ArkTS 与 onAcceptWant 双重校验目标窗口必须存在/活跃；新包 **待验收**）
 > 修改规则：动过工程/版本/决策后立即更新本文件；过程细节放 `sessions/`。
 
@@ -115,3 +115,5 @@ Phase 2（开始）：
 - [x] **build r28（2026-12-25 18:51）**：全屏修复（preload `fullscreenchange`→`window/setFullScreen false`；app.js `handleSetFullScreen` 700/1500/2600 三级复验；ArkTS unMaximize 重试/日志、setBounds 全屏小矩形先 recover）；Ctrl+W 关非主窗（before-input-event）；perf nav load/viewing hook 修正；ERR_ABORTED 过滤；ShareMeta live timer 去重；E6 Node compile cache（prepend index.js）。asar `6f10d063…`/79,190,172 B；preload 136,832 B；HAP **310,554,384 B**（sha256 `323df98d…`）。回复 `share/2026-12-25-perf-live-load-v2-lead.md`。
 - [ ] 待做：D2 gamepad view 延后；等 bug 对 v2 的复核；E6 首启/二次冷启读数；新包验收（全屏/取消全屏/Ctrl+W/[perf]）。
 - [x] **r28 验收（2026-12-25 19:2x，主人「现在看起来没啥问题了」）**：全屏/退全屏、Ctrl+W 关窗、[perf] 打点、E6 compile cache 通过；Phase 4 剩余：O1–O3（perf-p1）、O4（perf-server）、O5（perf-cleanup）、D2（perf-d2）、E7（perf-e7）、E2–E5（perf-other）、M2 player 打点/M3（perf-measure）。
+- [x] **build r29（2026-12-25 19:49，Phase 4 收尾批）**：O1 LogDecorator（METHOD_LOG_ENABLED=false+safeStringify）；O2 decor timer 1000/500ms+401 失败记忆；O3 preload 降频（miniMode sig、checkUnread 2s、diagnose 60s、深扫 5s、winBtn 1.5s）；theme 文件 stat 缓存；E7 预热窗延后 1200ms + splashReady 260→100ms；O4（/assets immutable、ETag/304、去日志、异步读）；D2 gamepad view 延后创建 + 6 处空安全；O5 bili-helper/watchAppLog OHOS 跳过。asar `553617ab…`/79,193,840 B；preload 138,591 B；HAP **310,564,078 B**（sha256 `5d5816f7…`）。交接 `share/2026-12-25-perf-phase4-batch2-lead.md`。
+- [ ] 待：bug 对话通篇复核 r29；主人验收新包（冷启动两次、E6 读数、缓存命中、直播窗、`[perf]` 日志）。

@@ -1,0 +1,1 @@
+else { const __bpcW = this; setTimeout(function () { try { if (!__bpcW["windowFactory"][CA(1683, "pKbT")]) { __bpcW["windowFactory"]["createOrFocusPlayerWindow"](); } } catch (ePre) {} }, 1200); }

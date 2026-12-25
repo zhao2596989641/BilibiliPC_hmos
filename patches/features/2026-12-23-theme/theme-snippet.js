@@ -203,6 +203,8 @@
     var sysFileCandidatesCache = null;
     var shellSysTheme = null;        // 'dark' | 'light' | null
     var shellThemePath = '';
+    // perf(o3): 上次成功解析的系统主题文件 stat 签名（path|size|mtime）
+    var shellFileSig = '';
     var shellLastReadAt = 0;
     var sysNotifyLast = null;
 
@@ -245,10 +247,20 @@
         for (var i = 0; i < cands.length; i++) {
           try {
             if (!fs.existsSync(cands[i])) { continue; }
+            // perf(o3, 2026-12-25): 先 stat 看 (size+mtime) 变没变，没变就跳过 readFileSync+JSON.parse。
+            // 原来 1s 定时器 force=true → 每秒 existsSync+readFileSync+JSON.parse（两个候选文件）。
+            var st = null;
+            try { st = fs.statSync(cands[i]); } catch (eStatSys) { continue; }
+            var fSig = cands[i] + '|' + st.size + '|' + Math.round(st.mtimeMs || 0);
+            if (fSig === shellFileSig && shellThemePath === cands[i]) {
+              found = shellSysTheme;
+              break;
+            }
             var obj = JSON.parse(fs.readFileSync(cands[i], 'utf8'));
             if (obj && (obj.system === 'dark' || obj.system === 'light')) {
               found = obj.system;
               shellThemePath = cands[i];
+              shellFileSig = fSig;
               break;
             }
           } catch (eReadSys) {}

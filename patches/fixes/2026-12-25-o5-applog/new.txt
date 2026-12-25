@@ -1,0 +1,1 @@
+["watchAppLogFile"](a4) { if (/(harmony|ohos)/i.test(String(process["platform"] || ""))) { try { this["log"]["info"]("watchAppLog skipped (ohos): " + a4); } catch (eW0) {} return; } const yn = xC, a5 = {"ZGFwe": function (a9, aa) {const yl = f;return h[yl(1557, "uvSs")](a9, aa);},"xDofm": "code:"};if (this["appLogWatchers"][a4]) return;

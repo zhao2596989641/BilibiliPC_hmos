@@ -1,0 +1,1 @@
+this[Ab(684, "iWfr")]["centerBrowserView"](X, Y), X["on"]("resize", () => this["utilsService"]["centerBrowserView"](X, Y)), X["on"](h["tegEg"], () => this["utilsService"]["centerBrowserView"](X, Y)), X["on"](h["RbPSD"], () => this["utilsService"]["centerBrowserView"](X, Y)));

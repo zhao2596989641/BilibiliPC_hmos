@@ -1,0 +1,6 @@
+{
+  "inner": "main/app.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "perf(d2): showGpView case 对 liveRoomGpView/universalGpView 判空再 centerBrowserView"
+}

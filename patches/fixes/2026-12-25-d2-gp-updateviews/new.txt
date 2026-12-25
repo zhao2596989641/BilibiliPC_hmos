@@ -1,0 +1,1 @@
+[N["liveRoomGpView"], N["universalGpView"]]["forEach"](P => { if (P) { this["rescaleView"](P, L, M); } });

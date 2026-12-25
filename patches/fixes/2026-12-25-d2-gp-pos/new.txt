@@ -1,0 +1,1 @@
+if (a4["id"] === a8?.["id"]) {const {x: af, y: ag} = aa?.["getBounds"]() || ({"x": 0,"y": 0});return {"x": a6 + af,"y": a7 + ag};}if (a4["id"] === a9?.["id"]) {const {x: ah, y: ai} = ab?.["getBounds"]() || ({"x": 0,"y": 0});return {"x": a6 + ah,"y": a7 + ai};}

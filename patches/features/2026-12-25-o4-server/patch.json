@@ -1,0 +1,6 @@
+{
+  "inner": "index.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "perf(o4, 2026-12-25): 本地静态服务器（https 3031）—— /assets/* 加 Cache-Control immutable、其余 no-cache；ETag=size + 304；去掉每请求 log；fs.stat/readFile 异步读（10MB core.js 不再同步阻塞主进程）；Content-Length 正确"
+}

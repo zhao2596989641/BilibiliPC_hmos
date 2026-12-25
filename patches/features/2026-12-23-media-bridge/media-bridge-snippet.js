@@ -335,14 +335,15 @@
         var signal = function () {
           if (signaled) { return; }
           signaled = true;
-          // fix(splash-webhide v1, 2026-12-24): 延后 260ms 再通知壳层撤掉 ArkUI 覆盖层，
-          // 等网页把「首页首帧」真正提交给合成器，避免覆盖层先撤、露出上一帧网页 splash 大 logo。
+          // fix(splash-webhide v1, 2026-12-24): 延后再通知壳层撤掉 ArkUI 覆盖层，等网页把「首页首帧」
+          // 真正提交给合成器，避免覆盖层先撤、露出上一帧网页 splash 大 logo。
+          // perf(e7, 2026-12-25): 260 → 100ms（bug 建议，−0.16s；若实测有闪再回调）。
           setTimeout(function () {
             try {
               probe('splashReady');
               bridgeLog('splashReady signaled');
             } catch (eSig) {}
-          }, 260);
+          }, 100);
         };
         var attach = function () {
           try {
@@ -798,16 +799,25 @@
             _bodyMo = new MutationObserver(function () { try { reportMiniMode(false); } catch (eM1) {} });
             _bodyMo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
           }
-          lastCtrlSig = '';
+          // perf(o3, 2026-12-25): 原来每次 _ctrlBind 都把 lastCtrlSig 清空 —— 没有 .app_player 的窗口（主窗）
+          // 1s 兜底每次都重新 bind → 强制重发 probe miniMode（实测 160 条/2.5min）。现在不清 sig：
+          // 状态没变 reportMiniMode 直接 return；真的换元素/换状态才发。
           reportMiniMode(false);
         } catch (eCb) {}
       };
       _ctrlBind();
       setTimeout(_ctrlBind, 1200);
       setTimeout(_ctrlBind, 3000);
+      var _ctrlTick = 0;
       setInterval(function () {
         try {
-          if (!_ctrlEl || !_ctrlEl.isConnected || !_bodyMo) { _ctrlBind(); } else { reportMiniMode(false); }
+          _ctrlTick++;
+          if (!_ctrlEl || !_ctrlEl.isConnected || !_bodyMo) {
+            // 没有 .app_player 的窗口不必每秒 querySelector；每 5s 试一次重新查找
+            if (_ctrlTick % 5 === 0) { _ctrlBind(); }
+          } else {
+            reportMiniMode(false);
+          }
         } catch (ePoll) {}
       }, 1000);
       window.addEventListener('hashchange', function () { _ctrlMo = null; _ctrlEl = null; setTimeout(_ctrlBind, 400); });
@@ -1124,7 +1134,8 @@
     var lastFoundBeat = 0;
     var lastDeepAt = 0;
     var DEEP_WHILE_HOOKED = 10000;
-    var DEEP_WHEN_EMPTY = 2000;
+    // perf(o3, 2026-12-25): 未挂钩时的深扫（shadowRoot/iframe 全量）2s → 5s
+    var DEEP_WHEN_EMPTY = 5000;
     function ensureHook() {
       var now = Date.now();
       if (hooked) {
@@ -1167,12 +1178,12 @@
       }
     }
 
-    // 未挂钩时的 DOM 快照诊断（30s 节流，避免刷探针）。
+    // 未挂钩时的 DOM 快照诊断（60s 节流，避免刷探针；perf(o3) 30s→60s）。
     var lastDiag = 0;
     function diagnoseNow() {
       if (hooked) { return; }
       var now = Date.now();
-      if (now - lastDiag < 30000) { return; }
+      if (now - lastDiag < 60000) { return; }
       lastDiag = now;
       try {
         var all = document.querySelectorAll('*');
@@ -1735,16 +1746,18 @@
         });
       }
     } catch (eDcl) {}
+    // perf(o3, 2026-12-25): 500ms → 1500ms（函数内已有 getElementById 命中即 return，仍降一点频率）
     setInterval(function () {
       try { injectWinBtnHideCss(); } catch (eWb2) {}
-    }, 500);
+    }, 1500);
     var tick = 0;
     setInterval(function () {
       tick += 1;
       try { ensureHook(); } catch (eT1) {}
       try { report(false); } catch (eT2) {}
       try { notifyDecorTheme(); } catch (eT4) {}
-      try { checkUnread(); } catch (eT5) {}
+      // perf(o3, 2026-12-25): checkUnread 1s → 2s（旧壳 tick%2 同款；标题变化本来就会 return，成本主要是 getter）
+      if (tick % 2 === 0) { try { checkUnread(); } catch (eT5) {} }
       // feat(share-card): 页面信息轮询（1s 一次，变化即报 / 5s 心跳；同时兼作 QuickBarProgress 的
       // 播放窗存活信号——播放窗 pageTick 在 ArkTS /share/page 路由里续期，关窗心跳断即回收）。
       try { pageTick(); } catch (ePt0) {}

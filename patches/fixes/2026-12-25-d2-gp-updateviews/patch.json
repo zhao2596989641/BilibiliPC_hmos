@@ -1,0 +1,6 @@
+{
+  "inner": "main/app.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "perf(d2): updateViews 的 rescaleView 加 null 守卫（liveRoomGpView 延后创建期间为 null）"
+}

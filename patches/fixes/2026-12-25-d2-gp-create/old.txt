@@ -1,0 +1,1 @@
+const a4 = this["createGamepadView"]("liveRoom", N["DEFAULT_USER_AGENT"]);(a3["addBrowserView"](a4), this["configService"]["liveRoomGpView"] = a4, this["configService"]["liveRoomWindow"] = a3,

@@ -135,4 +135,6 @@
 - [x] **全屏/退全屏修复 + Ctrl+W**（r28，已验收）：preload fullscreenchange→setFullScreen(false)、handleSetFullScreen 700/1500/2600 三级复验、ArkTS unMaximize 重试/setBounds recover；非主窗 Ctrl/Cmd+W 关闭
 - [x] **build r28（全屏 + Ctrl+W + perf 修正 + E6）**：见 `docs/sessions/2026-12-25-perf.md` §8；HAP 310,554,384 B 待验收
 - [ ] D2 gamepad view 延后（bug §4 空安全清单）；show 时清 fullscreen 状态（待 bug 回复）
+- [x] **build r29（Phase 4 收尾）**：O1 LogDecorator、O2 decor timer、O3 preload 降频、E7 预热窗延后+splashReady 100ms、O4 静态服务器、D2 gamepad 延后+空安全、O5 bili-helper/watchAppLog；见 `docs/sessions/2026-12-25-perf.md` §9；HAP 310,564,078 B
+- [ ] 待：bug 对话通篇复核 r29（`share/2026-12-25-perf-phase4-batch2-lead.md` 已写）；E4 flags 黑盒实验（实机）；M2 player 窗单独打点（如有必要）
 

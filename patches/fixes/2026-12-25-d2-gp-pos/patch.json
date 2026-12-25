@@ -1,0 +1,6 @@
+{
+  "inner": "main/app.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "perf(d2): getGamepadPagePos 里 aa/ab（gp view）getBounds 加空安全"
+}

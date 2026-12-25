@@ -55,6 +55,9 @@ export class WebAbility extends WebBaseAbility {
   private decorStyleSig: string = '';
   private decorBtnState: string = '';
   private windowSystemId: number = 0;
+  // perf(o2, 2026-12-25): setDecorButtonStyle 失败记忆（同一 sig 最多试 3 次，之后放弃直到 sig 变化）。
+  private decorFailSig: string = '';
+  private decorFailCount: number = 0;
 
   onConfigurationUpdate(config: Configuration) {
     if (config.colorMode !== undefined) {
@@ -441,7 +444,8 @@ export class WebAbility extends WebBaseAbility {
         if (this.decorTimer >= 0) {
           clearInterval(this.decorTimer);
         }
-        const decorInterval: number = (decorWinId === ConfigData.DEFAULT_WINDOW_ID) ? 500 : 200;
+        // perf(o2, 2026-12-25): 轮询降频 500/200 → 1000/500ms（状态签名没变时 tick 只做两次字符串比较）。
+        const decorInterval: number = (decorWinId === ConfigData.DEFAULT_WINDOW_ID) ? 1000 : 500;
         this.decorTimer = setInterval(() => {
           try {
             this.applyDecorButtonColor(window, decorWinId);
@@ -848,15 +852,35 @@ export class WebAbility extends WebBaseAbility {
       if (styleSig === this.decorStyleSig) {
         return;
       }
+      // perf(o2, 2026-12-25): 失败记忆——setDecorButtonStyle 抛 401（out of range params，某些窗口状态不支持）时
+      // 原实现不更新 decorStyleSig → 每 200/500ms 重试一次（实测 2.5 分钟 286 条）。同一 sig 最多试 3 次，
+      // 之后直接放弃；主题/几何再变（sig 变了）会重新尝试。
+      if (styleSig === this.decorFailSig && this.decorFailCount >= 3) {
+        return;
+      }
       const buttonStyle: window.DecorButtonStyle = {
         colorMode: (dark === 1) ? ConfigurationConstant.ColorMode.COLOR_MODE_DARK :
           ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT,
         spacingBetweenButtons: 10,
         closeButtonRightMargin: rightMargin
       };
-      win.setDecorButtonStyle(buttonStyle);
+      try {
+        win.setDecorButtonStyle(buttonStyle);
+      } catch (eStyle) {
+        if (styleSig === this.decorFailSig) {
+          this.decorFailCount++;
+        } else {
+          this.decorFailSig = styleSig;
+          this.decorFailCount = 1;
+        }
+        LogUtil.warn(TAG, 'setDecorButtonStyle failed: ' + JSON.stringify(eStyle) +
+          ' (sig=' + styleSig + ', fail#' + this.decorFailCount + ')');
+        return;
+      }
       this.decorStyleSig = styleSig;
       this.decorDark = dark;
+      this.decorFailSig = '';
+      this.decorFailCount = 0;
       LogUtil.info(TAG, 'decor button -> ' + (dark === 1 ? 'dark' : 'light') +
         ' margin=' + rightMargin + ' (win=' + winId + ', mini=' + mini + ')');
     } catch (exception) {
