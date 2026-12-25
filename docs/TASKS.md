@@ -92,7 +92,7 @@
 ## 六、Phase 3 · 应用层收敛与稳定性
 
 - [ ] P3-1 盘点旧 asar 补丁（7 文件 + fix/feat 标记）→ 必须保留 / 可外移 / 可丢弃清单
-- [ ] P3-0a **优化专题：冷启动慢**（旧壳就有）——2026-12-23 日志时间线：16:19:58 进程启动 → 16:20:06.4 `WebAbilityStage onCreate`（≈8.3s）→ 16:20:08.5 `loadURL index.html` → 16:20:14.8 首页 preload 首报（≈6.2s）→ 16:20:20.8 首页 video 就绪；**主人观察安装新包后这次启动约 5s（仍不算快，但比 8.3s 快）→ 冷启动时长波动大，不能归因为"首次安装"**；优化专题里做分段打点与缓存/预热评估（先记录，不在功能期动）
+- [x] P3-0a **优化专题：冷启动慢**（已由 Phase 4 E0 解决并验收，冷启动 10.9~12.3s → 6.06~6.38s）（旧壳就有）——2026-12-23 日志时间线：16:19:58 进程启动 → 16:20:06.4 `WebAbilityStage onCreate`（≈8.3s）→ 16:20:08.5 `loadURL index.html` → 16:20:14.8 首页 preload 首报（≈6.2s）→ 16:20:20.8 首页 video 就绪；**主人观察安装新包后这次启动约 5s（仍不算快，但比 8.3s 快）→ 冷启动时长波动大，不能归因为"首次安装"**；优化专题里做分段打点与缓存/预热评估（先记录，不在功能期动）
 - [ ] P3-0b **优化专题：首个播放页黑屏十余秒**——2026-12-23 日志：16:20:15.7 预热播放窗（Upstream "Player window created!"）加载 player.html（renderer 启动）→ 16:20:25.4 点首个视频 `createWindow(browser4)`、窗口 25.9s 可见但黑屏 → 16:20:38.4 播放窗 preload 才首次上报、16:20:40.4 视频元素出现；**不一定是安装后首次**（主人：新版安装后启动约 5s，较上次快；需记录首次点视频耗时与复现条件）——可能首启渲染/预热窗挂接或 V8 缓存冷；待打点确认；旧壳 `fix(player-nav v1)`（复用预热窗先导航）可参考
 - [ ] P3-2 新项目重写/精简 asar 工具链（patch_asar / verify_patches / verify_hap）
 - [ ] P3-3 回归清单实机跑通；定位并修复冷启动“界面出来到能用”慢、播放加载慢/卡死、守卫重载白屏等（优先根因）
@@ -122,7 +122,7 @@
 
 - [x] 方案 v1（share/2026-12-25-perf-plan-v1-lead.md）+ bug 对话审查（...-review-bug.md）+ 回复/v2（...-reply-lead.md）
 - [x] **E0 冷启动空档**：删 preload `bili/bridgePortInfo` sendSync（无 handler，阻塞 5.2~5.7s）；加 `[mb-t]` 打点；`tools/perf-report.py`；HAP 310,532,852 B（asar 7fda65b6）——待主人实测
-- [ ] M2 打点：player 窗 did-finish-load/dom-ready/ready-to-show/点击时刻；live 窗 did-start-loading/dom-ready
+- [~] M2 打点：live 窗 did-start-loading/dom-ready + `[perf]` nav/res/video 已做（r27/r28）；player 窗阶段打点（did-finish-load/dom-ready/ready-to-show/点击时刻）未做
 - [ ] O1 LogDecorator perf(p1)（METHOD_LOG_ENABLED=false + safeStringify）
 - [ ] O2 WebAbility decor timer：失败也记 sig（停重试）+ 轮询降频/事件驱动
 - [ ] O3 preload 降频：miniMode 每秒重探（MutationObserver+5s 兜底）、theme 文件先 stat 再读、checkUnread 2s、injectWinBtnHideCss 1s、diagnoseNow 60s、ensureHook 未挂钩 5s（pageTick/report(true)/miniMode/hidePause/goneSent 不动）
@@ -131,7 +131,8 @@
 - [ ] E1 直播页加载打点定位；E2–E5 按测量结果
 - [x] **E0 验证（2026-12-25 12:4x）**：冷启动 6.06/6.19/6.38s（原 10.9~12.3s），tailms 7~9ms，`share/2026-12-25-perf-e0-data-lead.md`
 - [x] **tray-state v4（待验收）**：预载播放页（player.html 无 query）不再算「有播放窗」；onPageReport 诊断快照修复；HAP 310,539,744 B（asar 7fda65b6 不变）
-- [~] **E1 直播加载**：探查交接 `share/2026-12-25-perf-live-load-v1-lead.md`（待 bug 审查）→ D1 show→loadURL 400ms 缩到 ~150ms；D2 gamepad view 延后/按需；D3 补 navigation/resource timing 打点；D4 仅打点
+- [x] **E1 直播加载**：D1（400→250ms + promise 重试 + 看门狗）、`[perf]` nav/res/video 打点与修正、ShareMeta 直播预热延后 2.5s、E6 compile cache 均已完成并随 r28 验收（主人 2026-12-25 19:2x）；D2 gamepad view 延后移到下一行
+- [x] **全屏/退全屏修复 + Ctrl+W**（r28，已验收）：preload fullscreenchange→setFullScreen(false)、handleSetFullScreen 700/1500/2600 三级复验、ArkTS unMaximize 重试/setBounds recover；非主窗 Ctrl/Cmd+W 关闭
 - [x] **build r28（全屏 + Ctrl+W + perf 修正 + E6）**：见 `docs/sessions/2026-12-25-perf.md` §8；HAP 310,554,384 B 待验收
-- [ ] D2 gamepad view 延后；show 时清 fullscreen 状态（待 bug 回复）
+- [ ] D2 gamepad view 延后（bug §4 空安全清单）；show 时清 fullscreen 状态（待 bug 回复）
 

@@ -114,3 +114,4 @@ Phase 2（开始）：
 - [ ] 待做：D2 gamepad view 延后（17 处空安全审计）；E6 Node compile cache（等 bug 给 patch）；E7 预热窗延后；O4/O1–O3/O5。
 - [x] **build r28（2026-12-25 18:51）**：全屏修复（preload `fullscreenchange`→`window/setFullScreen false`；app.js `handleSetFullScreen` 700/1500/2600 三级复验；ArkTS unMaximize 重试/日志、setBounds 全屏小矩形先 recover）；Ctrl+W 关非主窗（before-input-event）；perf nav load/viewing hook 修正；ERR_ABORTED 过滤；ShareMeta live timer 去重；E6 Node compile cache（prepend index.js）。asar `6f10d063…`/79,190,172 B；preload 136,832 B；HAP **310,554,384 B**（sha256 `323df98d…`）。回复 `share/2026-12-25-perf-live-load-v2-lead.md`。
 - [ ] 待做：D2 gamepad view 延后；等 bug 对 v2 的复核；E6 首启/二次冷启读数；新包验收（全屏/取消全屏/Ctrl+W/[perf]）。
+- [x] **r28 验收（2026-12-25 19:2x，主人「现在看起来没啥问题了」）**：全屏/退全屏、Ctrl+W 关窗、[perf] 打点、E6 compile cache 通过；Phase 4 剩余：O1–O3（perf-p1）、O4（perf-server）、O5（perf-cleanup）、D2（perf-d2）、E7（perf-e7）、E2–E5（perf-other）、M2 player 打点/M3（perf-measure）。
