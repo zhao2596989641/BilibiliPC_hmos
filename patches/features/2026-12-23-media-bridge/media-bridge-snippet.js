@@ -36,12 +36,25 @@
         _eTiming.ipcRenderer.send('bpc/log', '[media-bridge] preload end');
       }
     } catch (eTiming) {}
+    // perf(e0, 2026-12-25): preload 尾段时间打点（bpc/log → hilog）。
+    // 背景：冷启动日志里 [media-bridge] preload end → 首个 bridgeport probe 之间空了 5.3~5.7s，
+    // 期间浏览器一个静态资源都没请求——必须把这段拆开看清耗在哪个语句上。
+    var __mbT0 = Date.now();
+    var mbLog = function (msg) {
+      try {
+        var _eL = require('electron');
+        if (_eL && _eL.ipcRenderer && typeof _eL.ipcRenderer.send === 'function') {
+          _eL.ipcRenderer.send('bpc/log', '[mb-t] ' + msg + ' +' + (Date.now() - __mbT0) + 'ms');
+        }
+      } catch (eL) {}
+    };
     if (typeof require !== 'function') {
       bridgeLog('require unavailable (sandbox?)');
       return;
     }
     var http;
     try { http = require('http'); } catch (eHttp) { bridgeLog('require(http) failed: ' + eHttp); return; }
+    mbLog('http');
     var TOP = 1;
     try { TOP = (window.top === window.self) ? 1 : 0; } catch (eTop) { TOP = 0; }
 
@@ -64,19 +77,11 @@
           if (pEnv) { info.port = pEnv; info.src = 'env'; return info; }
         }
       } catch (e1) {}
-      // 2) 同步 IPC 问主进程（无 handler 返回 undefined 或抛错都走下一级）
-      try {
-        var eIpc = require('electron');
-        if (eIpc && eIpc.ipcRenderer && typeof eIpc.ipcRenderer.sendSync === 'function') {
-          var ipcInfo = eIpc.ipcRenderer.sendSync('bili/bridgePortInfo');
-          if (ipcInfo && num(ipcInfo.port)) {
-            info.port = num(ipcInfo.port);
-            info.idx = (typeof ipcInfo.idx === 'number') ? ipcInfo.idx : -1;
-            info.src = 'ipc';
-            return info;
-          }
-        }
-      } catch (e2) {}
+      // fix(perf-e0 v1, 2026-12-25): 原先这里会做 `ipcRenderer.sendSync('bili/bridgePortInfo')` 问主进程端口。
+      // 主进程（index.js/main/index.js/main/app.js）从未注册该 handler（旧壳 index.js 有，新壳移植时漏了），
+      // 实测三份冷启动日志 preload end→bridgeport probe 空 5.3~5.7s、且结果永远是 src=file：
+      // 这段同步 IPC 是纯摆设 + 纯阻塞（无响应的 sendSync 会卡住渲染进程主线程，HTML 解析与子资源请求全停）。
+      // 直接删除；端口发现走 1) env → 3) 端口文件 → 4) userData/temp → 5) /proc → 6) 默认 23333。
       if (fsMod) {
         // 3) 固定端口文件：ArkTS 监听成功后双写 filesDir 与 haps/electron/files。
         //    内容两行：第 1 行端口、第 2 行 appIndex。
@@ -132,12 +137,14 @@
       // 6) 默认 23333
       return info;
     })();
+    mbLog('portinfo src=' + PORT_INFO.src + ' port=' + PORT_INFO.port);
     var PORT = PORT_INFO.port;
     // keep-alive 连接池：状态 / 探针 / 长轮询共用，避免每请求建连。
     var agent;
     try {
       agent = new http.Agent({ keepAlive: true, keepAliveMsecs: 30000, maxSockets: 4, maxFreeSockets: 2 });
     } catch (eAgent) { agent = undefined; }
+    mbLog('agent');
     // 实例标识：每窗口一个，上报给 ArkTS 用于命令目标化（target 只发给最后上报状态的窗口）。
     var IID = (function () {
       try {
@@ -1256,7 +1263,8 @@
 
     // ===== 启动 =====
     // 端口发现结果（和 ArkTS 的 listening / persisted 日志对账）。
-    probe('bridgeport', 'src=' + PORT_INFO.src + '&port=' + PORT_INFO.port + '&aidx=' + PORT_INFO.idx);
+    probe('bridgeport', 'src=' + PORT_INFO.src + '&port=' + PORT_INFO.port + '&aidx=' + PORT_INFO.idx +
+      '&tailms=' + (Date.now() - __mbT0));
     try { watchSplashReady(); } catch (eWatch0) {}
     // ===== feat(share-card): 页面信息轮询 (2026-10-18) =====
     // 为什么单独上报：空间页 / 直播页 / 全屏图片**没有 video 元素**，

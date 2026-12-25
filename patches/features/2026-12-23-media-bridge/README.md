@@ -52,7 +52,8 @@ python3 patches/apply_patch.py patches/features/2026-12-23-sendkey
 ### 端口发现顺序
 
 1. `process.env.BILI_BRIDGE_PORT`
-2. `ipcRenderer.sendSync('bili/bridgePortInfo')`（try/catch；期望 `{port,idx}`）
+2. ~~`ipcRenderer.sendSync('bili/bridgePortInfo')`~~ —— **2026-12-25 perf-e0 已删除**：主进程从未注册该 handler，
+   该同步 IPC 在冷启动实测阻塞渲染进程 5.3~5.7s（三份日志 preload end→bridgeport probe 均如此，且结果永远走文件）；现在直接进入第 3 步。
 3. 固定文件（两行：第 1 行端口、第 2 行 appIndex）：
    `/data/storage/el2/base/files/bridge_port.txt`、`/data/storage/el2/base/haps/electron/files/bridge_port.txt`
 4. `app.getPath('userData')/bridge_port.txt`、`app.getPath('temp')/bridge_port.txt`
@@ -148,11 +149,14 @@ HTTP 用共享 keep-alive Agent（`keepAliveMsecs:30000, maxSockets:4, maxFreeSo
 
 ## 风险 / 注意事项
 
-- **`bili/bridgePortInfo` 目前无主进程 handler**：当前 `index.js`（上游 + P2-0）里没有注册（旧仓是在 `index.js`
-  里加了 `ipcMain.on("bili/bridgePortInfo")`）。按 Electron 行为，无监听时 `sendSync` 会返回 `undefined` 并在
-  渲染进程 console 打一条警告；本片段 try/catch 后继续走固定端口文件。新 ArkTS 会把端口双写到
-  `/data/storage/el2/base/files/bridge_port.txt` 与 `/data/storage/el2/base/haps/electron/files/bridge_port.txt`，
-  所以实际发现路径是第 3 级。若后续需要 IPC 路径生效，需要另加主进程 handler（不在本任务范围）。
+- **`bili/bridgePortInfo` 同步 IPC 已删除（perf-e0, 2026-12-25）**：新壳 `index.js`/`main/index.js`/`main/app.js`
+  从未注册该 handler（旧壳 `index.js` 有）。三份冷启动日志实测：`[media-bridge] preload end` → 首个 `bridgeport`
+  probe 之间空 **5.66s / 5.23s / 5.57s**，期间浏览器**一个静态资源都没请求**（`/index.html` 10.386 已服务 → 首个
+  `/assets/*` 16.523）；同时 `probe bridgeport` 的 `src` 恒为 `file`（端口来自 `/data/storage/el2/base/files/bridge_port.txt`）。
+  该 `sendSync` 无 handler 时阻塞渲染进程主线程（HTML 解析/子资源请求全停），是一段纯摆设的同步 IPC，已删除。
+  尾部另加 `[mb-t]` 打点（`ipcRenderer.send('bpc/log')`）：`http` / `portinfo` / `agent` / `bridgeport ...&tailms=`，
+  用于验证删除后 preload 尾段耗时（正常应 &lt; 50ms）。若以后真需要 IPC 发现端口，请在主进程注册 handler 后再启用
+  （并在同步 IPC 前确保 handler 已注册，否则仍会阻塞）。
 - **`next/prev` 的按键注入依赖 sendkey 补丁**；不应用时 `invoke` 会拒绝并回退按钮点击，而合集模式下可能没有
   `prev` 按钮 → 上一集可能无效。两补丁应一起应用。
 - **append 幂等是"整段 new 精确出现"**：以后升级片段内容时，`new` 不再匹配旧文本，会再追加一份；而旧片段已设置
