@@ -1,6 +1,6 @@
 # STATUS · bilibili_PC 当前状态（唯一真相源）
 
-> 最后更新：**2026-12-25 12:5x**（Phase 4 性能优化：**E0 已验证** 冷启动 10.9~12.3s → 6.06~6.38s；**tray-state v4** 修启动预载播放页导致托盘三项误现；直播加载慢探查交接已写 `share/` 待 bug 对话审查；HAP **310,539,744 B** 待验收）
+> 最后更新：**2026-12-25 14:1x**（Phase 4：直播加载 v1 审查已读+回复；实施 live-show v2（250ms+重试+看门狗）/ [perf] 打点 / ShareMeta 直播预热延后 2.5s / 修复 player-show 补丁从未生效；HAP **310,542,484 B** 待验收）
 > 历史：**2026-12-23 17:4x**（P2-1 第三轮验收：窗口 id 映射生效前 preload 在预热窗拿不到 `getWindowId()` 而回退到 Electron id=2，`bpcTargetWindow=browser2` 不存在 → 系统新建 Ability 并弹出残留实例键 `browser4` → 重复窗口 id → **最小化点卡片闪退**。第四轮修复：wid 未解析保持 0（不再用 eid 顶替）+ 视频挂钩/可见/聚焦时重查 + ArkTS 与 onAcceptWant 双重校验目标窗口必须存在/活跃；新包 **待验收**）
 > 修改规则：动过工程/版本/决策后立即更新本文件；过程细节放 `sessions/`。
 
@@ -110,3 +110,5 @@ Phase 2（开始）：
 - [x] **E0 验证（2026-12-25 12:4x 主人 4 份日志）**：`preload end→bridgeport` 5.66/5.23/5.57s → 28/30/29/30ms；`[mb-t] tailms` 7~9ms；`appspawn→splashReady` 6.06/6.19/6.38s（12:38 那份无 splashReady 上报）；数据见 `share/2026-12-25-perf-e0-data-lead.md`。
 - [x] **tray-state v4（2026-12-25 12:52 构建，待验收）**：`hasPlayerWindow` 对 `player.html` 要求 URL 带 query（排除预载空白页）；`onPageReport` 诊断日志快照旧值。asar 不变 `7fda65b6`；HAP **310,539,744 B** / sha256 `bc746921…`。
 - [~] **直播加载慢探查**：`share/2026-12-25-perf-live-load-v1-lead.md`（待 bug 对话审查）；实测 Open→playing 6.16s/5.74s；方向 D1 400ms→150ms、D2 gamepad tracker、D3 打点、D4 只打点。
+- [x] **直播加载 v1 回复+实施（2026-12-25 14:06 build r27）**：live-show v2（250ms + promise 重试 + did-start-loading 看门狗）、`[perf]` nav/res/video 打点、ShareMeta live prefetch 延后 2.5s、修复 player-show 补丁从未生效；asar `73c31b77…` / 79,185,343 B；preload 134,413 B；HAP **310,542,484 B**（sha256 `39426706…`）待验收；回复 `share/2026-12-25-perf-live-load-v1-reply-lead.md`。
+- [ ] 待做：D2 gamepad view 延后（17 处空安全审计）；E6 Node compile cache（等 bug 给 patch）；E7 预热窗延后；O4/O1–O3/O5。

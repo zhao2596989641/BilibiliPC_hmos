@@ -55,6 +55,53 @@
     var http;
     try { http = require('http'); } catch (eHttp) { bridgeLog('require(http) failed: ' + eHttp); return; }
     mbLog('http');
+    // perf(live-load, 2026-12-25): 首载阶段打点（bpc/log → hilog）。页面 load 后打一次：
+    // navigation timing（dns/conn/ttfb/dcl/load）+ resource 汇总（数量/传输字节/最慢一条）。
+    // 用途：分清 loadURL→preload 1.1s、preload→did-finish-load 1.9s、did-finish-load→playing 2.4s 里网络 vs JS 各占多少。
+    var __perfLog = function (msg) {
+      try {
+        var _eP = require('electron');
+        if (_eP && _eP.ipcRenderer && typeof _eP.ipcRenderer.send === 'function') {
+          _eP.ipcRenderer.send('bpc/log', '[perf] ' + msg);
+        }
+      } catch (eP) {}
+    };
+    (function () {
+      var fired = false;
+      function reportLoad() {
+        if (fired) { return; }
+        fired = true;
+        try {
+          var host = '';
+          try { host = String(location.host || ''); } catch (eH) {}
+          var navs = performance.getEntriesByType ? performance.getEntriesByType('navigation') : [];
+          var n = navs && navs[0];
+          if (n) {
+            __perfLog('nav host=' + host +
+              ' dns=' + Math.round(n.domainLookupEnd - n.domainLookupStart) +
+              ' conn=' + Math.round(n.connectEnd - n.connectStart) +
+              ' req=' + Math.round(n.requestStart - n.connectEnd) +
+              ' ttfb=' + Math.round(n.responseStart - n.requestStart) +
+              ' resp=' + Math.round(n.responseEnd - n.responseStart) +
+              ' dcl=' + Math.round(n.domContentLoadedEventEnd) +
+              ' load=' + Math.round(n.loadEventEnd) +
+              ' at=' + Math.round(performance.now()));
+          }
+          var rs = performance.getEntriesByType ? performance.getEntriesByType('resource') : [];
+          var total = 0; var max = 0; var slow = ''; var cnt = rs ? rs.length : 0;
+          for (var i = 0; i < cnt; i++) {
+            var r = rs[i];
+            total += (r.transferSize || 0);
+            if ((r.duration || 0) > max) { max = r.duration; slow = String(r.name || '').slice(-70); }
+          }
+          __perfLog('res host=' + host + ' n=' + cnt + ' kb=' + Math.round(total / 1024) + ' slow=' + Math.round(max) + 'ms ' + slow);
+        } catch (eR) {}
+      }
+      try {
+        if (document.readyState === 'complete') { reportLoad(); }
+        else { window.addEventListener('load', reportLoad, { once: true }); }
+      } catch (eA) {}
+    })();
     var TOP = 1;
     try { TOP = (window.top === window.self) ? 1 : 0; } catch (eTop) { TOP = 0; }
 
@@ -1019,6 +1066,13 @@
       } catch (e) {}
       probe('hooked', 'n=1');
       bridgeLog('hooked');
+      // perf(live-load, 2026-12-25): 直播/播放视频生命周期各打一次（loadedmetadata/canplay/playing）
+      try {
+        var vlog = function (ev) { return function () { __perfLog('video ' + ev + ' at=' + Math.round(performance.now()) + ' host=' + (location.host || '')); }; };
+        v.addEventListener('loadedmetadata', vlog('loadedmetadata'), { once: true });
+        v.addEventListener('canplay', vlog('canplay'), { once: true });
+        v.addEventListener('playing', vlog('playing'), { once: true });
+      } catch (ePv) {}
       onState();
     }
 

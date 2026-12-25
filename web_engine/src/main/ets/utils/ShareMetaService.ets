@@ -598,6 +598,27 @@ export class ShareMetaService {
 
   private static prefetch(info: PageInfo): void {
     try {
+      // fix(live-load-sharemeta v1, 2026-12-25): 直播页的预热（b23 短链 + 缩略图下载）会撞在直播起播窗口里
+      //（12:39 日志：54.080 page 上报 → 54.303 短链 → 54.444 缩略图 88KB → 54.544 audioRenderer 初始化 → 56.557 playing）。
+      // 碰一碰分享才需要、起播不需要：直播页先等 2.5s 再预热（落到起播之后）；重复上报由 prefetchNow 里的 30s 节流兜底。
+      // 副作用：打开直播窗后 ~2.5s 内碰一碰，卡片可能还没准备好（走原有的兜底逻辑）。
+      if (info.kind === 'live' && info.id.length > 0) {
+        setTimeout(() => {
+          try {
+            ShareMetaService.prefetchNow(info);
+          } catch (eLv) {
+          }
+        }, 2500);
+        return;
+      }
+      ShareMetaService.prefetchNow(info);
+    } catch (e) {
+      LogUtil.warn(TAG, 'prefetch failed: ' + JSON.stringify(e));
+    }
+  }
+
+  private static prefetchNow(info: PageInfo): void {
+    try {
       // fix(share-prefetch-throttle v1, 2026-11-27): 同一页面内容的预热最多 30s 一次。
       // 背景（11-05 审计 P1 + 20:51 日志）：preload 每 1s 轮询、每 5s 至少一次心跳都会调到这里；
       // 接口失败时原实现每 5s 重试一次（网络差时无限重试 + 反复超时）。成功的请求本来就会被

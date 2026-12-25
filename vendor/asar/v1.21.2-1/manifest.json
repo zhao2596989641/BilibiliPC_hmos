@@ -69,9 +69,9 @@
     ],
     "result": {
       "path": "web_engine/src/main/resources/resfile/resources/app.asar",
-      "size": 79181218,
-      "sha256": "b8ceb1c1c8017b390f21000d06a7a03ffe7c19cd984f7f06e43218fdf372ef91",
-      "md5": "7fda65b621bd35c024f9e186f85db211",
+      "size": 79185343,
+      "sha256": "8dcd894e2b1038471e2e6225869e9f1fd8f120a27451aa2bb17e448f8741c637",
+      "md5": "73c31b77a6f170b2a0d4a6a71831e790",
       "files_changed_vs_upstream": [
         {
           "file": "index.js",
@@ -81,15 +81,15 @@
         },
         {
           "file": "main/app.js",
-          "size": 966379,
+          "size": 967584,
           "delta": 3693,
-          "note": "tray-menu（去退出、tray-mute v3）+ tray-nav + close-owner v3 + download-notify v2 + live-show v2（show 后 400ms loadURL + did-fail-load 重试/日志）+ player-show v1"
+          "note": "tray-menu（去退出、tray-mute v3）+ tray-nav + close-owner v3 + download-notify v2 + live-show v2（show 后 400ms loadURL + did-fail-load 重试/日志）+ player-show v1 + live-show v2 (250ms/retry/watchdog/did-start-loading/dom-ready) + player-show 实际生效"
         },
         {
           "file": "main/assets/bili-preload.js",
-          "size": 131493,
+          "size": 134413,
           "delta": 95274,
-          "note": "theme 19,561 B（含 hide-web-splash CSS）+ media-bridge 73,826 B（含 unread-notify / syswinbtn v2 / adblock v4 / share-card pageTick / splash 260ms / theme-decor / hide-pause / 计时） + quickbar nav: 分支 + forceClose gone + goneSent 重新武装 + perf-e0 删 bridgePortInfo sendSync + [mb-t] 打点"
+          "note": "theme 19,561 B（含 hide-web-splash CSS）+ media-bridge 73,826 B（含 unread-notify / syswinbtn v2 / adblock v4 / share-card pageTick / splash 260ms / theme-decor / hide-pause / 计时） + quickbar nav: 分支 + forceClose gone + goneSent 重新武装 + perf-e0 删 bridgePortInfo sendSync + [mb-t] 打点 + live-load v1 [perf] 打点"
         },
         {
           "file": "render/assets/index.458ec876.js",
@@ -99,6 +99,6 @@
         }
       ]
     },
-    "note": "2026-12-25 12:52：tray-state v4（启动预载空白播放页不计入托盘三项）纯 ArkTS 构建，asar 不变（7fda65b6 / 79,181,218 B / preload 131,493 B）；signed HAP 310,539,744 B（sha256 bc746921dea32c2544120017bf9e23d011063d1543f457c13112a2b532e74cba）。E0 包：signed HAP 310,532,852 B（sha256 9db595af…），冷启动实测 6.06~6.38s（原 10.9~12.3s，tailms 7~9ms；数据 `share/2026-12-25-perf-e0-data-lead.md`）。第十七轮包：asar 79,180,353 B / md5 e4536a60… / HAP 310,533,717 B（tray-state v3）；第十六轮：HAP 310,534,235 B；第十五轮：asar 79,178,464 B / md5 83e8be81… / HAP 310,528,615 B；第十四轮：asar 79,177,490 B / md5 ec5e93c5… / HAP 310,514,013 B。备份 /tmp/bpc-backups/：app.asar.bak-ebedae32（基线）、bak-e4536a60（17 轮包）、bak-83e8be81（15 轮包）、bak-ec5e93c5（14 轮包）、bak-2e80f4f9（13 轮包）、bak-95ca9223（12 轮包）、bak-0a710bd7（11 轮包）、bak-20195392（10 轮包）、bak-1abce472（9 轮包）、bak-fa7e23dd（8 轮包）、bak-2a138f7f（7 轮包）、bak-ed8cc848（6 轮包）、bak-d5aeb2e0（5 轮包）、bak-a78792d2、bak-7c86d495、bak-d6c80fe0、bak-6655d44a。"
+    "note": "2026-12-25 14:06 build r27：live-show v2（250ms + promise 重试 + did-start-loading 看门狗 + did-start-loading/dom-ready 日志）+ media-bridge [perf] nav/res/video + player-show 修复生效（此前 new⊂old 从未生效）；从 ebedae32 基线重放 9 补丁。asar 79,185,343 B / md5 73c31b77… / sha256 8dcd894e…；preload 134,413 B；app.js 967,584 B；signed HAP 310,542,484 B（sha256 39426706c24be0aee112feaff8d5036d76cfe9c5c0efc504009850ab3a2f559e）；HAP 内 asar md5 一致、无 .bak。上一轮（tray-state v4，纯 ArkTS，asar 7fda65b6/79,181,218 B）：HAP 310,539,744 B（sha256 bc746921…）。E0 包 HAP 310,532,852 B（sha256 9db595af…），冷启动 6.06~6.38s。备份 /tmp/bpc-backups/：app.asar.bak-ebedae32（基线）、bak-7fda65b6（tray-state v4 轮）、bak-e4536a60（17 轮包）、bak-83e8be81、bak-ec5e93c5、bak-2e80f4f9、bak-95ca9223、bak-0a710bd7、bak-20195392、bak-1abce472、bak-fa7e23dd、bak-2a138f7f、bak-ed8cc848、bak-d5aeb2e0、bak-a78792d2、bak-7c86d495、bak-d6c80fe0、bak-6655d44a。"
   }
 }

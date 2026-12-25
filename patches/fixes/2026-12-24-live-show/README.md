@@ -1,12 +1,13 @@
-# fix(live-show v1, 2026-12-24) — 直播窗首次点击不出窗口
+# fix(live-show v2, 2026-12-25) — 直播窗创建/加载加固 + 计时日志
 
-根因（2026-12-24 22:20 日志 `This PC-1798122040-hilog.txt`）：
-- CPF v40 的 ArkTS 窗口（`AppWindowAdapter.createWindow`）延迟到 Electron `show()` 时才创建；
-  日志：`Open live room`(22:18:47.830) → `Live room window created!`(47.877) → 无 `AppWindowAdapter#createWindow`；
-  用户再点一次（22:18:54.865）→ `V.show()` → `AppWindowAdapter#createWindow`(54.888) → `WebAbilityStage#onAcceptWant`(54.897) → 窗口出现(55.039)。
-- 上游 `createOrFocusLiveRoomWindow` 新建窗口用 `show:false`，且不调用 `show()`，依赖 CPF 原生 `ready-to-show → show`；
-  但没有 ArkTS 窗口/表面（XComponent）时页面无法首帧绘制 → `ready-to-show` 永不触发 → 死锁（第一次点击无窗口）。
-  旧壳 `fix(win-show-early)` 解决过同样观感（点直播 1.5s 无反应）；新壳走 app.js 补丁：创建后立刻 show。
+v1（2026-12-24）：上游 `createOrFocusLiveRoomWindow` 新建窗口 `show:false` 且不调用 `show()`，CPF v40 的
+ArkTS 窗口延迟到 `show()` 才创建 → `ready-to-show` 永不触发 → 第一次点击不出窗口。补丁：创建后立刻
+`show()/showInactive()`，再 `setTimeout(loadURL, 400)` 规避「窗口未就绪时首载不提交」。
 
-补丁：`createOrFocusLiveRoomWindow` 新建分支在 `a3["loadURL"](W)` 后立即 `(inactive ? a3["showInactive"]() : a3["show"]())`，
-触发 ArkTS 窗口创建并立即显示（窗口底色为 startWindowBackgroundColor，随后加载直播页）。
+v2（2026-12-25，bug 对话审查 D1/M2）：
+- `show()` 后固定 400ms → **250ms**（日志实测 `createWindow`→`OhosWindow Show` 145ms，留 ~100ms 余量）；
+- `loadURL()` 返回 Promise：`catch` → 重试（≤2 次，每次 800ms）；`did-fail-load`（非 -3）也走同一重试；
+- **看门狗**：首次 load 后 2s 仍没见 `did-start-loading` → 重试一次（防「首载没提交」的旧病）；
+- 重试前检查 `windowOpenedUrls.liveRoomWindow === W`（复用窗已换 URL 时旧闭包不重载旧 URL）与 `isDestroyed`；
+- 新增计时日志（M2）：`live-room did-start-loading:` / `live-room dom-ready:`（`did-finish-load`/`did-fail-load` 已有）。
+- 旧的 `Live room window created!`（WindowFactory）日志保留不变。
