@@ -1,9 +1,9 @@
 # STATUS · bilibili_PC 当前状态（唯一真相源）
 
-> 最后更新：**2026-12-26 22:1x**（**维护期终审 r39**：全篇代码+文档复核——修 `MediaSessionAdapter` 的 `PLAYBACK_STATE_BUFFERING` 401 回退（设备拒绝 BUFFERING 状态，改「首次试一次→401 后按 PLAY/PAUSE 上报」）；文档核对（PLAYBOOK asar 公式、tools/README、NOTICE、TASKS 旧项、UPSTREAM、STATUS/README 维护期）；signed HAP **310,538,781 B**（sha256 `8cc06341…`）；asar 不变 `6c4253d7…`/79,203,059 B（30 补丁）。项目**由开发期转入维护期**——当前状态见下方「收尾状态」与 `TASKS.md` §十二）
+> 最后更新：**2026-12-26 22:2x**（**r40 · 版本号定名与发布**：按旧项目规则改 `AppScope/app.json5` → **versionName `1.21.2.3101` / versionCode `102103101`**（上游前三段 1.21.2 + 自编译段 3101 = 第 3 个大版本·中 1·小 01；见 DECISIONS D-016）；重出签名/未签名双包并发布到 `Download/com.lyldeer.dshdesktop/Bilibili-PC/`（`哔哩哔哩-1.21.2.3101-signed.hap` 310,538,766 B / sha256 `f6c2b15f…`；`…-unsigned.hap` 308,917,834 B / sha256 `bae179a5…`）；asar 不变 `6c4253d7…`/79,203,059 B（30 补丁））
 > 历史：**2026-12-23 17:4x**（P2-1 第三轮验收：窗口 id 映射生效前 preload 在预热窗拿不到 `getWindowId()` 而回退到 Electron id=2，`bpcTargetWindow=browser2` 不存在 → 系统新建 Ability 并弹出残留实例键 `browser4` → 重复窗口 id → **最小化点卡片闪退**。第四轮修复：wid 未解析保持 0（不再用 eid 顶替）+ 视频挂钩/可见/聚焦时重查 + ArkTS 与 onAcceptWant 双重校验目标窗口必须存在/活跃；新包 **待验收**）
 > 修改规则：动过工程/版本/决策后立即更新本文件；过程细节放 `sessions/`。
-> **收尾状态（2026-12-26 21:34）**：主人决定「先改到这里」。当前构建 **r38**（HAP **310,539,737 B**；asar `6c4253d7…` / 79,203,059 B，30 补丁）；r30–r38 交付物见各轮 `sessions/`；r34–r36 相关修复主人反馈「看起来没啥问题了」（未逐项复验）；r37/r38 待主人安装验收；后续可选优化已暂缓（清单见 `TASKS.md` 文末「后续（暂缓）」）。 **2026-12-26 22:1x r39 终审完成 → 项目转入维护期**（只做 bug 修复/安全/上游跟进；可选 backlog 见 TASKS §十一）。
+> **收尾状态（2026-12-26 21:34）**：主人决定「先改到这里」。当前构建 **r38**（HAP **310,539,737 B**；asar `6c4253d7…` / 79,203,059 B，30 补丁）；r30–r38 交付物见各轮 `sessions/`；r34–r36 相关修复主人反馈「看起来没啥问题了」（未逐项复验）；r37/r38 待主人安装验收；后续可选优化已暂缓（清单见 `TASKS.md` 文末「后续（暂缓）」）。 **2026-12-26 22:1x r39 终审完成 → 项目转入维护期**（只做 bug 修复/安全/上游跟进；可选 backlog 见 TASKS §十一）。 2026-12-26 22:2x r40：版本号定为 1.21.2.3101 并发布 signed/unsigned 双包。
 
 ## 一、当前阶段
 
@@ -18,7 +18,7 @@
 | 应用显示名 | `哔哩哔哩` |
 | vendor | `lyldeer`（开发厂商名称，关于页面展示；可改） |
 | 设备类型 | **仅 `2in1`**（electron/main、electron/ohosTest、web_engine、account_quick_login 的 module.json5 均已配置） |
-| 版本 | `0.0.1` / versionCode `1000000` |
+| 版本 | **`1.21.2.3101` / versionCode `102103101`**（2026-12-26 r40 按旧项目规则定；上游前三段 1.21.2 + 自编译段 3101 = 第 3 个大版本·中 1·小 01；旧值 0.0.1/1000000 为 Phase 0 占位；见 DECISIONS D-016） |
 | SDK | compile 26.0.1 / target 26.0.0 / compatible 6.0.0(20)（沿用旧工程） |
 | 目标内核 | CPF Electron **v40**：分支 `v40.1.0-openharmony` / 发布包 `v40.0.1`；Electron 40.1.0 / Chromium 144.0.7559.76 / Node 24.11.1 |
 | 回退内核 | CPF Electron **v37**：分支 `v37.2.0-openharmony`（Chromium 138，官方标“维护中”） |
@@ -29,7 +29,7 @@
 | 签名 | 主人 2026-12-22 在 DevEco 自动签名；**r38 起 signingConfigs 不入库**（仓库 `build-profile.json5` 无签名；本机 `build-profile.signing.json5` 被 gitignore，`python3 scripts/build-signed.py` 临时合并构建后恢复；材料在 `~/.ohos/config/default_bilibili_PC*.{p12,p7b,cer}`，不入库；见 PLAYBOOK §五） |
 | 签名构建（历史，Phase 0 默认 app 包；当前见「当前构建」行） | `electron-default-signed.hap` 220,399,091 B（sha256 `6685aae3…`）；`hap-sign-tool verify-app` → `hap verify successed!`；profile: debug / bundle-name `com.lyldeer.bilibiliPC` |
 | 设备验证 | Phase 0：✅ 默认 app 启动/加载网页正常。Phase 1（v1.21.2-1 asar）：✅ 启动/登录（修复后立即刷新）/首页/播放/全屏/小窗。Phase 2：P2-0 `feat(is-ohos v1)` 回归通过（2026-12-23）；P2-1 第一轮：标题/进度/控制/hover/回归通过；第二轮：封面通过，最小化点卡片拉主窗、关播放窗未释放播控；第三轮：最小化点卡片**闪退**；第四轮：修复后**主人验收通过**（最小化点卡片唤起播放窗、关播放窗释放播控均 OK）✅；P2-4 主题/开屏第一轮：启动页深色 ✅、跟随系统 ❌、视频页启动页 logo ❌（第二轮已修待验收）；P2-4 主题/开屏第二轮：系统深浅色跟随 ✅；视频页启动页 logo 仍在 ❌（第三轮改为 OPTIONAL_SHOW 待验收）；P2-4 主题/开屏第三轮：系统深浅色跟随 ✅；播放页应用图标启动页仍在 ❌；开屏序列怪/偶发 30s 冷启动 → 第四轮修复待验收；P2-4 主题/开屏第四轮：✅ 主人 12-24 12:48 验收通过；P2-4b/c/d 第五轮已验收通过；2026-12-24~26 后续轮次（托盘/直播/性能/审查/播控/托盘三项/预览卡片等）见 sessions 与 LOGBOOK；主人 2026-12-26 21:1x 反馈 r34–r36 包「看起来没啥问题了」（未逐项复验） |
-| 当前构建（r39：维护期终审，2026-12-26 22:0x） | resfile `app.asar` = 上游 v1.21.2-1 + 30 个补丁（`local_build.replay_order`，asar 与 r36–r38 相同）；**md5 `6c4253d77a3d52c50633ed3347285a9b` / sha256 `3cfe64f7d498b89e641a065458925207a634c6756f5c91d9d92dfe7fd0cf7fc9` / 79,203,059 B**；r39 仅改壳（`MediaSessionAdapter.ets`：`PLAYBACK_STATE_BUFFERING` 401 回退）+ 文档；signed HAP **310,538,781 B**（sha256 `8cc06341e07bcf8eb20957111218b7f895404647f061e6ad3735dbec29932489`）；构建 `python3 scripts/build-signed.py`（82.6s）；见 `docs/sessions/2026-12-26-r39.md` |
+| 当前构建（r40：版本号定名 + 发布，2026-12-26 22:2x） | **versionName `1.21.2.3101` / versionCode `102103101`**；resfile `app.asar` = 上游 v1.21.2-1 + 30 补丁（asar 与 r36–r39 相同）；**md5 `6c4253d77a3d52c50633ed3347285a9b` / sha256 `3cfe64f7…` / 79,203,059 B**；r40 仅改 `AppScope/app.json5` 版本字段 + 文档（无壳/asar 改动）；signed HAP **310,538,766 B**（sha256 `f6c2b15f9f435e9d919bfa3eade7f6341109b0687fcbff8c3999fb47bf1cdbb0`）；unsigned HAP **308,917,834 B**（sha256 `bae179a5ee08b0d9b8345a9dc9c8627d51d22f2c309d3769c2f03b8de5175a7d`）；已发布 `Download/com.lyldeer.dshdesktop/Bilibili-PC/`；见 `docs/sessions/2026-12-26-r40-version-release.md` |
 | git | 本地 `main` 已推送远端 `gitcode`：`git@gitcode.com:zhao2596989641/BilibiliPC_hmos.git` |
 | 旧仓库 | `../bilibili-electron-HarmonyOS`（根迁移提交 `c3b0b5a`，已推 gitcode；旧内容完整保留） |
 

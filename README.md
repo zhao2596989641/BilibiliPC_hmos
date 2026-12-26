@@ -5,7 +5,7 @@
 
 ⚠️ **非官方项目**，与哔哩哔哩官方无关。客户端本体版权归上海宽娱数码科技有限公司所有；许可与第三方声明见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
 
-> 📌 **当前阶段（2026-12-26，r39 维护期终审）**：**项目已由开发期转入维护期**（只做 bug 修复/安全/上游跟进；可选 backlog 见 docs/TASKS §十一）。最新 **r39**：全篇代码+文档复核，修 `MediaSessionAdapter` 的 `PLAYBACK_STATE_BUFFERING` 401 回退（设备拒绝 BUFFERING → 首次试一次后改按 PLAY/PAUSE 上报）+ 文档核对；HAP **310,538,781 B**（sha256 `8cc06341…`）；asar 不变 `6c4253d7…` / 79,203,059 B（30 补丁，上游 v1.21.2-1）；构建用 `python3 scripts/build-signed.py`（本地 `build-profile.signing.json5`，不入库）；详见 [docs/STATUS.md](docs/STATUS.md)、[docs/sessions/2026-12-26-r39.md](docs/sessions/2026-12-26-r39.md)。
+> 📌 **当前阶段（2026-12-26，r40 · 维护期，已发布 1.21.2.3101）**：项目处于维护期（只做 bug 修复/安全/上游跟进）。**版本 1.21.2.3101 / versionCode 102103101**；signed HAP 310,538,766 B（sha256 `f6c2b15f…`）、unsigned HAP 308,917,834 B（sha256 `bae179a5…`），发布在 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3101-{signed,unsigned}.hap`；asar `6c4253d7…` / 79,203,059 B（30 补丁，上游 v1.21.2-1）；详见 [docs/STATUS.md](docs/STATUS.md)、[docs/sessions/2026-12-26-r40-version-release.md](docs/sessions/2026-12-26-r40-version-release.md)。
 > 旧项目保留在同级 [`../bilibili-electron-HarmonyOS`](../bilibili-electron-HarmonyOS)（已独立为旧仓库根），只作参考与回退，不再在新项目里继续缝补。
 
 ---
@@ -26,7 +26,7 @@
 | 应用显示名 | `哔哩哔哩` |
 | 设备类型 | **仅 `2in1`** |
 | SDK（沿用旧工程） | compile 26.0.1 / target 26.0.0 / compatible 6.0.0(20) |
-| 版本 | `0.0.1` / versionCode `1000000` |
+| 版本 | **`1.21.2.3101`** / versionCode `102103101`（2026-12-26 r40：按旧项目规则，上游前三段 1.21.2 + 自编译段 3101） |
 | 签名 | 主人已在 DevEco 自动签名；r38 起 signingConfigs 不入库（本地 `build-profile.signing.json5` + `python3 scripts/build-signed.py`，见 PLAYBOOK §五） |
 | 目标内核 | CPF Electron **v40**（`v40.1.0-openharmony` / 发布包 `v40.0.1`） |
 | 回退内核候选 | CPF Electron **v37**（`v37.2.0-openharmony`，官方 README 标注维护中） |
