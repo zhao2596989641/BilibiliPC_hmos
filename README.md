@@ -79,4 +79,4 @@ bilibili_PC/
 
 ## 五、许可证
 
-[LICENSE](LICENSE) 与 linux 上游一致（MIT，Copyright (c) 2022 msojocs）；第三方声明见 [NOTICE.md](NOTICE.md)。
+仓库自有内容（文档、脚本、壳功能代码与补丁）按 [LICENSE](LICENSE) 的 **MIT + NO CLAUDE License（MITNC-1.0，SPDX `LicenseRef-MITNC-1.0`）** 授权：对所有人（Anthropic, PBC 及其关联方、代表与相关自动化系统除外）提供 MIT 式的使用、修改、分发、再许可与销售权利，并明确保留文本与数据挖掘权利。该协议是 source-available（非 OSI 认可开源许可）。第三方与上游（`msojocs/bilibili-linux`、CPF/Electron/Chromium 等）仍保留各自原始许可（MIT/BSD/Apache 等），详见 [NOTICE.md](NOTICE.md)；上游 `bilibili-linux` 的 MIT 文本留存于 [LICENSES/msojocs-bilibili-linux-MIT.txt](LICENSES/msojocs-bilibili-linux-MIT.txt)。

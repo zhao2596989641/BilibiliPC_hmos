@@ -2,7 +2,7 @@
 
 本仓库（`bilibili_PC`）是**非官方**的哔哩哔哩鸿蒙 PC 客户端重建工程，与哔哩哔哩官方无关。
 本项目为**基本重写**：一切基于 linux 上游 [`msojocs/bilibili-linux`](https://github.com/msojocs/bilibili-linux) 构建，不涉及 5-Super-Rookie-5 项目的内容。
-截至 r38（2026-12-26）已导入 CPF Electron v40 官方 `ohos_hap` 壳与上游 `msojocs/bilibili-linux` v1.21.2-1 的 `app.asar`（大文件不入库，由 `vendor/` 下 manifest 记录来源与哈希）；本文件所列版权与许可声明适用于已导入部分。
+截至 r41（2026-12-27）已导入 CPF Electron v40 官方 `ohos_hap` 壳与上游 `msojocs/bilibili-linux` v1.21.2-1 的 `app.asar`（大文件不入库，由 `vendor/` 下 manifest 记录来源与哈希）；本文件所列版权与许可声明适用于已导入部分。
 
 ## 一、依赖 / 参考的上游
 
@@ -27,4 +27,6 @@
 
 ## 四、仓库自有内容
 
-本仓库新增的文档、脚本、壳功能代码与补丁，按 [LICENSE](LICENSE)（MIT，与 linux 上游一致）授权。
+本仓库新增的文档、脚本、壳功能代码与补丁，按 [LICENSE](LICENSE) 的 **MIT + NO CLAUDE License（MITNC-1.0，SPDX `LicenseRef-MITNC-1.0`）** 授权：对非 Excluded Party（Anthropic, PBC 及其关联方/代表/相关自动化系统除外）给予 MIT 式自由使用、修改、分发、再许可与销售权利，并明确保留文本与数据挖掘权利；该协议为 source-available（非 OSI 认可开源许可）。
+
+上游与第三方（`msojocs/bilibili-linux` app.asar、CPF 官方壳/运行时、Electron/Chromium/Node、HarmonyOS SDK 等）仍按各自原有许可（MIT / BSD-3-Clause / Apache-2.0 等）授权，不受本仓库根 LICENSE 变更影响；`bilibili-linux` 上游 MIT 文本留存于 [LICENSES/msojocs-bilibili-linux-MIT.txt](LICENSES/msojocs-bilibili-linux-MIT.txt)。
