@@ -83,6 +83,9 @@ interface MediaStatusPayload {
   hasNext?: boolean;
   // 当前页面 URL（用于识别主窗预览 video 与提取 bvid/直播 id）
   url?: string;
+  // fix(main-preview v1, 2026-12-26): 本窗口顶层 URL（preload 的 location.href）；主窗 index.html 预览 video
+  // 的 ownerDocument URL 可能不含 index.html，用 top 再判一次兜底
+  top?: string;
 }
 
 // feat(unread-notify v1, 2026-12-24): 站内未读通知转发（preload 检测标题 (n) → POST /notify）
@@ -867,19 +870,25 @@ export class MediaSessionAdapter extends BaseAdapter {
   private async handleMediaStatus(payload: MediaStatusPayload): Promise<void> {
     try {
       const urlEarly: string = payload.url !== undefined ? payload.url : '';
-      // 播控元数据是全局单例（整个应用只有一个 AVSession），谁最后上报谁赢。
-      // 主窗（index.html#/page/…）里 hover 预览用的 <video> 同样会走媒体桥，必须先挡在播控之外。
-      const isShellWin: boolean = MediaSessionAdapter.isShellUrl(urlEarly);
-      const titleRaw: string | undefined = payload.title;
-      const title: string = (titleRaw !== undefined && titleRaw.length > 0) ? titleRaw : '哔哩哔哩';
+      const topEarly: string = payload.top !== undefined ? payload.top : '';
       // 窗口 id（>0 有效）：preload 报系统窗口 id（如 611），这里映射成窗口键 browserN 的数字（如 4）。
       const widRaw: number = payload.wid !== undefined ? payload.wid : 0;
       const widVal: number = this.resolveWindowKey(widRaw);
+      // 播控元数据是全局单例（整个应用只有一个 AVSession），谁最后上报谁赢。
+      // fix(main-preview v1, 2026-12-26): 主窗（index.html#/page/…，含搜索页）里 hover 预览用的 <video> 也会走
+      // 媒体桥，必须挡在播控之外。搜索页预览 video 的 ownerDocument URL 不含 index.html → 只判 url 漏过，
+      // 20:47 日志出现 title=搜索-哔哩哔哩 的 status → 建了主窗 AVSession（卡片点击激活主窗 id=1）。
+      // 三重判定：video 文档 URL / 本窗顶层 URL 含 index.html，或窗口键=1（主窗 browser1）。
+      const isShellWin: boolean = MediaSessionAdapter.isShellUrl(urlEarly) ||
+        MediaSessionAdapter.isShellUrl(topEarly) || widVal === 1;
+      const titleRaw: string | undefined = payload.title;
+      const title: string = (titleRaw !== undefined && titleRaw.length > 0) ? titleRaw : '哔哩哔哩';
       LogUtil.info(TAG, `status received: state=${payload.state ?? 'unknown'}, iid=${payload.iid ?? ''}, ` +
         `title=${title}, pos=${payload.position ?? 0}, ` +
         `cover=${payload.cover !== undefined && payload.cover.length > 0 ? '1' : '0'}, ` +
         `wid=${widRaw}${widVal !== widRaw ? ('->' + widVal) : ''}, eid=${payload.eid ?? 0}` +
-        (isShellWin ? ', shell=1(skip-avsession)' : ''));
+        (isShellWin ? ', shell=1(skip-avsession)' : '') +
+        `, url=${urlEarly.substring(0, 120)}, top=${topEarly.substring(0, 120)}`);
       // feat(share-card): 分享元数据服务预热（视频 view 接口 + 封面 + b23 短链）——
       // 全部在碰一碰回调之外完成，回调里只读缓存（3 秒铁律）。
       try {

@@ -989,6 +989,12 @@
     function report(force, ev) {
       var v = hooked;
       if (!v) { return; }
+      // fix(main-preview v1, 2026-12-26): 主窗 index.html（首页/搜索页等）里的 hover 预览 video 永远不进播控。
+      // 原判断只在 ArkTS 侧用 payload.url（= video 的 ownerDocument URL）是否含 index.html；搜索页预览 video 的
+      // ownerDocument URL 不含 index.html（子文档/不同 URL），导致漏判 → 主窗预览被当播放窗建了 AVSession，
+      // 播控卡片显示"搜索-哔哩哔哩"且点击激活主窗。这里按本窗口顶层 URL 提前早退（双保险）。
+      var _topForShell = topUrl();
+      if (_topForShell.indexOf('player.html') < 0 && _topForShell.indexOf('index.html') >= 0) { return; }
       // feat(avsession-v4): 已挂钩但没有窗口 id（预热窗 Ability 可能刚创建）→ 重查。
       if (HWID === 0) { try { queryWindowId(false); } catch (eQw) {} }
       var now = Date.now();
@@ -1079,7 +1085,8 @@
         ev: ev || '',
         hasPrev: hasPrevBtn,
         hasNext: hasNextBtn,
-        url: pageUrl()
+        url: pageUrl(),
+        top: topUrl()
       });
       lastPostAt = now;
       lastCover = cover;
