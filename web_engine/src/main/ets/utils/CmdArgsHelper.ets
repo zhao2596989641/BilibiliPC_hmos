@@ -53,6 +53,13 @@ export class CmdArgsHelper {
     "--no-zygote",
     "--disable-gpu-watchdog",
     "--inspect",
+    // fix(avsession-owner v1, 2026-12-26): 关闭 Chromium 自带的系统媒体控件/媒体会话。
+    // 它的 OHOS 后端（system_media_controls_ohos.cc）会在同一进程里 OH_AVSession_Create 自己的
+    // AVSession；系统一个进程只允许一个 AVSession，Chromium 先建了/壳层销毁后建成了，
+    // 壳层 createAVSession 就永远 6600101 "process already has one session" —— 播控卡片
+    // 变成 Chromium 的（无 15s 键/无封面/无 UP 名，点击走默认 launch 拉起主窗）。
+    // 播控由壳层 MediaSessionAdapter + preload 媒体桥完整接管，Chromium 这份纯属冲突源。
+    "--disable-features=HardwareMediaKeyHandling,MediaSessionService",
   ];
   private static readonly BLOCKED_ARGS_NAME: Set<string> = new Set([
     'ozone-platform',

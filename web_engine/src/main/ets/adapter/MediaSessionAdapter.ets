@@ -108,6 +108,12 @@ interface ViewResp {
 
 interface ViewData {
   pic?: string;
+  // fix(avsession-owner v1, 2026-12-26): view 接口同时给 UP 主名字（播控卡片第二行 = 作者）
+  owner?: ViewOwner;
+}
+
+interface ViewOwner {
+  name?: string;
 }
 
 interface LiveResp {
@@ -118,6 +124,20 @@ interface LiveResp {
 interface LiveData {
   user_cover?: string;
   keyframe?: string;
+  uid?: number;
+}
+
+interface LiveAnchorResp {
+  code?: number;
+  data?: LiveAnchorData;
+}
+
+interface LiveAnchorData {
+  info?: LiveAnchorInfo;
+}
+
+interface LiveAnchorInfo {
+  uname?: string;
 }
 
 interface CommandItem {
@@ -207,6 +227,11 @@ export class MediaSessionAdapter extends BaseAdapter {
   private metaCoverSrc: string = '';  // 当前元数据期望的封面源（丢弃过期解析结果用）
   // feat(avcover-api): tag → 封面图 URL 缓存（避免重复调 view/live 接口）
   private coverPicCache: Map<string, string> = new Map<string, string>();
+  // fix(avsession-owner v1, 2026-12-26): tag → 作者名缓存（视频 view.owner.name / 直播主播 uname）。
+  // 播控卡片第二行默认显示应用名"哔哩哔哩"，必须显式给 AVMetadata.artist 才是 UP 主/主播名。
+  private coverArtistCache: Map<string, string> = new Map<string, string>();
+  // fix(avsession-owner v1): 会话保留复用（窗口隐藏时只 deactivate 不 destroy，避免 Chromium 抢建）
+  private sessionActive: boolean = false;
 
   // feat(dlnotify-v1, 2026-12-24): 下载进度通知状态——itemId→通知id 映射 / 上次整数百分比 / 终态标记
   private dlNotifyIds: Map<string, number> = new Map<string, number>();
@@ -543,6 +568,30 @@ export class MediaSessionAdapter extends BaseAdapter {
     }
   }
 
+  // fix(avsession-owner v1): 会话被 deactivate 复用后，重新显示/新视频上报时再 activate。
+  private async ensureSessionActive(): Promise<void> {
+    if (this.session === undefined || this.sessionActive) {
+      return;
+    }
+    try {
+      await this.session.activate();
+      this.sessionActive = true;
+      LogUtil.info(TAG, 'AVSession reactivated (reused)');
+    } catch (err) {
+      LogUtil.warn(TAG, 'AVSession reactivate failed: ' + JSON.stringify(err));
+      // 会话可能已被系统回收（服务重启等）→ 清掉，下次 status 重新创建
+      const dead: AVSessionManager.AVSession | undefined = this.session;
+      this.session = undefined;
+      this.sessionActive = false;
+      if (dead !== undefined) {
+        try {
+          await dead.destroy();
+        } catch (eDead) {
+        }
+      }
+    }
+  }
+
   private async createSessionOnce(ctx: common.Context, gen: number): Promise<void> {
     try {
       LogUtil.info(TAG, 'createAVSession begin (tag=bilibili_media, type=video)');
@@ -581,6 +630,7 @@ export class MediaSessionAdapter extends BaseAdapter {
         return;
       }
       this.session = session;
+      this.sessionActive = true;
       LogUtil.info(TAG, 'AVSession created and activated');
       // 设置 launch ability——播控卡片点击可拉起应用(官方实践)
       await this.refreshLaunchAbility();
@@ -761,7 +811,11 @@ export class MediaSessionAdapter extends BaseAdapter {
     this.lastPosRounded = -1;
     this.lastPosAt = 0;
     this.launchAbilityWindowId = -1;
-    this.destroySession().catch(() => {
+    // fix(avsession-owner v1, 2026-12-26): 原来 destroySession() → 进程内 AVSession 空出来，
+    // Chromium 的 SystemMediaControls 立刻抢建自己的会话（实测 17:22:29 destroy → 17:22:36 被抢），
+    // 之后壳层再 createAVSession 永远 6600101。改为只 deactivate，会话对象保留占位（系统按
+    // pid 判"已有会话"→ Chromium 建不了），卡片从播控中心消失；下次状态上报时 activate 复用。
+    this.deactivateSession().catch(() => {
     });
   }
 
@@ -874,13 +928,20 @@ export class MediaSessionAdapter extends BaseAdapter {
       if (this.session === undefined) {
         return;
       }
+      // fix(avsession-owner v1): 窗口重新显示后把保留的会话重新激活（没有这句则一直是去激活态）
+      await this.ensureSessionActive();
       // wid 可能比首个 status 晚到：每次 status 都按需刷新 launchAbility 的 target 窗口。
       await this.refreshLaunchAbility();
 
       const durationSec: number = payload.duration ?? 0;
       const positionSec: number = payload.position ?? 0;
       const playing: boolean = payload.state === 'playing';
-      const artistStr: string | undefined = payload.artist;
+      // fix(avsession-owner v1): preload 改为上报页面的 mediaSession.metadata.artist（B 站给了 UP 名），
+      // 不再硬编码 '哔哩哔哩'；兼容旧 preload 传来的占位值直接丢弃。
+      let artistStr: string = payload.artist !== undefined ? payload.artist.trim() : '';
+      if (artistStr === '哔哩哔哩' || artistStr.toLowerCase() === 'bilibili') {
+        artistStr = '';
+      }
       const coverRaw: string = payload.cover !== undefined ? payload.cover : '';
       const hasPrevF: boolean = payload.hasPrev === true;
       const hasNextF: boolean = payload.hasNext === true;
@@ -891,12 +952,15 @@ export class MediaSessionAdapter extends BaseAdapter {
       // 封面源优先级：网页上报的 artwork URL（实测基本拿不到）→ 壳层按 tag 调接口取图（主路径）
       const coverSrc: string = coverRaw.length > 0 ? coverRaw : (coverTag.length > 0 ? ('api:' + coverTag) : '');
       const metaSig: string = title + '|' + coverSrc + '|' + Math.round(durationSec) + '|' +
-        (artistStr ?? '') + (hasPrevF ? '|p' : '') + (hasNextF ? '|n' : '');
+        artistStr + (hasPrevF ? '|p' : '') + (hasNextF ? '|n' : '');
       if (metaSig !== this.lastMetaSig) {
         this.lastMetaSig = metaSig;
         // 快照：封面晚到时要用同一份字段重投（见 setCoverPixel → applyMetadata）
         this.metaTitle = title;
-        this.metaArtist = artistStr !== undefined ? artistStr : '';
+        // 作者名优先用已解析到的官方名字（换视频/切回同一内容时不用等接口再闪回应用名）
+        const cachedArtist: string | undefined = this.coverArtistCache.get(coverTag);
+        this.metaArtist = artistStr.length > 0 ? artistStr :
+          (cachedArtist !== undefined ? cachedArtist : '');
         this.metaDuration = durationSec;
         this.metaHasPrev = hasPrevF;
         this.metaHasNext = hasNextF;
@@ -982,7 +1046,8 @@ export class MediaSessionAdapter extends BaseAdapter {
   // 统一出口：用当前快照 + 当前封面投一次 AVMetadata。
   // 空字段一律不带（官方对 AVMetadata 做强类型校验，空值/非法值抛 401 并中断后续调用链）。
   private async applyMetadata(): Promise<void> {
-    if (this.session === undefined) {
+    // fix(avsession-owner v1): 去激活态（播放窗已关）不往会话投元数据/封面
+    if (this.session === undefined || !this.sessionActive) {
       return;
     }
     try {
@@ -1143,6 +1208,30 @@ export class MediaSessionAdapter extends BaseAdapter {
     return await this.decodeCoverBuffer(buf, src);
   }
 
+  // fix(avsession-owner v1, 2026-12-26): 记住某 tag 的作者名并投给当前会话（只在仍是当前内容时生效）。
+  private rememberArtist(tag: string, name: string): void {
+    if (name.length === 0) {
+      return;
+    }
+    if (this.coverArtistCache.size >= 200) {
+      this.coverArtistCache.clear();
+    }
+    this.coverArtistCache.set(tag, name);
+    this.applyArtistIfCurrent(tag, name);
+  }
+
+  private applyArtistIfCurrent(tag: string, name: string): void {
+    if (name.length === 0 || tag !== this.metaTag) {
+      return;
+    }
+    if (this.metaArtist === name) {
+      return;
+    }
+    this.metaArtist = name;
+    LogUtil.info(TAG, `artist resolved: ${name} <- ${tag}`);
+    this.applyMetadata();
+  }
+
   // feat(avcover-api): 按 tag 取封面图（B 站官方公开接口）
   //   视频 (bvid):   https://api.bilibili.com/x/web-interface/view?bvid=<bvid> → data.pic
   //   直播 (live<id>): https://api.live.bilibili.com/room/v1/Room/get_info?room_id=<id>
@@ -1153,6 +1242,10 @@ export class MediaSessionAdapter extends BaseAdapter {
     const cached: string | undefined = this.coverPicCache.get(tag);
     if (cached !== undefined) {
       pic = cached;
+      const cachedArtist: string | undefined = this.coverArtistCache.get(tag);
+      if (cachedArtist !== undefined) {
+        this.applyArtistIfCurrent(tag, cachedArtist);
+      }
     } else {
       if (tag.indexOf('BV') === 0) {
         const text: string = await this.getText('https://api.bilibili.com/x/web-interface/view?bvid=' + tag);
@@ -1164,6 +1257,11 @@ export class MediaSessionAdapter extends BaseAdapter {
             } else {
               LogUtil.warn(TAG, `view api code=${resp.code ?? -1} for ${tag}`);
             }
+            // fix(avsession-owner v1): UP 主名（播控卡片作者栏）
+            if (resp.code === 0 && resp.data !== undefined && resp.data.owner !== undefined &&
+              resp.data.owner.name !== undefined && resp.data.owner.name.length > 0) {
+              this.rememberArtist(tag, resp.data.owner.name);
+            }
           } catch (eJson) {
             LogUtil.warn(TAG, 'view api json failed: ' + JSON.stringify(eJson));
           }
@@ -1171,6 +1269,7 @@ export class MediaSessionAdapter extends BaseAdapter {
       } else if (tag.indexOf('live') === 0) {
         const roomId: string = tag.substring(4);
         const text: string = await this.getText('https://api.live.bilibili.com/room/v1/Room/get_info?room_id=' + roomId);
+        let anchorUid: number = 0;
         if (text.length > 0) {
           try {
             const resp: LiveResp = JSON.parse(text) as LiveResp;
@@ -1180,11 +1279,30 @@ export class MediaSessionAdapter extends BaseAdapter {
               } else if (resp.data.keyframe !== undefined) {
                 pic = resp.data.keyframe;
               }
+              if (resp.data.uid !== undefined && resp.data.uid > 0) {
+                anchorUid = resp.data.uid;
+              }
             } else {
               LogUtil.warn(TAG, `live api code=${resp.code ?? -1} for ${tag}`);
             }
           } catch (eJson) {
             LogUtil.warn(TAG, 'live api json failed: ' + JSON.stringify(eJson));
+          }
+        }
+        // fix(avsession-owner v1): 直播间作者 = 主播名（get_info 只给 uid，再查 get_anchor_in_room）
+        if (anchorUid > 0) {
+          try {
+            const at = await this.getText(
+              'https://api.live.bilibili.com/live_user/v1/UserInfo/get_anchor_in_room?roomid=' + roomId);
+            if (at.length > 0) {
+              const ar: LiveAnchorResp = JSON.parse(at) as LiveAnchorResp;
+              if (ar.code === 0 && ar.data !== undefined && ar.data.info !== undefined &&
+                ar.data.info.uname !== undefined && ar.data.info.uname.length > 0) {
+                this.rememberArtist(tag, ar.data.info.uname);
+              }
+            }
+          } catch (eAnchor) {
+            LogUtil.warn(TAG, 'anchor api failed: ' + JSON.stringify(eAnchor));
           }
         }
       }
@@ -1358,6 +1476,7 @@ export class MediaSessionAdapter extends BaseAdapter {
     // 期间到达的 status 不会再打在已销毁的会话上；在飞创建的 createSessionOnce 回来发现代次变了会自行丢弃。
     this.sessionGen++;
     this.session = undefined;
+    this.sessionActive = false;
     this.launchAbilitySet = false;
     // 会话没了，封面也释放；元数据签名清空，下次重建时会重投
     this.lastMetaSig = '';
@@ -1369,6 +1488,41 @@ export class MediaSessionAdapter extends BaseAdapter {
       await oldSession.destroy();
     } catch (err) {
       LogUtil.warn(TAG, 'destroy session failed: ' + JSON.stringify(err));
+    }
+    if (pmOld !== undefined) {
+      try {
+        await pmOld.release();
+      } catch (ePm) {
+      }
+    }
+  }
+
+  // fix(avsession-owner v1, 2026-12-26): 窗口隐藏 → 去激活但保留会话对象（占住进程唯一的 AVSession 名额）。
+  // 卡片从播控中心消失；下次重新显示/切新视频时 ensureSessionActive 再 activate 复用。
+  private async deactivateSession(): Promise<void> {
+    const s: AVSessionManager.AVSession | undefined = this.session;
+    if (s === undefined) {
+      return;
+    }
+    this.sessionGen++;
+    this.sessionActive = false;
+    this.launchAbilitySet = false;
+    // 卡片要消失 + 下次重建重新投元数据；封面释放
+    this.lastMetaSig = '';
+    this.coverKey = '';
+    this.coverPendingKey = '';
+    const pmOld: image.PixelMap | undefined = this.coverPixel;
+    this.coverPixel = undefined;
+    try {
+      await s.deactivate();
+      LogUtil.info(TAG, 'AVSession deactivated (kept for reuse)');
+    } catch (err) {
+      LogUtil.warn(TAG, 'deactivate session failed, fallback to destroy: ' + JSON.stringify(err));
+      this.session = undefined;
+      try {
+        await s.destroy();
+      } catch (eD) {
+      }
     }
     if (pmOld !== undefined) {
       try {

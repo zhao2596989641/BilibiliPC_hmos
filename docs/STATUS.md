@@ -1,6 +1,6 @@
 # STATUS · bilibili_PC 当前状态（唯一真相源）
 
-> 最后更新：**2026-12-26 17:1x**（r31 日志验收通过：冷启动 4.956/4.674s、decor margin=22 成功、401/LogMethodCall 全 0；build r32 中危修复；asar `da632398…`/79,200,129 B；HAP **310,582,545 B**；待主人安装 r32 验收）
+> 最后更新：**2026-12-26 17:5x**（r32 日志验收通过：冷启 7.010/4.308/4.005s、No URI required=0、fs-exit 代次实测；**r33：播控中心 AVSession 被 Chromium 抢占的回归修复**——禁用 Chromium media session + 壳层会话 deactivate 复用 + 作者名=UP/主播 + 直播封面；asar `08042bb3…`/79,200,643 B；HAP **310,588,024 B**；待主人安装 r33 验收）
 > 历史：**2026-12-23 17:4x**（P2-1 第三轮验收：窗口 id 映射生效前 preload 在预热窗拿不到 `getWindowId()` 而回退到 Electron id=2，`bpcTargetWindow=browser2` 不存在 → 系统新建 Ability 并弹出残留实例键 `browser4` → 重复窗口 id → **最小化点卡片闪退**。第四轮修复：wid 未解析保持 0（不再用 eid 顶替）+ 视频挂钩/可见/聚焦时重查 + ArkTS 与 onAcceptWant 双重校验目标窗口必须存在/活跃；新包 **待验收**）
 > 修改规则：动过工程/版本/决策后立即更新本文件；过程细节放 `sessions/`。
 
@@ -28,7 +28,7 @@
 | 签名 | 已配置（主人 2026-12-22 在 DevEco 自动签名，写回 `build-profile.json5` 的 signingConfigs；材料在 `~/.ohos/config/default_bilibili_PC*.{p12,p7b,cer}`，不入库） |
 | 签名构建 | `electron-default-signed.hap` 220,399,091 B（sha256 `6685aae3…`）；`hap-sign-tool verify-app` → `hap verify successed!`；profile: debug / bundle-name `com.lyldeer.bilibiliPC` |
 | 设备验证 | Phase 0：✅ 默认 app 启动/加载网页正常。Phase 1（v1.21.2-1 asar）：✅ 启动/登录（修复后立即刷新）/首页/播放/全屏/小窗。Phase 2：P2-0 `feat(is-ohos v1)` 回归通过（2026-12-23）；P2-1 第一轮：标题/进度/控制/hover/回归通过；第二轮：封面通过，最小化点卡片拉主窗、关播放窗未释放播控；第三轮：最小化点卡片**闪退**；第四轮：修复后**主人验收通过**（最小化点卡片唤起播放窗、关播放窗释放播控均 OK）✅；P2-4 主题/开屏第一轮：启动页深色 ✅、跟随系统 ❌、视频页启动页 logo ❌（第二轮已修待验收）；P2-4 主题/开屏第二轮：系统深浅色跟随 ✅；视频页启动页 logo 仍在 ❌（第三轮改为 OPTIONAL_SHOW 待验收）；P2-4 主题/开屏第三轮：系统深浅色跟随 ✅；播放页应用图标启动页仍在 ❌；开屏序列怪/偶发 30s 冷启动 → 第四轮修复待验收；P2-4 主题/开屏第四轮：✅ 主人 12-24 12:48 验收通过；P2-4b/c/d 第五轮待验收 |
-| 当前构建（r32：全篇审查中危项修复，2026-12-26） | resfile `app.asar` = 上游 v1.21.2-1 + 30 个补丁（`local_build.replay_order`）；**md5 `da6323986ed13c941672c83c3e45e047` / sha256 `b43c65dac6d8ad6f12b72c2eb72a3620df83168767a78336dbdf399de43e17c5` / 79,200,129 B**；index.js 3,146,189 / main/app.js 971,311 / preload 140,998；signed HAP **310,582,545 B**（sha256 `6de8ceb58c7bb83856bb9c24f259b1ab0e24e423f9f16b67e1ad696eb479a012`）；见 `docs/sessions/2026-12-26-r32.md` |
+| 当前构建（r33：播控中心 AVSession 修复，2026-12-26） | resfile `app.asar` = 上游 v1.21.2-1 + 30 个补丁（`local_build.replay_order`）；**md5 `08042bb33296c771f5ca15c2405edde5` / sha256 `bf431aca00c17a27506f95b2012988ba22b1b799242523453e8f133d69c9e831` / 79,200,643 B**；index.js 3,146,189 / main/app.js 971,311 / preload 141,512；signed HAP **310,588,024 B**（sha256 `b6eb69243f1bd19aec3df0b0d07d0122d457db5dc82141fe6147fddf30e9b56b`）；见 `docs/sessions/2026-12-26-r33.md` |
 | git | 本地 `main` 已推送远端 `gitcode`：`git@gitcode.com:zhao2596989641/BilibiliPC_hmos.git` |
 | 旧仓库 | `../bilibili-electron-HarmonyOS`（根迁移提交 `c3b0b5a`，已推 gitcode；旧内容完整保留） |
 

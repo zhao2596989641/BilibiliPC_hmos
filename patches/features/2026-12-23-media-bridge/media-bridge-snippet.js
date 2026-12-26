@@ -995,12 +995,18 @@
       var cadence = paused ? POS_INTERVAL_PAUSED : POS_INTERVAL_PLAYING;
 
       var msTitle = '';
+      var msArtist = '';
       var cover = '';
       try {
         var msObj = navigator.mediaSession;
         var md = msObj && msObj.metadata;
         if (md) {
           if (md.title) { msTitle = String(md.title).slice(0, 120); }
+          // fix(avsession-owner v1, 2026-12-26): 原来 artist 硬编码 '哔哩哔哩'（播控卡片作者栏显示
+          // 应用名）。改为上报页面 mediaSession.metadata.artist（B 站给 UP 主名），拿不到就给空，
+          // 壳层再用官方接口的 owner.name / 主播 uname 补上。
+          if (md.artist) { msArtist = String(md.artist).slice(0, 80); }
+          if (msArtist === '哔哩哔哩' || msArtist.toLowerCase() === 'bilibili') { msArtist = ''; }
           var artArr = md.artwork;
           if (artArr && artArr.length) {
             for (var ai = 0; ai < artArr.length; ai++) {
@@ -1054,7 +1060,7 @@
         wid: WID,
         eid: EID,
         title: msTitle || pageTitle(),
-        artist: '哔哩哔哩',
+        artist: msArtist,
         cover: cover || '',
         duration: duration,
         position: position,
