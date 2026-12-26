@@ -811,6 +811,9 @@ export class MediaSessionAdapter extends BaseAdapter {
     this.lastPosRounded = -1;
     this.lastPosAt = 0;
     this.launchAbilityWindowId = -1;
+    // fix(avsession-owner v1): 若此刻正有 createSessionOnce 在飞（首帧 status 触发的），代次 +1 让它
+    // 回来后自行丢弃刚建好的会话，避免已隐藏窗口还留下活跃卡片。
+    this.sessionGen++;
     // fix(avsession-owner v1, 2026-12-26): 原来 destroySession() → 进程内 AVSession 空出来，
     // Chromium 的 SystemMediaControls 立刻抢建自己的会话（实测 17:22:29 destroy → 17:22:36 被抢），
     // 之后壳层再 createAVSession 永远 6600101。改为只 deactivate，会话对象保留占位（系统按
