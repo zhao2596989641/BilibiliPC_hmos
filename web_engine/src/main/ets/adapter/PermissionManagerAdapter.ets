@@ -147,10 +147,13 @@ export class PermissionManagerAdapter extends BaseAdapter {
     }
     let grantStatus: abilityAccessCtrl.GrantStatus =
       abilityAccessCtrl.GrantStatus.PERMISSION_DENIED;
-    let bundleInfo: bundleManager.BundleInfo =
-      await bundleManager.getBundleInfoForSelf(bundleManager.BundleFlag.GET_BUNDLE_INFO_WITH_APPLICATION);
-    let appInfo: bundleManager.ApplicationInfo = bundleInfo.appInfo;
-    this.tokenId = appInfo.accessTokenId;
+    // fix(perm-check-cb v1, 2026-12-25): 构造函数已异步取过 tokenId，这里为 0 时才补取一次（原实现每次都 await 一次 bundle IPC）。
+    if (this.tokenId === 0) {
+      let bundleInfo: bundleManager.BundleInfo =
+        await bundleManager.getBundleInfoForSelf(bundleManager.BundleFlag.GET_BUNDLE_INFO_WITH_APPLICATION);
+      let appInfo: bundleManager.ApplicationInfo = bundleInfo.appInfo;
+      this.tokenId = appInfo.accessTokenId;
+    }
     for (let i = 0; i < permissions.length; i++) {
       try {
         grantStatus = this.atManager.checkAccessTokenSync(this.tokenId, permissions[i]);
@@ -160,8 +163,11 @@ export class PermissionManagerAdapter extends BaseAdapter {
           return;
         }
       } catch (err) {
+        // fix(perm-check-cb v1, 2026-12-25): 原 catch 里 callback(false) 后没有 return，循环结束还会再 callback(true)
+        // → 同一权限先报拒绝再报通过、回调两次；这里直接返回。
         LogUtil.error(TAG, `checkAccessToken failed: ${JSON.stringify(err)}`);
         callback(false);
+        return;
       }
     }
     callback(true);

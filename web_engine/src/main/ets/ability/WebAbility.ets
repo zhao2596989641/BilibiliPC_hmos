@@ -27,6 +27,8 @@ import { CmdArgsHelper } from '../utils/CmdArgsHelper';
 // feat(avsession): 系统播控中心转译层入口
 import { MediaSessionAdapter } from '../adapter/MediaSessionAdapter';
 import { ContinuationShareAdapter } from '../adapter/ContinuationShareAdapter';
+// fix(quickbar-coldstart v1): 冷启动 Dock 快捷方式动作的补执行入口（appInit 之前的动作被暂存）
+import { QuickBarTasks } from '../adapter/QuickBarTasks';
 // feat(theme-system v3): 系统深浅色落盘给 Electron preload
 import { SystemThemeFile } from '../utils/SystemThemeFile';
 
@@ -180,6 +182,13 @@ export class WebAbility extends WebBaseAbility {
       Inject.get(MediaSessionAdapter).start(this.context);
     } catch (err) {
       LogUtil.error(TAG, 'MediaSessionAdapter start failed: ' + JSON.stringify(err));
+    }
+
+    // fix(quickbar-coldstart v1): 冷启动时同步到达的 Dock 快捷方式动作在 appInit 之前被暂存，这里补执行。
+    try {
+      QuickBarTasks.flushPending();
+    } catch (errQb) {
+      LogUtil.warn(TAG, 'QuickBarTasks flushPending failed: ' + JSON.stringify(errQb));
     }
 
     // feat(share): 碰一碰/隔空传送分享入口——随首个 ability 启动(start 内幂等;
@@ -774,9 +783,12 @@ export class WebAbility extends WebBaseAbility {
 
   // 三键关闭按钮距窗口右边：对齐当前网页三键的位置（主窗 40 内边距-8 负边距=32；
   // 播放窗 12 内边距+5 mr_xs=17；小窗拖条 margin-right 12）。
+  // fix(decor-margin-range v1, 2026-12-25): SDK `DecorButtonStyle.closeButtonRightMargin` 只允许
+  // 6~22vp（默认 20）——主窗原值 32 越界 → setDecorButtonStyle 同步抛 401（out of range params），
+  // 主窗三键配色从未生效（日志实证：成功行全是 margin=17，无 margin=32）。网页 32 无法达到，取上限 22。
   private decorRightMargin(winId: string, mini: boolean): number {
     if (winId === ConfigData.DEFAULT_WINDOW_ID) {
-      return 32;
+      return 22;
     }
     return mini ? 12 : 17;
   }
@@ -847,7 +859,13 @@ export class WebAbility extends WebBaseAbility {
         dark = this.needDarkMode() ? 1 : 0;
       }
       const mini: boolean = this.isMiniWindow(winId);
-      const rightMargin: number = this.decorRightMargin(winId, mini);
+      const rawMargin: number = this.decorRightMargin(winId, mini);
+      // fix(decor-margin-range v1): 兜底 clamp 到 SDK 允许的 6~22vp（越界 = 401 out of range params）
+      const rightMargin: number = Math.max(6, Math.min(22, rawMargin));
+      if (rawMargin !== rightMargin) {
+        LogUtil.error(TAG, 'decor margin out of SDK range [6,22]: raw=' + rawMargin + ' -> clamp ' + rightMargin +
+          ' (win=' + winId + ')');
+      }
       const styleSig: string = dark + '|' + rightMargin;
       if (styleSig === this.decorStyleSig) {
         return;

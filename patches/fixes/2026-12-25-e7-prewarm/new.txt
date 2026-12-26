@@ -1,1 +1,1 @@
-else { const __bpcW = this; setTimeout(function () { try { if (!__bpcW["windowFactory"][CA(1683, "pKbT")]) { __bpcW["windowFactory"]["createOrFocusPlayerWindow"](); } } catch (ePre) {} }, 1200); }
+else { const __bpcW = this; global.__bpcPrewarmTimer = setTimeout(function () { global.__bpcPrewarmTimer = null; try { const __cfg = __bpcW["configService"]; if (!__bpcW["windowFactory"][CA(1683, "pKbT")] && !__cfg["playerWindow"] && !__cfg["isAppQuited"] && !__cfg["isAppSlept"]) { __bpcW["windowFactory"]["createOrFocusPlayerWindow"](); } } catch (ePre) {} }, 1200); }

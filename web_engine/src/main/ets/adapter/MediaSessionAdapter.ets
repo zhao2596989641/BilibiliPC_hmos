@@ -155,6 +155,10 @@ interface ParsedRequest {
 export class MediaSessionAdapter extends BaseAdapter {
   private context: common.Context | undefined = undefined;
   private session: AVSessionManager.AVSession | undefined = undefined;
+  // fix(session-race v1, 2026-12-25): ensureSession 并发去重（在飞 Promise）+ 会话代次
+  // （destroySession 自增；在飞创建回来发现代次变了就销毁刚建好的会话，避免泄漏/竞态）。
+  private sessionCreating: Promise<void> | undefined = undefined;
+  private sessionGen: number = 0;
   private tcpServer: socket.TCPSocketServer | undefined = undefined;
   private port: number = LISTEN_PORT;
   // 当前分身索引（0 = 主应用）。只用于端口分段与日志，不影响任何业务逻辑。
@@ -523,9 +527,26 @@ export class MediaSessionAdapter extends BaseAdapter {
     if (this.session !== undefined || this.context === undefined) {
       return;
     }
+    // fix(session-race v1, 2026-12-25): 并发进入（多窗 status / 心跳）时只允许一个在飞创建，其余 await 同一个 Promise。
+    if (this.sessionCreating !== undefined) {
+      await this.sessionCreating;
+      return;
+    }
+    const creator: Promise<void> = this.createSessionOnce(this.context, this.sessionGen);
+    this.sessionCreating = creator;
+    try {
+      await creator;
+    } finally {
+      if (this.sessionCreating === creator) {
+        this.sessionCreating = undefined;
+      }
+    }
+  }
+
+  private async createSessionOnce(ctx: common.Context, gen: number): Promise<void> {
     try {
       LogUtil.info(TAG, 'createAVSession begin (tag=bilibili_media, type=video)');
-      const session = await AVSessionManager.createAVSession(this.context, 'bilibili_media', 'video');
+      const session = await AVSessionManager.createAVSession(ctx, 'bilibili_media', 'video');
       // 转译层: 命令经长轮询推送 → 网页 video 执行, 播控中心按钮全部有效(延迟 ~0ms)。
       session.on('play', () => {
         this.enqueueCommand('play');
@@ -550,6 +571,15 @@ export class MediaSessionAdapter extends BaseAdapter {
         this.enqueueCommand('backward15');
       });
       await session.activate();
+      // fix(session-race v1): activate 期间若会话已被销毁（窗口隐藏等）→ 代次已变，丢弃刚建好的会话，避免泄漏。
+      if (gen !== this.sessionGen) {
+        try {
+          await session.destroy();
+        } catch (eStale) {
+        }
+        LogUtil.info(TAG, 'AVSession stale after activate (gen ' + gen + ' -> ' + this.sessionGen + '), dropped');
+        return;
+      }
       this.session = session;
       LogUtil.info(TAG, 'AVSession created and activated');
       // 设置 launch ability——播控卡片点击可拉起应用(官方实践)
@@ -1306,25 +1336,30 @@ export class MediaSessionAdapter extends BaseAdapter {
   }
 
   private async destroySession(): Promise<void> {
-    if (this.session !== undefined) {
+    const oldSession: AVSessionManager.AVSession | undefined = this.session;
+    if (oldSession === undefined) {
+      return;
+    }
+    // fix(session-race v1, 2026-12-25): 先置空 + 代次自增再 await destroy——
+    // 期间到达的 status 不会再打在已销毁的会话上；在飞创建的 createSessionOnce 回来发现代次变了会自行丢弃。
+    this.sessionGen++;
+    this.session = undefined;
+    this.launchAbilitySet = false;
+    // 会话没了，封面也释放；元数据签名清空，下次重建时会重投
+    this.lastMetaSig = '';
+    this.coverKey = '';
+    this.coverPendingKey = '';
+    const pmOld: image.PixelMap | undefined = this.coverPixel;
+    this.coverPixel = undefined;
+    try {
+      await oldSession.destroy();
+    } catch (err) {
+      LogUtil.warn(TAG, 'destroy session failed: ' + JSON.stringify(err));
+    }
+    if (pmOld !== undefined) {
       try {
-        await this.session.destroy();
-      } catch (err) {
-        LogUtil.warn(TAG, 'destroy session failed: ' + JSON.stringify(err));
-      }
-      this.session = undefined;
-      this.launchAbilitySet = false;
-      // 会话没了，封面也释放；元数据签名清空，下次重建时会重投
-      this.lastMetaSig = '';
-      this.coverKey = '';
-      this.coverPendingKey = '';
-      const pmOld: image.PixelMap | undefined = this.coverPixel;
-      this.coverPixel = undefined;
-      if (pmOld !== undefined) {
-        try {
-          await pmOld.release();
-        } catch (ePm) {
-        }
+        await pmOld.release();
+      } catch (ePm) {
       }
     }
   }
@@ -1877,6 +1912,11 @@ export class MediaSessionAdapter extends BaseAdapter {
   }
 
   stop(): void {
+    // fix(session-race v1, 2026-12-25): 原 stop() 漏清 dlReaperTimer（3s setInterval 常驻）。
+    if (this.dlReaperTimer !== -1) {
+      clearInterval(this.dlReaperTimer);
+      this.dlReaperTimer = -1;
+    }
     if (this.tcpServer !== undefined) {
       this.tcpServer.close();
       this.tcpServer = undefined;

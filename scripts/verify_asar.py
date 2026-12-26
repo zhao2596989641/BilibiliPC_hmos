@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""verify_asar.py — 校验 resfile 里的上游 app.asar 与 manifest 一致（只读）。
+"""verify_asar.py — 校验 resfile 里的 app.asar 与 manifest 一致（只读）。
 
-用法：python3 scripts/verify_asar.py [--manifest vendor/asar/v1.21.2-1/manifest.json]
+用法：python3 scripts/verify_asar.py [--manifest vendor/asar/v1.21.2-1/manifest.json] [--baseline]
+  - 默认对照 manifest 的 local_build.result（打补丁后的当前构建）；没有 local_build.result 时退回 m['asar']。
+  - --baseline 对照上游 pristine（m['asar']，需要一份未打补丁的 asar）。
 退出码：0 通过；1 不一致；2 解析失败。
 """
 import argparse, hashlib, json, os, struct, sys
@@ -17,10 +19,14 @@ def sha256_file(path):
     return h.hexdigest()
 
 def parse_asar(path):
+    """asar: [0:4]=4, [4:8]=header_buf_len, [8:12]=payload, [12:16]=json_len, [16:16+json_len]=JSON, pad 到 4 对齐, data。
+    数据区起点 = 8 + header_buf_len（= 16 + json_len + pad）；fix(tools t-h1, 2026-12-25): 原来写 16+json_len，少算对齐。"""
     raw = open(path, 'rb').read()
-    header_size = struct.unpack('<I', raw[12:16])[0]
-    header = json.loads(raw[16:16 + header_size].decode('utf-8'))
-    return raw, header, 16 + header_size
+    header_buf_len = struct.unpack('<I', raw[4:8])[0]
+    json_len = struct.unpack('<I', raw[12:16])[0]
+    header = json.loads(raw[16:16 + json_len].decode('utf-8'))
+    data_start = 8 + header_buf_len
+    return raw, header, data_start
 
 def count_files(node):
     n = 0
@@ -40,17 +46,25 @@ def lookup(header, inner):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--manifest', default=os.path.join(ROOT, 'vendor/asar/v1.21.2-1/manifest.json'))
+    ap.add_argument('--baseline', action='store_true', help='对照上游 pristine（m["asar"]）而不是 local_build.result')
     args = ap.parse_args()
     m = json.load(open(args.manifest, encoding='utf-8'))
+    if args.baseline or not m.get('local_build', {}).get('result'):
+        expect = m['asar']
+        base_name = 'upstream(pristine)'
+    else:
+        expect = m['local_build']['result']
+        base_name = 'local_build.result'
     res = os.path.join(ROOT, 'web_engine/src/main/resources/resfile/resources')
-    asar = os.path.join(ROOT, m['asar']['path'])
+    asar = os.path.join(ROOT, expect['path'])
     ok = True
     size = os.path.getsize(asar)
     sha = sha256_file(asar)
     print('asar:', asar)
-    print('  size  :', size, 'OK' if size == m['asar']['size'] else 'MISMATCH expected %d' % m['asar']['size'])
-    print('  sha256:', sha, 'OK' if sha == m['asar']['sha256'] else 'MISMATCH expected %s' % m['asar']['sha256'])
-    ok = ok and size == m['asar']['size'] and sha == m['asar']['sha256']
+    print('  base  :', base_name)
+    print('  size  :', size, 'OK' if size == expect['size'] else 'MISMATCH expected %d' % expect['size'])
+    print('  sha256:', sha, 'OK' if sha == expect['sha256'] else 'MISMATCH expected %s' % expect['sha256'])
+    ok = ok and size == expect['size'] and sha == expect['sha256']
     try:
         raw, header, data_start = parse_asar(asar)
         n = count_files(header)

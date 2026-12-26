@@ -22,7 +22,9 @@ import sys
 TS_RE = re.compile(r'^(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)\.(\d{3})')
 MARKERS = [
     ('appspawn', re.compile(r'appspawn_isolate')),
-    ('onAcceptWant', re.compile(r'WebAbilityStage#onAcceptWant')),
+    # fix(perf-report, 2026-12-25): r29 O1 把 LogDecorator 的方法日志关了（WebAbilityStage#onAcceptWant 不再输出），
+    # 改用 WebAbilityStage 的显式日志 `[ohoswindow] in WebAbilityStage onAcceptWant, want is ...`。
+    ('onAcceptWant', re.compile(r'WebAbilityStage onAcceptWant')),
     ('onCreate', re.compile(r'WebAbility --> \[ohoswindow\] in WebAbility onCreate')),
     ('stageCreate', re.compile(r'in WebAbility onWindowStageCreate')),
     ('mainJS', re.compile(r'\[bpc-main\] startup systemTheme')),
@@ -44,6 +46,11 @@ NOISE_PATTERNS = [
     ('FeatureManager', r'FeatureManager get config failed'),
     ('fs.Stats DEP0180', r'DEP0180'),
 ]
+# fix(perf-report, 2026-12-25): r29/r30 之后以下噪音「预期为 0」——0 表示已修（不是没采到）：
+#   setDecorButtonStyle failed / OnSetDecorButtonStyle：r30 主窗 margin 改 ≤22（401 根因）后不再出现
+#   LogMethodCall：r29 O1 关了装饰器日志
+#   probe miniMode：r29 O3 降频后应大幅减少（不是 0）
+NOISE_EXPECT_ZERO = ('setDecorButtonStyle failed', 'OnSetDecorButtonStyle', 'LogMethodCall')
 
 
 def parse_ts(line):
@@ -79,7 +86,8 @@ def analyze(path):
                 marks['mb-t-tailms'] = int(mt.group(1))
     # 启动序列只取前面那一段：以首个 appspawn 为基准
     base_t = marks.get('appspawn')
-    out = {'file': path, 'marks': {}, 'deltas': {}}
+    launches = sum(1 for ln in lines if 'appspawn_isolate' in ln)
+    out = {'file': path, 'marks': {}, 'deltas': {}, 'launches': launches}
     for name, _ in MARKERS:
         if name in marks:
             out['marks'][name] = '%02d-%02d %02d:%02d:%02d.%03d' % marks[name]
@@ -118,7 +126,10 @@ def main():
                 print('  %-14s +%7.3fs   %s' % (name, r['deltas'][name], r['marks'][name]))
         if 'mb_t_tailms' in r:
             print('  mb-t tailms    %d ms' % r['mb_t_tailms'])
-        print('  noise:', ', '.join('%s=%d' % (k, v) for k, v in r['noise'].items() if v))
+        if r.get('launches', 1) > 1:
+            print('  [warn] 日志里有 %d 次 appspawn（多启动）：marks 只取首次出现，分段可能混' % r['launches'])
+        print('  noise:', ', '.join('%s=%d%s' % (k, v, '(预期0)' if k in NOISE_EXPECT_ZERO else '')
+                                   for k, v in r['noise'].items() if v))
         if r['mb_t_lines']:
             print('  [mb-t] lines:')
             for ln in r['mb_t_lines'][:8]:

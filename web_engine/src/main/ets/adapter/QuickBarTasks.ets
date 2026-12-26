@@ -86,6 +86,22 @@ export class QuickBarTasks {
     }
   }
 
+  // fix(quickbar-coldstart v1, 2026-12-25): 冷启动时 EntryAbility.onCreate → handleAction 发生在
+  // WebAbilityStage.runTaskAsync 的 setTimeout(0)（appInit/Inject 初始化）之前 → Inject.get 抛
+  // 「No matching bindings」被吞、动作直接丢。这里把动作暂存，等 MediaSessionAdapter.start()
+  // 之后由 WebAbility.onWindowStageCreate 调 flushPending() 补执行。
+  private static pendingAction: string = '';
+
+  static flushPending(): void {
+    if (QuickBarTasks.pendingAction.length === 0) {
+      return;
+    }
+    const a: string = QuickBarTasks.pendingAction;
+    QuickBarTasks.pendingAction = '';
+    LogUtil.info(TAG, 'flush pending action: ' + a);
+    QuickBarTasks.handleAction(a);
+  }
+
   // EntryAbility 收到 qbAction 后转到这里
   static handleAction(action: string): void {
     LogUtil.info(TAG, 'action received: ' + action);
@@ -93,7 +109,9 @@ export class QuickBarTasks {
     try {
       msa = Inject.get(MediaSessionAdapter);
     } catch (e) {
-      LogUtil.warn(TAG, 'adapter unavailable: ' + JSON.stringify(e));
+      LogUtil.warn(TAG, 'adapter unavailable (defer): ' + JSON.stringify(e));
+      QuickBarTasks.pendingAction = action;
+      return;
     }
     if (action === QB_ACTION_TOGGLE_PLAY) {
       if (msa !== undefined) {

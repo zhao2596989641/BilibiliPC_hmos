@@ -54,15 +54,25 @@ export class WebAppAdapter extends BaseAdapter {
     const uiContext = getContext(this) as common.UIAbilityContext;
     const kvStore: KVStoreInterface | undefined = await kvManager.getKVStore('webapp');
 
+    let bundleName: string = '';
     try {
       let data = bundleManager.getBundleInfoForSelfSync(this.bundleFlags);
       let moduleInfo = data?.hapModulesInfo[0];
       this.moduleName = moduleInfo.name;
+      // fix(bundle-name v1, 2026-12-25): 原来硬编码 CPF 原包名 com.huawei.ohos_chromium（不存在的包），
+      // 钉出的快捷方式 want 指向不到本应用；改成取当前包名（data.name）。
+      bundleName = data?.name ?? '';
     } catch (exception) {
       LogUtil.error(TAG, 'getBundleInfoForSelfSync failed. Cause: ' + JSON.stringify(exception));
     }
+    if (bundleName.length === 0) {
+      try {
+        bundleName = uiContext.abilityInfo.bundleName;
+      } catch (eBn) {
+      }
+    }
     const want: Want = {
-      bundleName: "com.huawei.ohos_chromium",
+      bundleName: bundleName,
       moduleName: this.moduleName,
       abilityName: "EntryAbility",
       parameters: {

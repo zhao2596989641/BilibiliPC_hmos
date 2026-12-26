@@ -1,0 +1,1 @@
+X["on"]("closed", () => {this["configService"]["playingWinStatusChange$"]["next"]();const __gpv = this["configService"]["liveRoomGpView"];try {;if (__gpv) {__gpv["webContents"]["close"]();} } catch (Z) {}try {;if (__gpv) {__gpv["webContents"]["destroy"]();} } catch (a0) {}this["configService"]["liveRoomGpView"] = null;})

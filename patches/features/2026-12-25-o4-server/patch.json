@@ -2,5 +2,5 @@
   "inner": "index.js",
   "old": "old.txt",
   "new": "new.txt",
-  "desc": "perf(o4, 2026-12-25): 本地静态服务器（https 3031）—— /assets/* 加 Cache-Control immutable、其余 no-cache；ETag=size + 304；去掉每请求 log；fs.stat/readFile 异步读（10MB core.js 不再同步阻塞主进程）；Content-Length 正确"
+  "desc": "perf(o4 v2, 2026-12-25; r30 修正): 本地静态服务器——ETag=size+构建号（asar size+mtime）；HTML no-store；immutable 仅限 basename 带 .<8hex>. 的 /assets；无 hash 的 /assets no-cache；If-None-Match 兼容 W/ 与逗号列表；isFile 兼容；stat 非 ENOENT 回 500；首次 /index.html 与首个 /assets/ 各打一条 log（perf-report marker）；fs.stat/readFile 异步"
 }

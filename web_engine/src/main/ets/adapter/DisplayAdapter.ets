@@ -35,6 +35,10 @@ export class DisplayAdapter extends BaseAdapter {
   private statusBarHeight: number = 0;
   private isAvailableAreaMonitor: boolean = false;
   private deviceInfoAdapter: DeviceInfoAdapter;
+  // fix(display-off v1, 2026-12-25): 保存每个 display 的 availableAreaChange 回调（原 off 传的是新建的箭头函数，
+  // 引用不同永远摘不掉 → 多屏热插拔累积监听）。
+  private availableAreaHandlers: Map<number, (rect: display.Rect) => void> =
+    new Map<number, (rect: display.Rect) => void>();
   private static invalidDisplay: CompleteDisplay = {
     id: -1,
     baseDisplay: undefined,
@@ -215,9 +219,11 @@ export class DisplayAdapter extends BaseAdapter {
       // to register and unregister monitoring as the screens increase or decrease.
       if (this.isAvailableAreaMonitor) {
         let addDisplay = display.getDisplayByIdSync(data);
-        addDisplay.on('availableAreaChange', (rect: display.Rect) => {
+        const handler: (rect: display.Rect) => void = (rect: display.Rect) => {
           this.onAvailableAreaChangeCallback(rect, addDisplay.id);
-        });
+        };
+        this.availableAreaHandlers.set(data, handler);
+        addDisplay.on('availableAreaChange', handler);
       }
     } catch (exception) {
       LogUtil.error(DisplayAdapter.TAG, 'Add event callback fail. Code: ' + JSON.stringify(exception));
@@ -234,9 +240,13 @@ export class DisplayAdapter extends BaseAdapter {
 
       if (this.isAvailableAreaMonitor) {
         let removeDisplay = display.getDisplayByIdSync(data);
-        removeDisplay.off('availableAreaChange', (rect: display.Rect) => {
-          this.onAvailableAreaChangeCallback(rect, removeDisplay.id);
-        });
+        const handler: ((rect: display.Rect) => void) | undefined = this.availableAreaHandlers.get(data);
+        if (handler !== undefined) {
+          removeDisplay.off('availableAreaChange', handler);
+          this.availableAreaHandlers.delete(data);
+        } else {
+          removeDisplay.off('availableAreaChange');
+        }
       }
     } catch (exception) {
       LogUtil.error(DisplayAdapter.TAG, 'remove event callback fail. Code: ' + JSON.stringify(exception));

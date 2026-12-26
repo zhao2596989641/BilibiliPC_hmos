@@ -122,9 +122,15 @@ class KVManager {
       return;
     }
     try {
+      // fix(bundle-name v1, 2026-12-25): 原硬编码 CPF 原包名 com.huawei.ohos_chromium；改取当前 UIAbility 的包名。
+      let bundleName: string = '';
+      try {
+        bundleName = ctx.abilityInfo.bundleName;
+      } catch (eBundle) {
+      }
       const kvManagerConfig: distributedKVStore.KVManagerConfig = {
         context: ctx,
-        bundleName: "com.huawei.ohos_chromium"
+        bundleName: bundleName
       };
       this.kvManager = distributedKVStore.createKVManager(kvManagerConfig);
       if (this.kvManager == undefined) {

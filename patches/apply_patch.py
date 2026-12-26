@@ -67,6 +67,9 @@ def main():
         c = text.count(old)
         if c != 1:
             print('ERROR: anchor count=%d (need 1) in %s' % (c, inner))
+            if c == 0 and old in new:
+                print('  hint: 该补丁 old 是 new 的子串（old⊂new）：若 asar 里已套过旧版 new，'
+                      '直接改 new 会 anchor=0 —— 先确认 patch 版本/回滚旧 new 再重放。')
             return 1
         new_data = text.replace(old, new, 1).encode('utf-8')
     ordered = pa.collect_files(header)
@@ -94,13 +97,20 @@ def main():
         os.remove(tmp)
         print('verify failed, asar untouched')
         return 1
-    bak = asar + '.bak-' + hashlib.md5(raw).hexdigest()[:8]
+    # fix(apply-patch v2, 2026-12-25): 备份默认写到 /tmp/bpc-backups（可用环境变量 BPC_BACKUP_DIR 改），
+    # 不再落在 resfile/resources/ 里（忘移就会把 79MB 的 .bak 打进 HAP）。
+    bak_dir = os.environ.get('BPC_BACKUP_DIR', '/tmp/bpc-backups')
+    try:
+        os.makedirs(bak_dir, exist_ok=True)
+    except Exception:
+        bak_dir = os.path.dirname(asar)
+    bak = os.path.join(bak_dir, os.path.basename(asar) + '.bak-' + hashlib.md5(raw).hexdigest()[:8])
     if not os.path.exists(bak):
         shutil.copy2(asar, bak)
     os.replace(tmp, asar)
     print('applied %s -> %s' % (inner, asar))
     print('  new md5=%s sha256=%s size=%d' % (hashlib.md5(new_raw).hexdigest(), hashlib.sha256(new_raw).hexdigest(), len(new_raw)))
-    print('  backup=%s  ← 务必移出 resfile！' % bak)
+    print('  backup=%s' % bak)
     return 0
 
 

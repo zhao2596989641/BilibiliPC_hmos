@@ -1,0 +1,1 @@
+F["app"]["on"]("before-quit", O => {const Dg = f;try { if (global.__bpcPrewarmTimer) { clearTimeout(global.__bpcPrewarmTimer); global.__bpcPrewarmTimer = null; } } catch (ePt) {} if (this["isAppOnQuitting"]) {O["preventDefault"]();return;}this["isAppOnQuitting"] = !![];

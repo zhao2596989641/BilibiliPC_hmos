@@ -154,7 +154,10 @@ if [ -s "$OUT/hilog-full.txt" ]; then
     "$OUT/hilog-full.txt" >"$OUT/hilog-app.txt" 2>/dev/null || true
 
   # 渲染子进程（解码器 / GPU / chromium）—— 卡顿排查的关键证据在这里
-  grep -a "os_electron:Native_libadapter" \
+  # fix(gather-logs v5, 2026-12-25): 进程名匹配要同时兼容旧仓 `os_electron:Native_libadapter*` 与当前
+  #   包名 `com...iPC/chromium`（本工程 bundle=com.lyldeer.bilibiliPC；实测最新日志 chromium 行 694、
+  #   os_electron 行 0 → 旧过滤下 hilog-render.txt 恒为空）。
+  grep -aE "os_electron:Native_libadapter|/chromium( |:)" \
     "$OUT/hilog-full.txt" >"$OUT/hilog-render.txt" 2>/dev/null || true
   if [ -s "$OUT/hilog-render.txt" ]; then
     grep -a " E " "$OUT/hilog-render.txt" >"$OUT/hilog-render-err.txt" 2>/dev/null || true
@@ -179,7 +182,7 @@ if [ -s "$OUT/hilog-full.txt" ]; then
       fi
     fi
   else
-    echo "   [warn] 没抓到渲染子进程日志（os_electron:Native_libadapter*）："
+    echo "   [warn] 没抓到渲染子进程日志（os_electron:Native_libadapter* / …iPC/chromium）："
     echo "          可能这段窗口里没开播放窗，或 hilog 缓冲已被冲掉"
   fi
 fi

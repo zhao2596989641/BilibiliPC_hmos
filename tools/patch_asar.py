@@ -204,10 +204,16 @@ def main():
         return
 
     # 备份 + 原子替换
-    bak = f"{asar_path}.bak-{orig_md5[:8]}"
+    # fix(patch-asar v2, 2026-12-25): 备份默认写到 /tmp/bpc-backups（BPC_BACKUP_DIR 可改），不落 resfile。
+    import shutil
+    bak_dir = os.environ.get('BPC_BACKUP_DIR', '/tmp/bpc-backups')
+    try:
+        os.makedirs(bak_dir, exist_ok=True)
+    except Exception:
+        bak_dir = os.path.dirname(os.path.abspath(asar_path))
+    bak = os.path.join(bak_dir, os.path.basename(asar_path) + f".bak-{orig_md5[:8]}")
     if not os.path.exists(bak):
-        import shutil  # hmdfs 不支持硬链接，用 copy2
-        shutil.copy2(asar_path, bak)
+        shutil.copy2(asar_path, bak)  # hmdfs 不支持硬链接，用 copy2
         print(f"[4/4] 备份: {bak}")
     else:
         print(f"[4/4] 备份已存在: {bak}")

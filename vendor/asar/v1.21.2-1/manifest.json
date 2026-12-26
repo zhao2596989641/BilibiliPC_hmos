@@ -55,40 +55,55 @@
     "upstream_sha256": "33e69726ef2b09bab6464ffd6183b2eb1b7544f383eb63f6b1bab43c04d1177a",
     "upstream_md5": "d044af22a1b557de8e3bece70bf0343f",
     "patches": [
-      "patches/fixes/2026-12-23-window-replace-reload (fix(window-replace v1): main/app.js replaceWindowUrl 同 URL 改 reload())",
-      "patches/features/2026-12-23-is-ohos-inject (feat(is-ohos v1): index.js app/getInitInfo IS_OHOS:!0 / platform:\"ohos\")",
-      "patches/features/2026-12-23-media-bridge (feat(media-bridge v7 + splashReady/计时 + decor-theme + hide-pause + splash 260ms + unread-notify + syswinbtn v2 + adblock v4 + share-card pageTick): main/assets/bili-preload.js 末尾追加 73,826 B；v4 wid 未解析保持 0；watchSplashReady 延后 260ms；preload end 计时；theme-decor 上报；window/willClose → video.pause；checkUnread 标题 (n) → POST /notify；injectWinBtnHideCss 隐藏网页三键（visibility:hidden，保留占位与分隔线）；reportMiniMode 读 .app_player class（screen_mini / app_player--deactive）→ /probe?event=miniMode&mini&v&wid；startAdblock v4 首页/搜索(iframe)/播放页广告屏蔽（attachDoc 等 DOMContentLoaded + 1s 重试；player scanPlayer 隐藏 .ad-area 与相关推荐卡广告；:has() CSS + MutationObserver + 5s 自愈）；share-card pageTick（classifyUrl/fullscreenImage/winGeom → POST /share/page，变化即报 + 5s 心跳 + pagehide gone）)",
-      "patches/features/2026-12-23-sendkey (feat(sendkey v1 + bpc/log + systemTheme + main-system-theme v4 + backgroundThrottling + quit-by-close): index.js 末尾追加 window/sendKey + bpc/windowId + bpc/log + bpc/systemTheme + bpc/systemThemeChanged；main-system-theme v4；browser-window-created → setBackgroundThrottling(false)；主窗 prependListener('close') 读 getIsQuitByCloseMain 为真则 app.quit())",
-      "patches/features/2026-12-23-theme (feat(theme-system v3 + __bpcThemeState + hide-web-splash CSS): main/assets/bili-preload.js 最前 prepend 19,561 B；壳层 .bpc-system-theme.json 优先/轮询/广播；app/getTheme 首帧解析；setTheme 持久化；preload start 计时；暴露主窗/播放窗生效主题；注入 #bili-splash{display:none!important} 隐藏网页开屏大 logo)",
-      "patches/fixes/2026-12-24-tray-menu (feat(tray-menu v1): main/app.js 托盘菜单 4 项 → 旧壳 12 项 + 退出应用（播放/暂停、小窗、静音、首页、动态、历史记录、稍后再看、个人主页、设置、官网、退出）)",
-      "patches/fixes/2026-12-24-tray-nav (feat(tray-nav v1): render/assets/index.458ec876.js goToPage 增 MinePage→MineHistory / MineWatchLaterPage→MineWatchLater / MineFavoritePage→MineFavorite / MessagePage→Message)",
-      "patches/fixes/2026-12-24-close-owner (fix(close-owner v3): main/app.js 非主窗 close 先 setFullScreen(false) + 0ms 补发 window/leaveFullScreen/fullScreenChange + 1200ms close-watchdog，治 CPF 不回发 leave-full-screen 导致全屏关窗挂死)",
-      "patches/fixes/2026-12-24-download-notify (feat(download-notify v2): main/app.js emitDownloadProgressChange 追加 POST /download/progress（端口 env/两处 bridge_port.txt/23333；500ms 节流、终态绕过；keep-alive Agent）)",
-      "patches/fixes/2026-12-24-live-show (fix(live-show v1): main/app.js createOrFocusLiveRoomWindow 建窗后立即 show/showInactive)",
-      "patches/fixes/2026-12-24-player-show (fix(player-show v1): main/app.js createOrFocusPlayerWindow 冷创建立即 show 替代 ready-to-show 等待)"
+      "patches/fixes/2026-12-23-window-replace-reload (fix(window-replace v1): replaceWindowUrl 同 URL 改 webContents.reload())",
+      "patches/features/2026-12-23-is-ohos-inject (feat(is-ohos v1): app/getInitInfo 兜底补 IS_OHOS:!0 / platform:\"ohos\"（IS_LINUX:!1），激活上游 OHOS 分支)",
+      "patches/features/2026-12-23-media-bridge (feat(media-bridge v4): preload 末尾追加 AVSession 媒体桥（状态上报带系统窗口 id wid + Electron id eid / 命令长轮询 / 诊断探针；wid 未解析保持 0 并重查）)",
+      "patches/features/2026-12-23-sendkey (feat(sendkey v1 + windowId v3): index.js 末尾注册 window/sendKey（注入 [ / ] 键）与 bpc/windowId（返回 {eid, wid=BW.getWindowId() 系统窗口 id}）)",
+      "patches/features/2026-12-23-theme (feat(theme-system v3): preload 前置主题桥（系统色优先读壳层落盘的 .bpc-system-theme.json，缺失回退 nativeTheme/matchMedia；app/getTheme 首帧解析；setTheme 持久化+即时上色；系统色变化轮询 → bpc/systemThemeChanged 广播）)",
+      "patches/fixes/2026-12-24-tray-menu (feat(tray-menu v1, 2026-12-24): 托盘菜单从上游 4 项恢复为旧壳 12 项 + 退出应用（播放/暂停、小窗、静音、首页、动态、历史、稍后再看、个人主页、设置、官网、退出）)",
+      "patches/fixes/2026-12-24-tray-nav (feat(tray-nav v1, 2026-12-24): goToPage 增 MinePage→MineHistory / MineWatchLaterPage→MineWatchLater / MineFavoritePage→MineFavorite / MessagePage→Message（供托盘菜单导航）)",
+      "patches/fixes/2026-12-24-close-owner (fix(close-owner v3, 2026-12-24): 非主窗 close 时先退全屏并 0ms 补发 window/leaveFullScreen + fullScreenChange（CPF setFullScreen(false) 不回发原生事件），并加 1200ms close-watchdog（isVisible 判据）防全屏关窗挂死)",
+      "patches/fixes/2026-12-24-download-notify (feat(download-notify v2, 2026-12-24): emitDownloadProgressChange 追加 POST /download/progress 给 ArkTS（端口按分身 bridge_port.txt 发现；500ms/任务节流，终态绕过节流）)",
+      "patches/fixes/2026-12-24-live-show (fix(live-show v1, 2026-12-24): 直播窗创建后立即 show/showInactive（CPF v40 的 ArkTS 窗口延迟到 show() 才创建；上游直播窗 show:false 且靠 ready-to-show→show，无 ArkTS 窗口/表面时 ready-to-show 不触发 → 首次点击不出窗口，需再点一次 V.show() 才出现）)",
+      "patches/fixes/2026-12-24-player-show (fix(player-show v1, 2026-12-24): 播放窗冷创建（无预热窗可复用）时立即 show()，不等 ready-to-show（CPF v40 下无 ArkTS 窗口时 ready-to-show 不触发会死锁）)",
+      "patches/features/2026-12-25-node-compile-cache (perf(e6, 2026-12-25): Node V8 compile cache（主进程 JS 装载加速，bug 对话方案）)",
+      "patches/fixes/2026-12-25-fs-exit (fix(fs-exit, 2026-12-25): handleSetFullScreen 留痕 + 退全屏三级复验（700/1500/2600ms：重发 setFullScreen(false) → unmaximize+setFullScreen(false) → getNormalBounds+setBounds+setFullScreen(false)）——移植老壳 11-28/12-05 的 fs-exit 方案)",
+      "patches/fixes/2026-12-25-win-shortcut (feat(ctrl-w, 2026-12-25): 非主窗（播放窗/直播窗等）注入 Ctrl+W/Cmd+W 关闭（before-input-event → win.close() → 既有 willClose/forceClose 流程）；OHOS 去掉了菜单加速键所以默认没这个快捷键)",
+      "patches/fixes/2026-12-25-e7-prewarm (perf(e7, 2026-12-25): 主窗 ready 后原立即创建预热播放窗（player.html + 10MB core.js 同步读）与首页加载抢主线程/带宽 → 延后 1200ms（日志：Main window ready → splashReady 0.62~0.80s）)",
+      "patches/fixes/2026-12-26-e7-prewarm-clear (fix(e7 v2, 2026-12-26): before-quit 时清掉 E7 的 1200ms 预热窗 timer（global.__bpcPrewarmTimer）；e7-prewarm 新版还加了 playerWindow/isAppQuited/isAppSlept 守卫)",
+      "patches/fixes/2026-12-25-o5-bilihelper (perf(o5, 2026-12-25): OHOS 上 fork bili-helper.js 会 spawn /data/storage/el1/bundle/libs/arm64/electron ENOENT（日志实证）→ OHOS 跳过 fork；其它平台加 error 监听防未捕获异常)",
+      "patches/fixes/2026-12-25-o5-applog (perf(o5, 2026-12-25): watchAppLogFile 在 OHOS 会 spawn /bin/tail（设备无此工具）→ OHOS 直接跳过（功能在 OHOS 本就不工作）)",
+      "patches/fixes/2026-12-25-d2-gp-create (perf(d2, 2026-12-25): 直播窗 gamepad view 延后创建——原来建窗同时就 createGamepadView(liveRoom)+addBrowserView，多起一个 renderer 拉 tracker.html 与直播页加载重叠；改为 did-finish-load 后再建（见 live-show new.txt）)",
+      "patches/fixes/2026-12-25-d2-gp-center (perf(d2): registerLiveRoomWindowEvents 里 4 处 centerBrowserView(X, Y)（Y=liveRoomGpView，延后创建后可能为 null）→ 动态读 configService.liveRoomGpView 并判空)",
+      "patches/fixes/2026-12-25-d2-gp-updateviews (perf(d2): updateViews 的 rescaleView 加 null 守卫（liveRoomGpView 延后创建期间为 null）)",
+      "patches/fixes/2026-12-25-d2-gp-pos (perf(d2): getGamepadPagePos 里 aa/ab（gp view）getBounds 加空安全)",
+      "patches/fixes/2026-12-25-d2-gp-show (perf(d2): showGpView case 对 liveRoomGpView/universalGpView 判空再 centerBrowserView)",
+      "patches/fixes/2026-12-26-d2-gp-hide (fix(d2 v2, 2026-12-26): handleGamepadAction 的 hideGpView 旧分支对 aY/aZ（liveRoomGpView/universalGpView，延后创建后可能为 null）判空再 centerBrowserView（对齐 showGpView）)",
+      "patches/fixes/2026-12-26-d2-gp-closed (fix(d2 v2, 2026-12-26): registerLiveRoomWindowEvents 的 closed 处理器——Y（注册时解构的 liveRoomGpView，恒 null）改为运行时读 configService.liveRoomGpView 再 close/destroy（gp view 延后创建后闭包不回填，原两句永远 TypeError 被吞）)",
+      "patches/features/2026-12-25-o4-server (perf(o4, 2026-12-25): 本地静态服务器（https 3031）—— /assets/* 加 Cache-Control immutable、其余 no-cache；ETag=size + 304；去掉每请求 log；fs.stat/readFile 异步读（10MB core.js 不再同步阻塞主进程）；Content-Length 正确)"
     ],
     "result": {
       "path": "web_engine/src/main/resources/resfile/resources/app.asar",
-      "size": 79193840,
-      "sha256": "bac6fb892d4f13d85f70c7927149e0b72d190a9dc079a017923ebe3770dfeb07",
-      "md5": "553617abcceeab70685414f4eb2451b1",
+      "size": 79196277,
+      "sha256": "72e3b67be3e305d46c10ef39f8de7130549b13220f4ebf59c11b6b4210fd7ee5",
+      "md5": "5f70071dbef4631e1c4159c975492064",
       "files_changed_vs_upstream": [
         {
           "file": "index.js",
-          "size": 3144175,
-          "delta": 8260,
-          "note": "is-ohos + sendkey + windowId + bpc/log + systemTheme×2 + main-system-theme v4 + backgroundThrottling + quit-by-close + r28 E6 prepend compile cache + r29 O4 静态服务器缓存/异步"
+          "size": 3146189,
+          "delta": 11805,
+          "note": "is-ohos + sendkey + windowId + bpc/log + systemTheme×2 + main-system-theme v4 + backgroundThrottling + quit-by-close + r28 E6 prepend compile cache + r29 O4 静态服务器缓存/异步 + r30 E6 strict/status 修正 + O4 v2（ETag 构建号/no-store/immutable 仅 hash）"
         },
         {
           "file": "main/app.js",
-          "size": 970372,
-          "delta": 3693,
-          "note": "tray-menu（去退出、tray-mute v3）+ tray-nav + close-owner v3 + download-notify v2 + live-show v2（show 后 400ms loadURL + did-fail-load 重试/日志）+ player-show v1 + live-show v2 (250ms/retry/watchdog/did-start-loading/dom-ready) + player-show 实际生效 + r28 handleSetFullScreen 三级复验 + Ctrl+W before-input-event + r29 E7 预热窗延后/O5 bili-helper+watchAppLog 跳过/D2 gamepad 延后+空安全"
+          "size": 970795,
+          "delta": 11448,
+          "note": "tray-menu（去退出、tray-mute v3）+ tray-nav + close-owner v3 + download-notify v2 + live-show v2（show 后 400ms loadURL + did-fail-load 重试/日志）+ player-show v1 + live-show v2 (250ms/retry/watchdog/did-start-loading/dom-ready) + player-show 实际生效 + r28 handleSetFullScreen 三级复验 + Ctrl+W before-input-event + r29 E7 预热窗延后/O5 bili-helper+watchAppLog 跳过/D2 gamepad 延后+空安全 + r30 E7 守卫/timer 清理、D2 closed/hide 判空"
         },
         {
           "file": "main/assets/bili-preload.js",
           "size": 138591,
-          "delta": 95274,
+          "delta": 103237,
           "note": "theme 19,561 B（含 hide-web-splash CSS）+ media-bridge 73,826 B（含 unread-notify / syswinbtn v2 / adblock v4 / share-card pageTick / splash 260ms / theme-decor / hide-pause / 计时） + quickbar nav: 分支 + forceClose gone + goneSent 重新武装 + perf-e0 删 bridgePortInfo sendSync + [mb-t] 打点 + live-load v1 [perf] 打点 + r28 fsx/fullscreenchange + perf 修正 + r29 O3 降频/splashReady 100ms"
         },
         {
@@ -99,6 +114,34 @@
         }
       ]
     },
-    "note": "2026-12-25 19:49 build r29（Phase 4 收尾批）：O1 LogDecorator(METHOD_LOG_ENABLED=false+safeStringify)；O2 decor timer 1000/500ms + setDecorButtonStyle 401 失败记忆；O3 preload 降频（_ctrlBind 不清 sig、无 .app_player 5s 重找、checkUnread 2s、diagnoseNow 60s、DEEP_WHEN_EMPTY 5s、injectWinBtnHideCss 1500ms）；theme 系统主题文件 stat 签名缓存；E7 预热窗延后 1200ms + watchSplashReady 260→100ms；O4 本地静态服务器（fs.stat/readFile 异步、/assets immutable、no-cache+ETag(size)+304、去每请求日志、Content-Length）；D2 直播窗 gamepad view did-finish-load 后创建 + centerBrowserView/updateViews/getGamepadPagePos/showGpView 空安全；O5 OHOS 跳过 bili-helper fork 与 watchAppLogFile。重放 21 补丁。asar 79,193,840 B / md5 553617ab… / sha256 bac6fb89…；preload 138,591 B；app.js 970,372 B；index.js 3,144,175 B；signed HAP 310,564,078 B（sha256 5d5816f76556ffdb775e0cf8f9bf78561aeccef327cc81e78e627aacff962a5e）；HAP 内 asar md5 一致、无 .bak。r28 包：HAP 310,554,384 B（sha256 323df98d…，asar 6f10d063/79,190,172 B）。r27 包：HAP 310,542,484 B（sha256 39426706…，asar 73c31b77/79,185,343 B）。tray-state v4 包：HAP 310,539,744 B（bc746921…）。E0 包：310,532,852 B（9db595af…）。备份 /tmp/bpc-backups/：app.asar.bak-ebedae32（基线）、bak-6f10d063（r28）、bak-73c31b77（r27）、bak-7fda65b6（r25/r26）、bak-e4536a60、bak-83e8be81、bak-ec5e93c5、bak-2e80f4f9、bak-95ca9223、bak-0a710bd7、bak-20195392、bak-1abce472、bak-fa7e23dd、bak-2a138f7f、bak-ed8cc848、bak-d5aeb2e0、bak-a78792d2、bak-7c86d495、bak-d6c80fe0、bak-6655d44a。"
+    "note": "2026-12-26 build r30（全篇审查高危修复，bug 对话实施）：S-H1 主窗 closeButtonRightMargin 32→22（SDK 6~22 上限）+ clamp + error 日志；P-H1 E6 prepend 首行补 \"use strict\";（原顶层 \"use strict\" 被挤出指令序言）；P-H2 E6 status 判反修正（ENABLED=1/ALREADY_ENABLED=2 才 flush，10s/30s+before-quit）；P-H3 O4 v2：ETag=size+构建号、HTML no-store、immutable 仅限带 hash 的 assets、no-cache 给无 hash、If-None-Match 兼容 W/ 列表、isFile 兼容、首次 index/asset 日志（perf-report marker）、stat 非 ENOENT 回 500；P-H4 D2 closed 动态读 liveRoomGpView + hideGpView 判空；E7 加 playerWindow/isAppQuited/isAppSlept 守卫 + before-quit 清 timer；S-H2 bundleName 三处运行期取值；S-H3 checkPermissions catch return；S-H4 ensureSession 并发去重+代次；S-H5 冷启动快捷方式动作暂存补执行；S-M1 DisplayAdapter off 回调引用；S-M12 stop() 清 dlReaperTimer；T：verify_asar 对齐+对照 local_build.result、gather-logs 渲染进程过滤、perf-report marker/噪音口径、apply_patch/patch_asar 备份移出 resfile + old⊂new hint",
+    "replay_order": [
+      "patches/fixes/2026-12-23-window-replace-reload",
+      "patches/features/2026-12-23-is-ohos-inject",
+      "patches/features/2026-12-23-media-bridge",
+      "patches/features/2026-12-23-sendkey",
+      "patches/features/2026-12-23-theme",
+      "patches/fixes/2026-12-24-tray-menu",
+      "patches/fixes/2026-12-24-tray-nav",
+      "patches/fixes/2026-12-24-close-owner",
+      "patches/fixes/2026-12-24-download-notify",
+      "patches/fixes/2026-12-24-live-show",
+      "patches/fixes/2026-12-24-player-show",
+      "patches/features/2026-12-25-node-compile-cache",
+      "patches/fixes/2026-12-25-fs-exit",
+      "patches/fixes/2026-12-25-win-shortcut",
+      "patches/fixes/2026-12-25-e7-prewarm",
+      "patches/fixes/2026-12-26-e7-prewarm-clear",
+      "patches/fixes/2026-12-25-o5-bilihelper",
+      "patches/fixes/2026-12-25-o5-applog",
+      "patches/fixes/2026-12-25-d2-gp-create",
+      "patches/fixes/2026-12-25-d2-gp-center",
+      "patches/fixes/2026-12-25-d2-gp-updateviews",
+      "patches/fixes/2026-12-25-d2-gp-pos",
+      "patches/fixes/2026-12-25-d2-gp-show",
+      "patches/fixes/2026-12-26-d2-gp-hide",
+      "patches/fixes/2026-12-26-d2-gp-closed",
+      "patches/features/2026-12-25-o4-server"
+    ]
   }
 }

@@ -2,5 +2,5 @@
   "mode": "prepend",
   "inner": "index.js",
   "new": "new.txt",
-  "desc": "perf(e6, 2026-12-25): Node V8 compile cache（主进程 JS 装载加速，bug 对话方案）"
+  "desc": "perf(e6 v2, 2026-12-25; r30 修正): Node V8 compile cache（prepend 到 index.js 最顶）——首行补 \"use strict\";（prepend 后原顶层 \"use strict\" 不再是指令序言）；status 枚举改 ENABLED=1/ALREADY_ENABLED=2 才 flush（原 status===0 判反）；10s/30s + before-quit flush"
 }

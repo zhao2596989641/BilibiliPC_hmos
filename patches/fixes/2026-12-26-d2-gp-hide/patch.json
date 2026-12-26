@@ -1,0 +1,6 @@
+{
+  "inner": "main/app.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(d2 v2, 2026-12-26): handleGamepadAction 的 hideGpView 旧分支对 aY/aZ（liveRoomGpView/universalGpView，延后创建后可能为 null）判空再 centerBrowserView（对齐 showGpView）"
+}

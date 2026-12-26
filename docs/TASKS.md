@@ -123,18 +123,19 @@
 - [x] 方案 v1（share/2026-12-25-perf-plan-v1-lead.md）+ bug 对话审查（...-review-bug.md）+ 回复/v2（...-reply-lead.md）
 - [x] **E0 冷启动空档**：删 preload `bili/bridgePortInfo` sendSync（无 handler，阻塞 5.2~5.7s）；加 `[mb-t]` 打点；`tools/perf-report.py`；HAP 310,532,852 B（asar 7fda65b6）——待主人实测
 - [~] M2 打点：live 窗 did-start-loading/dom-ready + `[perf]` nav/res/video 已做（r27/r28）；player 窗阶段打点（did-finish-load/dom-ready/ready-to-show/点击时刻）未做
-- [ ] O1 LogDecorator perf(p1)（METHOD_LOG_ENABLED=false + safeStringify）
-- [ ] O2 WebAbility decor timer：失败也记 sig（停重试）+ 轮询降频/事件驱动
-- [ ] O3 preload 降频：miniMode 每秒重探（MutationObserver+5s 兜底）、theme 文件先 stat 再读、checkUnread 2s、injectWinBtnHideCss 1s、diagnoseNow 60s、ensureHook 未挂钩 5s（pageTick/report(true)/miniMode/hidePause/goneSent 不动）
-- [ ] O4 本地静态服务器缓存/异步化（P2，~1s）：/assets/* immutable、html no-store 不动、ETag=size+构建号、去每请求 log、异步读
-- [ ] O5 启动期清理：bili-helper fork 跳过、watchAppLog、backgroundThrottling 实测量、gamepad 先确认
+- [x] O1 LogDecorator perf(p1)（METHOD_LOG_ENABLED=false + safeStringify）—— r29 已做；r30 复核后 perf-report 的 onAcceptWant marker 改走显式日志
+- [x] O2 WebAbility decor timer：失败也记 sig（停重试）+ 轮询降频 —— r29 做；r30 补根因：主窗 `decorRightMargin` 32→22（SDK 6~22 上限，401 out of range 的根因）+ clamp
+- [x] O3 preload 降频：miniMode 每秒重探（MutationObserver+5s 兜底）、theme 文件先 stat 再读、checkUnread 2s、injectWinBtnHideCss 1s、diagnoseNow 60s、ensureHook 未挂钩 5s —— r29 已做
+- [x] O4 本地静态服务器缓存/异步化（P2，~1s）：r29 做 → r30 修正为 v2：ETag=size+构建号、HTML no-store、immutable 仅限带 hash 的 assets、无 hash no-cache、If-None-Match 兼容 W//列表、isFile 兼容、首请求日志（perf-report marker）
+- [x] O5 启动期清理：bili-helper fork 跳过、watchAppLog（OHOS）—— r29 已做；backgroundThrottling 仍未实测、gamepad 见 D2
 - [ ] E1 直播页加载打点定位；E2–E5 按测量结果
 - [x] **E0 验证（2026-12-25 12:4x）**：冷启动 6.06/6.19/6.38s（原 10.9~12.3s），tailms 7~9ms，`share/2026-12-25-perf-e0-data-lead.md`
 - [x] **tray-state v4（待验收）**：预载播放页（player.html 无 query）不再算「有播放窗」；onPageReport 诊断快照修复；HAP 310,539,744 B（asar 7fda65b6 不变）
 - [x] **E1 直播加载**：D1（400→250ms + promise 重试 + 看门狗）、`[perf]` nav/res/video 打点与修正、ShareMeta 直播预热延后 2.5s、E6 compile cache 均已完成并随 r28 验收（主人 2026-12-25 19:2x）；D2 gamepad view 延后移到下一行
 - [x] **全屏/退全屏修复 + Ctrl+W**（r28，已验收）：preload fullscreenchange→setFullScreen(false)、handleSetFullScreen 700/1500/2600 三级复验、ArkTS unMaximize 重试/setBounds recover；非主窗 Ctrl/Cmd+W 关闭
 - [x] **build r28（全屏 + Ctrl+W + perf 修正 + E6）**：见 `docs/sessions/2026-12-25-perf.md` §8；HAP 310,554,384 B 待验收
-- [ ] D2 gamepad view 延后（bug §4 空安全清单）；show 时清 fullscreen 状态（待 bug 回复）
+- [x] D2 gamepad view 延后：r29 延后创建 + 6 处空安全；r30 补 `closed` 动态读 liveRoomGpView + `hideGpView` 判空（single 模式 `createLiveRoomViews` 仍 eager，未改）
 - [x] **build r29（Phase 4 收尾）**：O1 LogDecorator、O2 decor timer、O3 preload 降频、E7 预热窗延后+splashReady 100ms、O4 静态服务器、D2 gamepad 延后+空安全、O5 bili-helper/watchAppLog；见 `docs/sessions/2026-12-25-perf.md` §9；HAP 310,564,078 B
-- [ ] 待：bug 对话通篇复核 r29（`share/2026-12-25-perf-phase4-batch2-lead.md` 已写）；E4 flags 黑盒实验（实机）；M2 player 窗单独打点（如有必要）
+- [x] **build r30（全篇审查高危修复，2026-12-25/26）**：S-H1 decor margin、P-H1/P-H2 E6、P-H3 O4 v2、P-H4 D2 closed/hide、E7 守卫+timer 清理、S-H2 bundleName、S-H3 checkPermissions、S-H4 ensureSession、S-H5 QuickBar 冷启动、S-M1 Display off、S-M12 stop 清 timer、T-H1..T-H4 工具；asar 5f70071d/79,196,277 B；HAP 310,564,454 B（sha256 9717531c…）；见 `docs/sessions/2026-12-26-perf-r30.md`、`share/2026-12-26-r30-impl-bug.md`
+- [ ] 待：主人验收 r30 新包（主窗三键配色、冷启动两次看 E6、升级后缓存、直播窗/手柄、Dock 快捷方式冷启动）；E4 flags 黑盒实验（实机）；M2 player 窗单独打点（如有必要）；r31 中危（S-M3 三键双源等）
 

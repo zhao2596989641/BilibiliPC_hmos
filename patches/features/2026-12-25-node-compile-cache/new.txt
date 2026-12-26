@@ -1,7 +1,14 @@
+"use strict";
 /* bili_PC perf(e6): Node V8 compile cache（主进程 JS 装载加速）。
    Electron 40 = Node 24.11.1，有 module.enableCompileCache / flushCompileCache。
    放在根 index.js 最顶端 → 之后 require 的 main/app.js 与 node_modules 走缓存；
-   注意：index.js 自身在本行执行前已被 V8 编译，这一版不覆盖它。 */
+   注意：index.js 自身在本行执行前已被 V8 编译，这一版不覆盖它。
+   fix(e6 v2, 2026-12-25):
+   1) 第一行必须是 "use strict"; —— prepend 后原 index.js 顶层的 "use strict" 被挤出指令序言，
+      整个 3.1MB 入口会退化成宽松模式（原来那句变成普通字符串表达式，无副作用）。
+   2) status 枚举 FAILED=0 / ENABLED=1 / ALREADY_ENABLED=2 / DISABLED=3
+      （module.constants.compileCacheStatus）—— 原来判 status===0 只在失败时注册 flush，
+      成功时永不落盘（OHOS 多为强杀）。改成 1/2 才 flush：10s、30s 各一次 + before-quit。 */
 (function () {
   try {
     var m = require('node:module');
@@ -10,9 +17,14 @@
     try { dir = require('electron').app.getPath('userData') + '/compile-cache'; } catch (e) {}
     if (!dir) { return; }
     var r = m.enableCompileCache(dir);
-    if (r && r.status === 0) {
-      // Node 只在正常退出时落盘；OHOS 上多数是强杀 → 10s 后主动 flush 一次
-      setTimeout(function () { try { if (typeof m.flushCompileCache === 'function') { m.flushCompileCache(); } } catch (e) {} }, 10000);
+    var st = (r && typeof r.status === 'number') ? r.status : -1;
+    var cs = (m.constants && m.constants.compileCacheStatus) || null;
+    var ok = (cs && (st === cs.ENABLED || st === cs.ALREADY_ENABLED)) || st === 1 || st === 2;
+    if (ok) {
+      var flush = function () { try { if (typeof m.flushCompileCache === 'function') { m.flushCompileCache(); } } catch (e) {} };
+      setTimeout(flush, 10000);
+      setTimeout(flush, 30000);
+      try { var app = require('electron').app; if (app && typeof app.on === 'function') { app.on('before-quit', flush); } } catch (e2) {}
     }
   } catch (e) {}
 })();

@@ -1,0 +1,1 @@
+F["app"]["on"]("before-quit", O => {const Dg = f;if (this["isAppOnQuitting"]) {O["preventDefault"]();return;}this["isAppOnQuitting"] = !![];

@@ -1,0 +1,6 @@
+{
+  "inner": "main/app.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(d2 v2, 2026-12-26): registerLiveRoomWindowEvents 的 closed 处理器——Y（注册时解构的 liveRoomGpView，恒 null）改为运行时读 configService.liveRoomGpView 再 close/destroy（gp view 延后创建后闭包不回填，原两句永远 TypeError 被吞）"
+}

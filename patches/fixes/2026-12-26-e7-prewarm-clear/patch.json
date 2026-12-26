@@ -1,0 +1,6 @@
+{
+  "inner": "main/app.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(e7 v2, 2026-12-26): before-quit 时清掉 E7 的 1200ms 预热窗 timer（global.__bpcPrewarmTimer）；e7-prewarm 新版还加了 playerWindow/isAppQuited/isAppSlept 守卫"
+}

@@ -34,7 +34,10 @@ const TAG: string = 'AppWindow';
 @injectable()
 export class AppWindowAdapter extends BaseAdapter {
   private abilityManager: AbilityManager;
-  private bundleName: string = 'com.huawei.ohos_chromium';
+  // fix(bundle-name v1, 2026-12-25): 原来默认值硬编码 CPF 原包名 com.huawei.ohos_chromium（不存在的包），
+  // 只在构造函数的异步 getBundleInfoForSelf 回来后才被覆盖 → 冷启动首批 createWindow 会 startAbility 失败。
+  // 改为构造函数里同步取一次当前包名（getBundleInfoForSelfSync），去掉异步覆盖的竞态。
+  private bundleName: string = '';
   private bundleFlags = bundleManager.BundleFlag.GET_BUNDLE_INFO_WITH_APPLICATION |
                         bundleManager.BundleFlag.GET_BUNDLE_INFO_WITH_METADATA;
   private queryWindowNum: number = 10;                      
@@ -67,14 +70,11 @@ export class AppWindowAdapter extends BaseAdapter {
     this.nodeHandleManager = nodeHandleManager;
 
     try {
-      bundleManager.getBundleInfoForSelf(this.bundleFlags).then((data) => {
-        this.bundleName = data?.name;
-      }).catch((err: BusinessError) => {
-        LogUtil.error(TAG, `getBundleInfoForSelf failed. Cause: ${err.message}`);
-      });
+      const data: bundleManager.BundleInfo = bundleManager.getBundleInfoForSelfSync(this.bundleFlags);
+      this.bundleName = data?.name;
     } catch (err) {
       let message = (err as BusinessError).message;
-      LogUtil.error(TAG, `getBundleInfoForSelf failed.: ${message}`);
+      LogUtil.error(TAG, `getBundleInfoForSelfSync failed.: ${message}`);
     }
   }
 
