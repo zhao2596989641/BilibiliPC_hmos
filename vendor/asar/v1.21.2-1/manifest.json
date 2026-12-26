@@ -88,9 +88,9 @@
     ],
     "result": {
       "path": "web_engine/src/main/resources/resfile/resources/app.asar",
-      "size": 79200643,
-      "sha256": "bf431aca00c17a27506f95b2012988ba22b1b799242523453e8f133d69c9e831",
-      "md5": "08042bb33296c771f5ca15c2405edde5",
+      "size": 79202360,
+      "sha256": "b2d1d9d7cb07ba902eee1deb8ba87da1b7085b48610a1f6e000b5a185fce2384",
+      "md5": "5c1759d5130bf514e2dd7f0fc7e32edd",
       "files_changed_vs_upstream": [
         {
           "file": "index.js",
@@ -106,9 +106,9 @@
         },
         {
           "file": "main/assets/bili-preload.js",
-          "size": 141512,
-          "delta": 106158,
-          "note": "theme 19,561 B（含 hide-web-splash CSS）+ media-bridge 73,826 B（含 unread-notify / syswinbtn v2 / adblock v4 / share-card pageTick / splash 260ms / theme-decor / hide-pause / 计时） + quickbar nav: 分支 + forceClose gone + goneSent 重新武装 + perf-e0 删 bridgePortInfo sendSync + [mb-t] 打点 + live-load v1 [perf] 打点 + r28 fsx/fullscreenchange + perf 修正 + r29 O3 降频/splashReady 100ms + r32 theme rawTheme 5s 缓存/followMain 归并 + media-bridge fullscreenImageUrl 2s 缓存、classifyUrl 记忆化、injectWinBtnHideCss 成功停轮询、去重复 miniMode probe + r33 media-bridge artist 改上报 mediaSession.metadata.artist（不再硬编码哔哩哔哩，过滤占位值）"
+          "size": 143229,
+          "delta": 107875,
+          "note": "theme 19,561 B（含 hide-web-splash CSS）+ media-bridge 73,826 B（含 unread-notify / syswinbtn v2 / adblock v4 / share-card pageTick / splash 260ms / theme-decor / hide-pause / 计时） + quickbar nav: 分支 + forceClose gone + goneSent 重新武装 + perf-e0 删 bridgePortInfo sendSync + [mb-t] 打点 + live-load v1 [perf] 打点 + r28 fsx/fullscreenchange + perf 修正 + r29 O3 降频/splashReady 100ms + r32 theme rawTheme 5s 缓存/followMain 归并 + media-bridge fullscreenImageUrl 2s 缓存、classifyUrl 记忆化、injectWinBtnHideCss 成功停轮询、去重复 miniMode probe + r33 media-bridge artist 改上报 mediaSession.metadata.artist（不再硬编码哔哩哔哩，过滤占位值） + r34 media-bridge 上报 state=buffering/rate/ev，新增 waiting/stalled/seeking/playing/ratechange/ended 事件"
         },
         {
           "file": "render/assets/index.458ec876.js",
@@ -136,7 +136,7 @@
         }
       ]
     },
-    "note": "2026-12-26 build r30（全篇审查高危修复，bug 对话实施）：S-H1 主窗 closeButtonRightMargin 32→22（SDK 6~22 上限）+ clamp + error 日志；P-H1 E6 prepend 首行补 \"use strict\";（原顶层 \"use strict\" 被挤出指令序言）；P-H2 E6 status 判反修正（ENABLED=1/ALREADY_ENABLED=2 才 flush，10s/30s+before-quit）；P-H3 O4 v2：ETag=size+构建号、HTML no-store、immutable 仅限带 hash 的 assets、no-cache 给无 hash、If-None-Match 兼容 W/ 列表、isFile 兼容、首次 index/asset 日志（perf-report marker）、stat 非 ENOENT 回 500；P-H4 D2 closed 动态读 liveRoomGpView + hideGpView 判空；E7 加 playerWindow/isAppQuited/isAppSlept 守卫 + before-quit 清 timer；S-H2 bundleName 三处运行期取值；S-H3 checkPermissions catch return；S-H4 ensureSession 并发去重+代次；S-H5 冷启动快捷方式动作暂存补执行；S-M1 DisplayAdapter off 回调引用；S-M12 stop() 清 dlReaperTimer；T：verify_asar 对齐+对照 local_build.result、gather-logs 渲染进程过滤、perf-report marker/噪音口径、apply_patch/patch_asar 备份移出 resfile + old⊂new hint ｜ 2026-12-26 16:0x build r31：player-light-letterbox（浅色视频上下留白压黑，append player.92c27cff.css）+ splash-hide-web-logo（index.html head 内联 style 隐藏 #bili-splash，不再依赖 preload 注入时机）；asar 3c84b206 / 79,197,206 B；HAP 310,563,524 B（sha256 bb88421a…） ｜ 追加 player-css-cachebust（player.html 引用加 ?v=r31 绕过 immutable 缓存） ｜ 2026-12-26 17:1x build r32（中危项）：ArkTS PermissionManager initPermissions/prefs 缓存、AppWindowAdapter quicklogin createWindow try/catch、InjectModule.getOrCreate finally、WebAbility onNewWant 精简日志 + loadContent try、MediaSessionAdapter cover 会话守卫/缓存上限、ShareMetaService 删 3 个 0 调用公开方法+异步写图/清理节流、WebAppAdapter/ContextPathAdapter 上下文与语言、CmdArgsHelper 路径/资源目录缓存；补丁 fs-exit v2、o5-applog-entry、theme-snippet、media-bridge-snippet；asar da632398 / 79,200,129 B；HAP 310,582,545 B（sha256 6de8ceb5…） ｜ 2026-12-26 17:4x build r33（播控中心回归修复）：CmdArgsHelper 加 --disable-features=HardwareMediaKeyHandling,MediaSessionService 禁用 Chromium 自带 AVSession；MediaSessionAdapter 窗口隐藏由 destroy 改 deactivate 保留会话（进程内唯一名额不被 Chromium 抢）、重新显示 ensureSessionActive 复用；作者名来源：preload md.artist → view.owner.name（视频）/ get_anchor_in_room.uname（直播）；asar 08042bb3 / 79,200,643 B；HAP 310,587,794 B（sha256 b6eb6924…）",
+    "note": "2026-12-26 build r30（全篇审查高危修复，bug 对话实施）：S-H1 主窗 closeButtonRightMargin 32→22（SDK 6~22 上限）+ clamp + error 日志；P-H1 E6 prepend 首行补 \"use strict\";（原顶层 \"use strict\" 被挤出指令序言）；P-H2 E6 status 判反修正（ENABLED=1/ALREADY_ENABLED=2 才 flush，10s/30s+before-quit）；P-H3 O4 v2：ETag=size+构建号、HTML no-store、immutable 仅限带 hash 的 assets、no-cache 给无 hash、If-None-Match 兼容 W/ 列表、isFile 兼容、首次 index/asset 日志（perf-report marker）、stat 非 ENOENT 回 500；P-H4 D2 closed 动态读 liveRoomGpView + hideGpView 判空；E7 加 playerWindow/isAppQuited/isAppSlept 守卫 + before-quit 清 timer；S-H2 bundleName 三处运行期取值；S-H3 checkPermissions catch return；S-H4 ensureSession 并发去重+代次；S-H5 冷启动快捷方式动作暂存补执行；S-M1 DisplayAdapter off 回调引用；S-M12 stop() 清 dlReaperTimer；T：verify_asar 对齐+对照 local_build.result、gather-logs 渲染进程过滤、perf-report marker/噪音口径、apply_patch/patch_asar 备份移出 resfile + old⊂new hint ｜ 2026-12-26 16:0x build r31：player-light-letterbox（浅色视频上下留白压黑，append player.92c27cff.css）+ splash-hide-web-logo（index.html head 内联 style 隐藏 #bili-splash，不再依赖 preload 注入时机）；asar 3c84b206 / 79,197,206 B；HAP 310,563,524 B（sha256 bb88421a…） ｜ 追加 player-css-cachebust（player.html 引用加 ?v=r31 绕过 immutable 缓存） ｜ 2026-12-26 17:1x build r32（中危项）：ArkTS PermissionManager initPermissions/prefs 缓存、AppWindowAdapter quicklogin createWindow try/catch、InjectModule.getOrCreate finally、WebAbility onNewWant 精简日志 + loadContent try、MediaSessionAdapter cover 会话守卫/缓存上限、ShareMetaService 删 3 个 0 调用公开方法+异步写图/清理节流、WebAppAdapter/ContextPathAdapter 上下文与语言、CmdArgsHelper 路径/资源目录缓存；补丁 fs-exit v2、o5-applog-entry、theme-snippet、media-bridge-snippet；asar da632398 / 79,200,129 B；HAP 310,582,545 B（sha256 6de8ceb5…） ｜ 2026-12-26 17:4x build r33（播控中心回归修复）：CmdArgsHelper 加 --disable-features=HardwareMediaKeyHandling,MediaSessionService 禁用 Chromium 自带 AVSession；MediaSessionAdapter 窗口隐藏由 destroy 改 deactivate 保留会话（进程内唯一名额不被 Chromium 抢）、重新显示 ensureSessionActive 复用；作者名来源：preload md.artist → view.owner.name（视频）/ get_anchor_in_room.uname（直播）；asar 08042bb3 / 79,200,643 B；HAP 310,587,794 B（sha256 b6eb6924…） ｜ 2026-12-26 18:0x build r34（播控进度同步 + 关窗释放 + r33 日志验收）：MediaSessionAdapter 恢复关窗 destroySession（立即释放播控，12-23 原补丁）；AVPlaybackState 按华为规范——只在 state/position/speed 变化时更新、带 speed（PLAY/PAUSE=倍速，BUFFERING=0）、缓冲/seek 报 BUFFERING、seeked/seek/倍速/播放暂停事件立即投新状态与进度、取消 5s 周期重发；preload 新增 buffering 判定与 rate/ev；asar 5c1759d5 / 79,202,360 B；HAP 310,585,775 B（sha256 6dd89971…）",
     "replay_order": [
       "patches/fixes/2026-12-23-window-replace-reload",
       "patches/features/2026-12-23-is-ohos-inject",

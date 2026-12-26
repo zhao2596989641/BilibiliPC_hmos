@@ -74,7 +74,10 @@ interface MediaStatusPayload {
   cover?: string;
   duration?: number; // 秒
   position?: number; // 秒
-  state?: string;    // playing / paused
+  state?: string;    // playing / paused / buffering
+  // fix(progress-sync v1, 2026-12-26): 倍速（v.playbackRate）与触发事件（play/pause/seeked/seeking/waiting/playing/ratechange…）
+  rate?: number;
+  ev?: string;
   // 分P 前后集可用性（preload 探测播放器按钮存在性）→ AVMetadata.previousAssetId/nextAssetId
   hasPrev?: boolean;
   hasNext?: boolean;
@@ -200,8 +203,13 @@ export class MediaSessionAdapter extends BaseAdapter {
   // 导致 AVSession 服务 "SetAVPlaybackState in syncExecutor timeout" 频发。
   private lastMetaSig: string = '';
   private lastPlayState: boolean = false;
-  private lastPosRounded: number = -1;
-  private lastPosAt: number = 0;
+  // fix(progress-sync v1, 2026-12-26): 按华为 AVSession 规范只在「播放状态 / 播放位置 / 播放倍速」变化时更新
+  // AVPlaybackState（华为《音视频播控问题定位》：否则系统会发生计算错误，进度条表现为跳变/不同步）。
+  // 记录上次下发的值，用于变化判定（禁止 5s 周期重发；之前正是它导致每 ~10s 跳一次 + seek 后显示旧进度）。
+  private lastSentState: AVSessionManager.PlaybackState | undefined = undefined;   // 尚未下发
+  private lastSentElapsedMs: number = 0;       // 上次下发的 elapsedTime(ms)
+  private lastSentUpdateTimeMs: number = 0;    // 上次下发的 updateTime(ms)
+  private lastSentSpeed: number = 1;           // 上次下发的倍速
   private encoder: util.TextEncoder = new util.TextEncoder();
   // keep-alive 连接表 + 长轮询等待表 + 自增连接号
   private conns: Map<number, ConnState> = new Map<number, ConnState>();
@@ -230,8 +238,6 @@ export class MediaSessionAdapter extends BaseAdapter {
   // fix(avsession-owner v1, 2026-12-26): tag → 作者名缓存（视频 view.owner.name / 直播主播 uname）。
   // 播控卡片第二行默认显示应用名"哔哩哔哩"，必须显式给 AVMetadata.artist 才是 UP 主/主播名。
   private coverArtistCache: Map<string, string> = new Map<string, string>();
-  // fix(avsession-owner v1): 会话保留复用（窗口隐藏时只 deactivate 不 destroy，避免 Chromium 抢建）
-  private sessionActive: boolean = false;
 
   // feat(dlnotify-v1, 2026-12-24): 下载进度通知状态——itemId→通知id 映射 / 上次整数百分比 / 终态标记
   private dlNotifyIds: Map<string, number> = new Map<string, number>();
@@ -568,30 +574,6 @@ export class MediaSessionAdapter extends BaseAdapter {
     }
   }
 
-  // fix(avsession-owner v1): 会话被 deactivate 复用后，重新显示/新视频上报时再 activate。
-  private async ensureSessionActive(): Promise<void> {
-    if (this.session === undefined || this.sessionActive) {
-      return;
-    }
-    try {
-      await this.session.activate();
-      this.sessionActive = true;
-      LogUtil.info(TAG, 'AVSession reactivated (reused)');
-    } catch (err) {
-      LogUtil.warn(TAG, 'AVSession reactivate failed: ' + JSON.stringify(err));
-      // 会话可能已被系统回收（服务重启等）→ 清掉，下次 status 重新创建
-      const dead: AVSessionManager.AVSession | undefined = this.session;
-      this.session = undefined;
-      this.sessionActive = false;
-      if (dead !== undefined) {
-        try {
-          await dead.destroy();
-        } catch (eDead) {
-        }
-      }
-    }
-  }
-
   private async createSessionOnce(ctx: common.Context, gen: number): Promise<void> {
     try {
       LogUtil.info(TAG, 'createAVSession begin (tag=bilibili_media, type=video)');
@@ -630,7 +612,6 @@ export class MediaSessionAdapter extends BaseAdapter {
         return;
       }
       this.session = session;
-      this.sessionActive = true;
       LogUtil.info(TAG, 'AVSession created and activated');
       // 设置 launch ability——播控卡片点击可拉起应用(官方实践)
       await this.refreshLaunchAbility();
@@ -808,17 +789,19 @@ export class MediaSessionAdapter extends BaseAdapter {
     this.lastActiveIid = '';
     this.lastMetaSig = '';
     this.lastPlayState = false;
-    this.lastPosRounded = -1;
-    this.lastPosAt = 0;
+    this.lastSentState = undefined;
+    this.lastSentElapsedMs = 0;
+    this.lastSentUpdateTimeMs = 0;
+    this.lastSentSpeed = 1;
     this.launchAbilityWindowId = -1;
     // fix(avsession-owner v1): 若此刻正有 createSessionOnce 在飞（首帧 status 触发的），代次 +1 让它
     // 回来后自行丢弃刚建好的会话，避免已隐藏窗口还留下活跃卡片。
     this.sessionGen++;
-    // fix(avsession-owner v1, 2026-12-26): 原来 destroySession() → 进程内 AVSession 空出来，
-    // Chromium 的 SystemMediaControls 立刻抢建自己的会话（实测 17:22:29 destroy → 17:22:36 被抢），
-    // 之后壳层再 createAVSession 永远 6600101。改为只 deactivate，会话对象保留占位（系统按
-    // pid 判"已有会话"→ Chromium 建不了），卡片从播控中心消失；下次状态上报时 activate 复用。
-    this.deactivateSession().catch(() => {
+    // fix(avsession-release v2, 2026-12-26): 恢复 12-23 的「关窗立即释放播控中心」语义：destroy 会话
+    // （r33 的 deactivate 保留会话会让卡片不立即消失——主人反馈）。抢建源 Chromium SystemMediaControls
+    // 已由 CmdArgsHelper 的 --disable-features=HardwareMediaKeyHandling,MediaSessionService 关掉
+    //（r33 日志实证 system_media_controls/OH_AVSession_Create/not broker uid 全 0）。
+    this.destroySession().catch(() => {
     });
   }
 
@@ -931,17 +914,21 @@ export class MediaSessionAdapter extends BaseAdapter {
       if (this.session === undefined) {
         return;
       }
-      // fix(avsession-owner v1): 窗口重新显示后把保留的会话重新激活（没有这句则一直是去激活态）
-      await this.ensureSessionActive();
-      if (this.session === undefined) {
-        return;   // 重新激活失败已被清空，下次 status 重建
-      }
       // wid 可能比首个 status 晚到：每次 status 都按需刷新 launchAbility 的 target 窗口。
       await this.refreshLaunchAbility();
 
       const durationSec: number = payload.duration ?? 0;
       const positionSec: number = payload.position ?? 0;
-      const playing: boolean = payload.state === 'playing';
+      // fix(progress-sync v1, 2026-12-26): preload 新增 state='buffering' / rate / ev 字段。
+      // 旧 preload 只有 playing/paused，缺省按 paused 处理。
+      const stateStr: string = payload.state !== undefined ? payload.state : 'paused';
+      const isBuffering: boolean = stateStr === 'buffering';
+      const playing: boolean = stateStr === 'playing' || stateStr === 'buffering';
+      const evStr: string = payload.ev !== undefined ? payload.ev : '';
+      let rateRaw: number = 1;
+      if (payload.rate !== undefined && !isNaN(payload.rate) && payload.rate > 0 && payload.rate < 10) {
+        rateRaw = payload.rate;
+      }
       // fix(avsession-owner v1): preload 改为上报页面的 mediaSession.metadata.artist（B 站给了 UP 名），
       // 不再硬编码 '哔哩哔哩'；兼容旧 preload 传来的占位值直接丢弃。
       let artistStr: string = payload.artist !== undefined ? payload.artist.trim() : '';
@@ -985,25 +972,59 @@ export class MediaSessionAdapter extends BaseAdapter {
         this.requestCover(coverSrc, coverTag, false);
       }
 
-      // 播放状态独立容错 + 变化检测/节流上报
+      // fix(progress-sync v1, 2026-12-26): 按华为 AVSession 规范（《音视频播控问题定位》+《基础播控》）：
+      //   · 只在播放状态 / 播放位置 / 倍速变化时更新 AVPlaybackState（否则系统进度计算错误：
+      //     原来每 5s 周期重发 → 播控中心 ~10s 跳一次、seek 后仍显示旧进度）；
+      //   · 必须带 speed（PLAY/PAUSE=实际倍速，BUFFERING=0），播控中心用 elapsedTime+updateTime+speed 自行推进；
+      //   · 缓冲/seek 中上报 PLAYBACK_STATE_BUFFERING，播控中心停止走进度；
+      //   · 应用内/播控中心 seek 完成（ev='seeked'）→ 立即投「调节完毕」的状态与进度。
       const nowMs: number = Date.now();
-      const posRounded: number = Math.round(positionSec);
-      const stateChanged: boolean = this.lastPlayState !== playing;
-      const jumped: boolean = Math.abs(posRounded - this.lastPosRounded) > 15;
-      if (stateChanged || jumped || (nowMs - this.lastPosAt) > 5000) {
-        this.lastPlayState = playing;
-        this.lastPosRounded = posRounded;
-        this.lastPosAt = nowMs;
+      const posMs: number = Math.round(positionSec * 1000);
+      let avState: AVSessionManager.PlaybackState = AVSessionManager.PlaybackState.PLAYBACK_STATE_PLAY;
+      if (isBuffering) {
+        avState = AVSessionManager.PlaybackState.PLAYBACK_STATE_BUFFERING;
+      } else if (!playing) {
+        avState = AVSessionManager.PlaybackState.PLAYBACK_STATE_PAUSE;
+      }
+      const speedToSend: number = isBuffering ? 0 : rateRaw;
+      const stateOrSpeedChanged: boolean = (this.lastSentState !== avState) || (this.lastSentSpeed !== speedToSend);
+      let needSend: boolean = stateOrSpeedChanged || this.lastSentState === undefined;
+      let reason: string = stateOrSpeedChanged ? 'state/speed' : 'init';
+      if (!needSend) {
+        // 位置是否偏离系统按上次 speed 外推的位置（>2s 视为跳变/漂移）
+        let expectedMs: number = this.lastSentElapsedMs;
+        if (this.lastSentState === AVSessionManager.PlaybackState.PLAYBACK_STATE_PLAY && this.lastSentSpeed > 0) {
+          expectedMs = this.lastSentElapsedMs + (nowMs - this.lastSentUpdateTimeMs) * this.lastSentSpeed;
+        }
+        const posDiff: number = Math.abs(posMs - expectedMs);
+        const forceEv: boolean = evStr === 'seeked' || evStr === 'seeking' || evStr === 'ratechange' ||
+          evStr === 'play' || evStr === 'pause' || evStr === 'playing' || evStr === 'ended';
+        if (forceEv) {
+          needSend = true;
+          reason = 'ev:' + evStr;
+        } else if (posDiff > 2000) {
+          needSend = true;
+          reason = 'pos-drift:' + Math.round(posDiff);
+        }
+      }
+      // lastPlayState 供快捷栏右键「暂停/继续」判断（buffering 也算播放意图）
+      this.lastPlayState = playing;
+      if (needSend) {
+        this.lastSentState = avState;
+        this.lastSentElapsedMs = posMs;
+        this.lastSentUpdateTimeMs = nowMs;
+        this.lastSentSpeed = speedToSend;
         try {
           await this.session.setAVPlaybackState({
-            state: playing ? AVSessionManager.PlaybackState.PLAYBACK_STATE_PLAY
-              : AVSessionManager.PlaybackState.PLAYBACK_STATE_PAUSE,
+            state: avState,
+            speed: speedToSend,
             position: {
-              elapsedTime: Math.round(positionSec * 1000),
+              elapsedTime: posMs,
               updateTime: nowMs
             }
           });
-          LogUtil.info(TAG, `setAVPlaybackState ok: state=${playing ? 'PLAY' : 'PAUSE'}, pos=${posRounded}s`);
+          LogUtil.info(TAG, `setAVPlaybackState ok: state=${isBuffering ? 'BUFFERING' : (playing ? 'PLAY' : 'PAUSE')}, ` +
+            `speed=${speedToSend}, pos=${Math.round(positionSec)}s, ev=${evStr}, why=${reason}`);
         } catch (stateErr) {
           LogUtil.error(TAG, 'setAVPlaybackState failed: ' + JSON.stringify(stateErr));
         }
@@ -1052,8 +1073,7 @@ export class MediaSessionAdapter extends BaseAdapter {
   // 统一出口：用当前快照 + 当前封面投一次 AVMetadata。
   // 空字段一律不带（官方对 AVMetadata 做强类型校验，空值/非法值抛 401 并中断后续调用链）。
   private async applyMetadata(): Promise<void> {
-    // fix(avsession-owner v1): 去激活态（播放窗已关）不往会话投元数据/封面
-    if (this.session === undefined || !this.sessionActive) {
+    if (this.session === undefined) {
       return;
     }
     try {
@@ -1482,10 +1502,14 @@ export class MediaSessionAdapter extends BaseAdapter {
     // 期间到达的 status 不会再打在已销毁的会话上；在飞创建的 createSessionOnce 回来发现代次变了会自行丢弃。
     this.sessionGen++;
     this.session = undefined;
-    this.sessionActive = false;
     this.launchAbilitySet = false;
-    // 会话没了，封面也释放；元数据签名清空，下次重建时会重投
+    // 会话没了，封面也释放；元数据签名与播放状态快照清空，下次重建时会重投
     this.lastMetaSig = '';
+    this.lastPlayState = false;
+    this.lastSentState = undefined;
+    this.lastSentElapsedMs = 0;
+    this.lastSentUpdateTimeMs = 0;
+    this.lastSentSpeed = 1;
     this.coverKey = '';
     this.coverPendingKey = '';
     const pmOld: image.PixelMap | undefined = this.coverPixel;
@@ -1494,41 +1518,6 @@ export class MediaSessionAdapter extends BaseAdapter {
       await oldSession.destroy();
     } catch (err) {
       LogUtil.warn(TAG, 'destroy session failed: ' + JSON.stringify(err));
-    }
-    if (pmOld !== undefined) {
-      try {
-        await pmOld.release();
-      } catch (ePm) {
-      }
-    }
-  }
-
-  // fix(avsession-owner v1, 2026-12-26): 窗口隐藏 → 去激活但保留会话对象（占住进程唯一的 AVSession 名额）。
-  // 卡片从播控中心消失；下次重新显示/切新视频时 ensureSessionActive 再 activate 复用。
-  private async deactivateSession(): Promise<void> {
-    const s: AVSessionManager.AVSession | undefined = this.session;
-    if (s === undefined) {
-      return;
-    }
-    this.sessionGen++;
-    this.sessionActive = false;
-    this.launchAbilitySet = false;
-    // 卡片要消失 + 下次重建重新投元数据；封面释放
-    this.lastMetaSig = '';
-    this.coverKey = '';
-    this.coverPendingKey = '';
-    const pmOld: image.PixelMap | undefined = this.coverPixel;
-    this.coverPixel = undefined;
-    try {
-      await s.deactivate();
-      LogUtil.info(TAG, 'AVSession deactivated (kept for reuse)');
-    } catch (err) {
-      LogUtil.warn(TAG, 'deactivate session failed, fallback to destroy: ' + JSON.stringify(err));
-      this.session = undefined;
-      try {
-        await s.destroy();
-      } catch (eD) {
-      }
     }
     if (pmOld !== undefined) {
       try {

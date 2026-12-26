@@ -984,7 +984,9 @@
 
     // force=true：事件驱动立即上报；force=false：按播放/暂停节流。
     // 封面/前后集按钮等 DOM 探测固定 10s 一次；mediaSession metadata 每轮廉价读取。
-    function report(force) {
+    // fix(progress-sync v1, 2026-12-26): ev = 触发事件名；state 新增 'buffering'（readyState<3 或 seeking）；
+    // rate = v.playbackRate。壳层据此按华为规范只在状态/进度/倍速变化时更新 AVPlaybackState。
+    function report(force, ev) {
       var v = hooked;
       if (!v) { return; }
       // feat(avsession-v4): 已挂钩但没有窗口 id（预热窗 Ability 可能刚创建）→ 重查。
@@ -992,7 +994,15 @@
       var now = Date.now();
       var paused = false;
       try { paused = !!(v.paused || v.ended); } catch (eP) {}
-      var cadence = paused ? POS_INTERVAL_PAUSED : POS_INTERVAL_PLAYING;
+      var buffering = false;
+      try { buffering = !paused && (!!v.seeking || v.readyState < 3); } catch (eBuf) {}
+      var stateStr = paused ? 'paused' : (buffering ? 'buffering' : 'playing');
+      var rate = 1;
+      try {
+        if (typeof v.playbackRate === 'number' && isFinite(v.playbackRate) && v.playbackRate > 0) { rate = v.playbackRate; }
+      } catch (eRate) {}
+      // 缓冲时不每 5s 空转上报（恢复由 playing 事件强制补报）
+      var cadence = (paused || buffering) ? POS_INTERVAL_PAUSED : POS_INTERVAL_PLAYING;
 
       var msTitle = '';
       var msArtist = '';
@@ -1064,7 +1074,9 @@
         cover: cover || '',
         duration: duration,
         position: position,
-        state: paused ? 'paused' : 'playing',
+        state: stateStr,
+        rate: rate,
+        ev: ev || '',
         hasPrev: hasPrevBtn,
         hasNext: hasNextBtn,
         url: pageUrl()
@@ -1087,8 +1099,13 @@
     }
 
     var __perfPlayed = false;
-    function onState() {
-      report(true);
+    function onState(ev) {
+      var evName = '';
+      try {
+        if (ev && typeof ev === 'object' && typeof ev.type === 'string') { evName = ev.type; }
+        else if (typeof ev === 'string') { evName = ev; }
+      } catch (eEv) {}
+      report(true, evName);
       // perf(live-load v2): 首次 playing 补抓（hook 晚于 playing 时用）
       try {
         if (!__perfPlayed && hooked && !hooked.paused && hooked.readyState >= 2) {
@@ -1103,6 +1120,12 @@
         prev.removeEventListener('play', onState);
         prev.removeEventListener('pause', onState);
         prev.removeEventListener('seeked', onState);
+        prev.removeEventListener('seeking', onState);
+        prev.removeEventListener('waiting', onState);
+        prev.removeEventListener('stalled', onState);
+        prev.removeEventListener('playing', onState);
+        prev.removeEventListener('ratechange', onState);
+        prev.removeEventListener('ended', onState);
         prev.removeEventListener('durationchange', onState);
       } catch (e) {}
     }
@@ -1120,6 +1143,13 @@
         v.addEventListener('play', onState);
         v.addEventListener('pause', onState);
         v.addEventListener('seeked', onState);
+        // fix(progress-sync v1, 2026-12-26): 缓冲/seek/恢复/倍速事件 → 立即上报，供壳层上报 BUFFERING/PLAY 与倍速
+        v.addEventListener('seeking', onState);
+        v.addEventListener('waiting', onState);
+        v.addEventListener('stalled', onState);
+        v.addEventListener('playing', onState);
+        v.addEventListener('ratechange', onState);
+        v.addEventListener('ended', onState);
         v.addEventListener('durationchange', onState);
       } catch (e) {}
       probe('hooked', 'n=1');
