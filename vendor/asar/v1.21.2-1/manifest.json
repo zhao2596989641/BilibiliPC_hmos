@@ -82,13 +82,14 @@
       "patches/fixes/2026-12-26-d2-gp-closed (fix(d2 v2, 2026-12-26): registerLiveRoomWindowEvents 的 closed 处理器——Y（注册时解构的 liveRoomGpView，恒 null）改为运行时读 configService.liveRoomGpView 再 close/destroy（gp view 延后创建后闭包不回填，原两句永远 TypeError 被吞）)",
       "patches/features/2026-12-25-o4-server (perf(o4 v2, 2026-12-25; r30 修正): 本地静态服务器——ETag=size+构建号（asar size+mtime）；HTML no-store；immutable 仅限 basename 带 .<8hex>. 的 /assets；无 hash 的 /assets no-cache；If-None-Match 兼容 W/ 与逗号列表；isFile 兼容；stat 非 ENOENT 回 500；首次 /index.html 与首个 /assets/ 各打一条 log（perf-report marker）；fs.stat/readFile 异步)",
       "patches/fixes/2026-12-26-player-light-letterbox (fix(player-letterbox-black v1, 2026-12-26): 浅色主题下视频上下留白（letterbox）压黑——覆盖上游 html.bili_light .bpx-player-video-wrap video{background:rgba(255,255,255,.92)}（追加到 player.92c27cff.css 末尾；旧壳 theme-fix2 同款）)",
+      "patches/fixes/2026-12-26-player-css-cachebust (fix(player-css-cachebust, 2026-12-26): player.html 引用 player.92c27cff.css 加 ?v=r31——r30 的 O4 把带 hash 的 /assets 设了 immutable 1 年；r31 改写了该 css 内容但文件名不变，已缓存 r30 内容的设备不会重新拉取 → 加查询串换缓存键)",
       "patches/fixes/2026-12-26-splash-hide-web-logo (fix(splash-webhide v2, 2026-12-26): 在 render/index.html 的 <head> 内联 <style id=bpc-hide-web-splash>#bili-splash{display:none!important}</style>——不再依赖 preload 注入时机（document.head/documentElement 在 preload 时可能为空，DOMContentLoaded 又晚于 Vue 模块脚本）；元素仍在 DOM，watchSplashReady 的移除信号不受影响)"
     ],
     "result": {
       "path": "web_engine/src/main/resources/resfile/resources/app.asar",
-      "size": 79197200,
-      "sha256": "c4c758780c6d00e56f109b5fa7c4e65ce33cc6263d80545bd6844cb961bfd94c",
-      "md5": "bcd221cdfe0c7fc75df883983a5df523",
+      "size": 79197206,
+      "sha256": "e42d7e41be419d9a6b0d56ebd9bc9e2d97576f7a44785022ccac82d23c6f4efd",
+      "md5": "3c84b206cc4e0d9b041edd6b8ff9b1f0",
       "files_changed_vs_upstream": [
         {
           "file": "index.js",
@@ -125,10 +126,16 @@
           "size": 18647,
           "delta": 76,
           "note": "fix(splash-webhide v2): <style id=bpc-hide-web-splash> 内联隐藏 #bili-splash 大 logo（r31）"
+        },
+        {
+          "file": "render/player.html",
+          "size": 3000,
+          "delta": 6,
+          "note": "fix(player-css-cachebust): player.92c27cff.css 引用加 ?v=r31（绕过 r30 immutable 缓存）"
         }
       ]
     },
-    "note": "2026-12-26 build r30（全篇审查高危修复，bug 对话实施）：S-H1 主窗 closeButtonRightMargin 32→22（SDK 6~22 上限）+ clamp + error 日志；P-H1 E6 prepend 首行补 \"use strict\";（原顶层 \"use strict\" 被挤出指令序言）；P-H2 E6 status 判反修正（ENABLED=1/ALREADY_ENABLED=2 才 flush，10s/30s+before-quit）；P-H3 O4 v2：ETag=size+构建号、HTML no-store、immutable 仅限带 hash 的 assets、no-cache 给无 hash、If-None-Match 兼容 W/ 列表、isFile 兼容、首次 index/asset 日志（perf-report marker）、stat 非 ENOENT 回 500；P-H4 D2 closed 动态读 liveRoomGpView + hideGpView 判空；E7 加 playerWindow/isAppQuited/isAppSlept 守卫 + before-quit 清 timer；S-H2 bundleName 三处运行期取值；S-H3 checkPermissions catch return；S-H4 ensureSession 并发去重+代次；S-H5 冷启动快捷方式动作暂存补执行；S-M1 DisplayAdapter off 回调引用；S-M12 stop() 清 dlReaperTimer；T：verify_asar 对齐+对照 local_build.result、gather-logs 渲染进程过滤、perf-report marker/噪音口径、apply_patch/patch_asar 备份移出 resfile + old⊂new hint ｜ 2026-12-26 16:0x build r31：player-light-letterbox（浅色视频上下留白压黑，append player.92c27cff.css）+ splash-hide-web-logo（index.html head 内联 style 隐藏 #bili-splash，不再依赖 preload 注入时机）；asar bcd221cd / 79,197,200 B；HAP 310,563,532 B（sha256 df2eacb6…）",
+    "note": "2026-12-26 build r30（全篇审查高危修复，bug 对话实施）：S-H1 主窗 closeButtonRightMargin 32→22（SDK 6~22 上限）+ clamp + error 日志；P-H1 E6 prepend 首行补 \"use strict\";（原顶层 \"use strict\" 被挤出指令序言）；P-H2 E6 status 判反修正（ENABLED=1/ALREADY_ENABLED=2 才 flush，10s/30s+before-quit）；P-H3 O4 v2：ETag=size+构建号、HTML no-store、immutable 仅限带 hash 的 assets、no-cache 给无 hash、If-None-Match 兼容 W/ 列表、isFile 兼容、首次 index/asset 日志（perf-report marker）、stat 非 ENOENT 回 500；P-H4 D2 closed 动态读 liveRoomGpView + hideGpView 判空；E7 加 playerWindow/isAppQuited/isAppSlept 守卫 + before-quit 清 timer；S-H2 bundleName 三处运行期取值；S-H3 checkPermissions catch return；S-H4 ensureSession 并发去重+代次；S-H5 冷启动快捷方式动作暂存补执行；S-M1 DisplayAdapter off 回调引用；S-M12 stop() 清 dlReaperTimer；T：verify_asar 对齐+对照 local_build.result、gather-logs 渲染进程过滤、perf-report marker/噪音口径、apply_patch/patch_asar 备份移出 resfile + old⊂new hint ｜ 2026-12-26 16:0x build r31：player-light-letterbox（浅色视频上下留白压黑，append player.92c27cff.css）+ splash-hide-web-logo（index.html head 内联 style 隐藏 #bili-splash，不再依赖 preload 注入时机）；asar 3c84b206 / 79,197,206 B；HAP 310,563,524 B（sha256 bb88421a…） ｜ 追加 player-css-cachebust（player.html 引用加 ?v=r31 绕过 immutable 缓存）",
     "replay_order": [
       "patches/fixes/2026-12-23-window-replace-reload",
       "patches/features/2026-12-23-is-ohos-inject",
@@ -157,6 +164,7 @@
       "patches/fixes/2026-12-26-d2-gp-closed",
       "patches/features/2026-12-25-o4-server",
       "patches/fixes/2026-12-26-player-light-letterbox",
+      "patches/fixes/2026-12-26-player-css-cachebust",
       "patches/fixes/2026-12-26-splash-hide-web-logo"
     ]
   }

@@ -138,5 +138,5 @@
 - [x] **build r29（Phase 4 收尾）**：O1 LogDecorator、O2 decor timer、O3 preload 降频、E7 预热窗延后+splashReady 100ms、O4 静态服务器、D2 gamepad 延后+空安全、O5 bili-helper/watchAppLog；见 `docs/sessions/2026-12-25-perf.md` §9；HAP 310,564,078 B
 - [x] **build r30（全篇审查高危修复，2026-12-25/26）**：S-H1 decor margin、P-H1/P-H2 E6、P-H3 O4 v2、P-H4 D2 closed/hide、E7 守卫+timer 清理、S-H2 bundleName、S-H3 checkPermissions、S-H4 ensureSession、S-H5 QuickBar 冷启动、S-M1 Display off、S-M12 stop 清 timer、T-H1..T-H4 工具；asar 5f70071d/79,196,277 B；HAP 310,564,454 B（sha256 9717531c…）；见 `docs/sessions/2026-12-26-perf-r30.md`、`share/2026-12-26-r30-impl-bug.md`
 - [ ] 待：主人验收 r30 新包（主窗三键配色、冷启动两次看 E6、升级后缓存、直播窗/手柄、Dock 快捷方式冷启动）；E4 flags 黑盒实验（实机）；M2 player 窗单独打点（如有必要）；r31 中危（S-M3 三键双源等）
-- [x] **build r31（主人 r30 反馈）**：播放窗浅色 letterbox 压黑（append player.css）；开屏网页大 logo 隐藏（index.html 内联 style）；asar `bcd221cd…`/79,197,200 B；HAP 310,563,532 B（sha256 `df2eacb6…`）；见 `docs/sessions/2026-12-26-r31.md`
+- [x] **build r31（主人 r30 反馈）**：播放窗浅色 letterbox 压黑（append player.css + player.html ?v=r31 绕过 immutable 缓存）；开屏网页大 logo 隐藏（index.html 内联 style）；asar `3c84b206…`/79,197,206 B；HAP 310,563,524 B（sha256 `bb88421a…`）；见 `docs/sessions/2026-12-26-r31.md`
 - [ ] 待：r31 验收（播放窗浅色上下黑边、开屏无大 logo）；r30 验收数据（主窗三键配色/decor 401 是否归零、冷启动两次 E6、升级后缓存、直播窗 D2、Dock 快捷方式冷启动）；r31 中危（S-M3 等）

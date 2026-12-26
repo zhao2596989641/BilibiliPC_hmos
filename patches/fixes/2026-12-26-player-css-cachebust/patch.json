@@ -1,0 +1,6 @@
+{
+  "inner": "render/player.html",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(player-css-cachebust, 2026-12-26): player.html 引用 player.92c27cff.css 加 ?v=r31——r30 的 O4 把带 hash 的 /assets 设了 immutable 1 年；r31 改写了该 css 内容但文件名不变，已缓存 r30 内容的设备不会重新拉取 → 加查询串换缓存键"
+}

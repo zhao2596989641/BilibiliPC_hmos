@@ -1,6 +1,6 @@
 # STATUS · bilibili_PC 当前状态（唯一真相源）
 
-> 最后更新：**2026-12-26 16:0x**（build r31：播放窗浅色 letterbox 压黑 + 开屏网页大 logo 彻底隐藏；asar `bcd221cd…`/79,197,200 B；HAP **310,563,532 B**；待主人安装验收）
+> 最后更新：**2026-12-26 16:0x**（build r31：播放窗浅色 letterbox 压黑 + 开屏网页大 logo 彻底隐藏；asar `3c84b206…`/79,197,206 B；HAP **310,563,524 B**；待主人安装验收）
 > 历史：**2026-12-23 17:4x**（P2-1 第三轮验收：窗口 id 映射生效前 preload 在预热窗拿不到 `getWindowId()` 而回退到 Electron id=2，`bpcTargetWindow=browser2` 不存在 → 系统新建 Ability 并弹出残留实例键 `browser4` → 重复窗口 id → **最小化点卡片闪退**。第四轮修复：wid 未解析保持 0（不再用 eid 顶替）+ 视频挂钩/可见/聚焦时重查 + ArkTS 与 onAcceptWant 双重校验目标窗口必须存在/活跃；新包 **待验收**）
 > 修改规则：动过工程/版本/决策后立即更新本文件；过程细节放 `sessions/`。
 
@@ -28,7 +28,7 @@
 | 签名 | 已配置（主人 2026-12-22 在 DevEco 自动签名，写回 `build-profile.json5` 的 signingConfigs；材料在 `~/.ohos/config/default_bilibili_PC*.{p12,p7b,cer}`，不入库） |
 | 签名构建 | `electron-default-signed.hap` 220,399,091 B（sha256 `6685aae3…`）；`hap-sign-tool verify-app` → `hap verify successed!`；profile: debug / bundle-name `com.lyldeer.bilibiliPC` |
 | 设备验证 | Phase 0：✅ 默认 app 启动/加载网页正常。Phase 1（v1.21.2-1 asar）：✅ 启动/登录（修复后立即刷新）/首页/播放/全屏/小窗。Phase 2：P2-0 `feat(is-ohos v1)` 回归通过（2026-12-23）；P2-1 第一轮：标题/进度/控制/hover/回归通过；第二轮：封面通过，最小化点卡片拉主窗、关播放窗未释放播控；第三轮：最小化点卡片**闪退**；第四轮：修复后**主人验收通过**（最小化点卡片唤起播放窗、关播放窗释放播控均 OK）✅；P2-4 主题/开屏第一轮：启动页深色 ✅、跟随系统 ❌、视频页启动页 logo ❌（第二轮已修待验收）；P2-4 主题/开屏第二轮：系统深浅色跟随 ✅；视频页启动页 logo 仍在 ❌（第三轮改为 OPTIONAL_SHOW 待验收）；P2-4 主题/开屏第三轮：系统深浅色跟随 ✅；播放页应用图标启动页仍在 ❌；开屏序列怪/偶发 30s 冷启动 → 第四轮修复待验收；P2-4 主题/开屏第四轮：✅ 主人 12-24 12:48 验收通过；P2-4b/c/d 第五轮待验收 |
-| 当前构建（r31：播放窗浅色 letterbox 压黑 + 开屏网页大 logo 隐藏，2026-12-26） | resfile `app.asar` = 上游 v1.21.2-1 + 28 个补丁（`local_build.replay_order`）；**md5 `bcd221cdfe0c7fc75df883983a5df523` / sha256 `c4c758780c6d00e56f109b5fa7c4e65ce33cc6263d80545bd6844cb961bfd94c` / 79,197,200 B**；新增 2 个补丁：`2026-12-26-player-light-letterbox`（append `render/assets/player.92c27cff.css`：浅色下 video/wrap 背景压黑）、`2026-12-26-splash-hide-web-logo`（`render/index.html` head 内联 style 隐藏 `#bili-splash`）；signed HAP **310,563,532 B**（sha256 `df2eacb66090dd8a730f1d72542cb92449f1e117317db87f660d9d952decf9cf`）；备份 `backups/app.asar.r30-5f70071d` |
+| 当前构建（r31：播放窗浅色 letterbox 压黑 + 开屏网页大 logo 隐藏，2026-12-26） | resfile `app.asar` = 上游 v1.21.2-1 + 29 个补丁（`local_build.replay_order`）；**md5 `3c84b206cc4e0d9b041edd6b8ff9b1f0` / sha256 `e42d7e41be419d9a6b0d56ebd9bc9e2d97576f7a44785022ccac82d23c6f4efd` / 79,197,206 B**；新增 3 个补丁：`2026-12-26-player-light-letterbox`（append `render/assets/player.92c27cff.css`：浅色下 video/wrap 背景压黑）、`2026-12-26-player-css-cachebust`（`render/player.html` 引用加 `?v=r31` 绕过 r30 immutable 缓存）、`2026-12-26-splash-hide-web-logo`（`render/index.html` head 内联 style 隐藏 `#bili-splash`）；signed HAP **310,563,524 B**（sha256 `bb88421ab70801732183bd9238330e7131320975d2a71ec35c69d920704f6157`）；备份 `backups/app.asar.r30-5f70071d` |
 | git | 本地 `main` 已推送远端 `gitcode`：`git@gitcode.com:zhao2596989641/BilibiliPC_hmos.git` |
 | 旧仓库 | `../bilibili-electron-HarmonyOS`（根迁移提交 `c3b0b5a`，已推 gitcode；旧内容完整保留） |
 
