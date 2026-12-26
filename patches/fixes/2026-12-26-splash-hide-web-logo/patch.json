@@ -1,0 +1,6 @@
+{
+  "inner": "render/index.html",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(splash-webhide v2, 2026-12-26): 在 render/index.html 的 <head> 内联 <style id=bpc-hide-web-splash>#bili-splash{display:none!important}</style>——不再依赖 preload 注入时机（document.head/documentElement 在 preload 时可能为空，DOMContentLoaded 又晚于 Vue 模块脚本）；元素仍在 DOM，watchSplashReady 的移除信号不受影响"
+}

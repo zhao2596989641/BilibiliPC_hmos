@@ -66,10 +66,10 @@
       "patches/fixes/2026-12-24-download-notify (feat(download-notify v2, 2026-12-24): emitDownloadProgressChange 追加 POST /download/progress 给 ArkTS（端口按分身 bridge_port.txt 发现；500ms/任务节流，终态绕过节流）)",
       "patches/fixes/2026-12-24-live-show (fix(live-show v1, 2026-12-24): 直播窗创建后立即 show/showInactive（CPF v40 的 ArkTS 窗口延迟到 show() 才创建；上游直播窗 show:false 且靠 ready-to-show→show，无 ArkTS 窗口/表面时 ready-to-show 不触发 → 首次点击不出窗口，需再点一次 V.show() 才出现）)",
       "patches/fixes/2026-12-24-player-show (fix(player-show v1, 2026-12-24): 播放窗冷创建（无预热窗可复用）时立即 show()，不等 ready-to-show（CPF v40 下无 ArkTS 窗口时 ready-to-show 不触发会死锁）)",
-      "patches/features/2026-12-25-node-compile-cache (perf(e6, 2026-12-25): Node V8 compile cache（主进程 JS 装载加速，bug 对话方案）)",
+      "patches/features/2026-12-25-node-compile-cache (perf(e6 v2, 2026-12-25; r30 修正): Node V8 compile cache（prepend 到 index.js 最顶）——首行补 \"use strict\";（prepend 后原顶层 \"use strict\" 不再是指令序言）；status 枚举改 ENABLED=1/ALREADY_ENABLED=2 才 flush（原 status===0 判反）；10s/30s + before-quit flush)",
       "patches/fixes/2026-12-25-fs-exit (fix(fs-exit, 2026-12-25): handleSetFullScreen 留痕 + 退全屏三级复验（700/1500/2600ms：重发 setFullScreen(false) → unmaximize+setFullScreen(false) → getNormalBounds+setBounds+setFullScreen(false)）——移植老壳 11-28/12-05 的 fs-exit 方案)",
       "patches/fixes/2026-12-25-win-shortcut (feat(ctrl-w, 2026-12-25): 非主窗（播放窗/直播窗等）注入 Ctrl+W/Cmd+W 关闭（before-input-event → win.close() → 既有 willClose/forceClose 流程）；OHOS 去掉了菜单加速键所以默认没这个快捷键)",
-      "patches/fixes/2026-12-25-e7-prewarm (perf(e7, 2026-12-25): 主窗 ready 后原立即创建预热播放窗（player.html + 10MB core.js 同步读）与首页加载抢主线程/带宽 → 延后 1200ms（日志：Main window ready → splashReady 0.62~0.80s）)",
+      "patches/fixes/2026-12-25-e7-prewarm (perf(e7 v2, 2026-12-25; r30 修正): 主窗 ready 后预热播放窗延后 1200ms（原立即创建，与首页加载抢主线程/带宽）；v2 加 playerWindow 已存在 / isAppQuited / isAppSlept 守卫，timer 存 global.__bpcPrewarmTimer（before-quit 由 2026-12-26-e7-prewarm-clear 清）)",
       "patches/fixes/2026-12-26-e7-prewarm-clear (fix(e7 v2, 2026-12-26): before-quit 时清掉 E7 的 1200ms 预热窗 timer（global.__bpcPrewarmTimer）；e7-prewarm 新版还加了 playerWindow/isAppQuited/isAppSlept 守卫)",
       "patches/fixes/2026-12-25-o5-bilihelper (perf(o5, 2026-12-25): OHOS 上 fork bili-helper.js 会 spawn /data/storage/el1/bundle/libs/arm64/electron ENOENT（日志实证）→ OHOS 跳过 fork；其它平台加 error 监听防未捕获异常)",
       "patches/fixes/2026-12-25-o5-applog (perf(o5, 2026-12-25): watchAppLogFile 在 OHOS 会 spawn /bin/tail（设备无此工具）→ OHOS 直接跳过（功能在 OHOS 本就不工作）)",
@@ -80,13 +80,15 @@
       "patches/fixes/2026-12-25-d2-gp-show (perf(d2): showGpView case 对 liveRoomGpView/universalGpView 判空再 centerBrowserView)",
       "patches/fixes/2026-12-26-d2-gp-hide (fix(d2 v2, 2026-12-26): handleGamepadAction 的 hideGpView 旧分支对 aY/aZ（liveRoomGpView/universalGpView，延后创建后可能为 null）判空再 centerBrowserView（对齐 showGpView）)",
       "patches/fixes/2026-12-26-d2-gp-closed (fix(d2 v2, 2026-12-26): registerLiveRoomWindowEvents 的 closed 处理器——Y（注册时解构的 liveRoomGpView，恒 null）改为运行时读 configService.liveRoomGpView 再 close/destroy（gp view 延后创建后闭包不回填，原两句永远 TypeError 被吞）)",
-      "patches/features/2026-12-25-o4-server (perf(o4, 2026-12-25): 本地静态服务器（https 3031）—— /assets/* 加 Cache-Control immutable、其余 no-cache；ETag=size + 304；去掉每请求 log；fs.stat/readFile 异步读（10MB core.js 不再同步阻塞主进程）；Content-Length 正确)"
+      "patches/features/2026-12-25-o4-server (perf(o4 v2, 2026-12-25; r30 修正): 本地静态服务器——ETag=size+构建号（asar size+mtime）；HTML no-store；immutable 仅限 basename 带 .<8hex>. 的 /assets；无 hash 的 /assets no-cache；If-None-Match 兼容 W/ 与逗号列表；isFile 兼容；stat 非 ENOENT 回 500；首次 /index.html 与首个 /assets/ 各打一条 log（perf-report marker）；fs.stat/readFile 异步)",
+      "patches/fixes/2026-12-26-player-light-letterbox (fix(player-letterbox-black v1, 2026-12-26): 浅色主题下视频上下留白（letterbox）压黑——覆盖上游 html.bili_light .bpx-player-video-wrap video{background:rgba(255,255,255,.92)}（追加到 player.92c27cff.css 末尾；旧壳 theme-fix2 同款）)",
+      "patches/fixes/2026-12-26-splash-hide-web-logo (fix(splash-webhide v2, 2026-12-26): 在 render/index.html 的 <head> 内联 <style id=bpc-hide-web-splash>#bili-splash{display:none!important}</style>——不再依赖 preload 注入时机（document.head/documentElement 在 preload 时可能为空，DOMContentLoaded 又晚于 Vue 模块脚本）；元素仍在 DOM，watchSplashReady 的移除信号不受影响)"
     ],
     "result": {
       "path": "web_engine/src/main/resources/resfile/resources/app.asar",
-      "size": 79196277,
-      "sha256": "72e3b67be3e305d46c10ef39f8de7130549b13220f4ebf59c11b6b4210fd7ee5",
-      "md5": "5f70071dbef4631e1c4159c975492064",
+      "size": 79197200,
+      "sha256": "c4c758780c6d00e56f109b5fa7c4e65ce33cc6263d80545bd6844cb961bfd94c",
+      "md5": "bcd221cdfe0c7fc75df883983a5df523",
       "files_changed_vs_upstream": [
         {
           "file": "index.js",
@@ -111,10 +113,22 @@
           "size": 533931,
           "delta": 225,
           "note": "tray-nav：goToPage 增 MinePage/MineWatchLaterPage/MineFavoritePage/MessagePage"
+        },
+        {
+          "file": "render/assets/player.92c27cff.css",
+          "size": 140763,
+          "delta": 847,
+          "note": "fix(player-letterbox-black v1): 浅色主题视频上下留白压黑（append CSS）"
+        },
+        {
+          "file": "render/index.html",
+          "size": 18647,
+          "delta": 76,
+          "note": "fix(splash-webhide v2): <style id=bpc-hide-web-splash> 内联隐藏 #bili-splash 大 logo（r31）"
         }
       ]
     },
-    "note": "2026-12-26 build r30（全篇审查高危修复，bug 对话实施）：S-H1 主窗 closeButtonRightMargin 32→22（SDK 6~22 上限）+ clamp + error 日志；P-H1 E6 prepend 首行补 \"use strict\";（原顶层 \"use strict\" 被挤出指令序言）；P-H2 E6 status 判反修正（ENABLED=1/ALREADY_ENABLED=2 才 flush，10s/30s+before-quit）；P-H3 O4 v2：ETag=size+构建号、HTML no-store、immutable 仅限带 hash 的 assets、no-cache 给无 hash、If-None-Match 兼容 W/ 列表、isFile 兼容、首次 index/asset 日志（perf-report marker）、stat 非 ENOENT 回 500；P-H4 D2 closed 动态读 liveRoomGpView + hideGpView 判空；E7 加 playerWindow/isAppQuited/isAppSlept 守卫 + before-quit 清 timer；S-H2 bundleName 三处运行期取值；S-H3 checkPermissions catch return；S-H4 ensureSession 并发去重+代次；S-H5 冷启动快捷方式动作暂存补执行；S-M1 DisplayAdapter off 回调引用；S-M12 stop() 清 dlReaperTimer；T：verify_asar 对齐+对照 local_build.result、gather-logs 渲染进程过滤、perf-report marker/噪音口径、apply_patch/patch_asar 备份移出 resfile + old⊂new hint",
+    "note": "2026-12-26 build r30（全篇审查高危修复，bug 对话实施）：S-H1 主窗 closeButtonRightMargin 32→22（SDK 6~22 上限）+ clamp + error 日志；P-H1 E6 prepend 首行补 \"use strict\";（原顶层 \"use strict\" 被挤出指令序言）；P-H2 E6 status 判反修正（ENABLED=1/ALREADY_ENABLED=2 才 flush，10s/30s+before-quit）；P-H3 O4 v2：ETag=size+构建号、HTML no-store、immutable 仅限带 hash 的 assets、no-cache 给无 hash、If-None-Match 兼容 W/ 列表、isFile 兼容、首次 index/asset 日志（perf-report marker）、stat 非 ENOENT 回 500；P-H4 D2 closed 动态读 liveRoomGpView + hideGpView 判空；E7 加 playerWindow/isAppQuited/isAppSlept 守卫 + before-quit 清 timer；S-H2 bundleName 三处运行期取值；S-H3 checkPermissions catch return；S-H4 ensureSession 并发去重+代次；S-H5 冷启动快捷方式动作暂存补执行；S-M1 DisplayAdapter off 回调引用；S-M12 stop() 清 dlReaperTimer；T：verify_asar 对齐+对照 local_build.result、gather-logs 渲染进程过滤、perf-report marker/噪音口径、apply_patch/patch_asar 备份移出 resfile + old⊂new hint ｜ 2026-12-26 16:0x build r31：player-light-letterbox（浅色视频上下留白压黑，append player.92c27cff.css）+ splash-hide-web-logo（index.html head 内联 style 隐藏 #bili-splash，不再依赖 preload 注入时机）；asar bcd221cd / 79,197,200 B；HAP 310,563,532 B（sha256 df2eacb6…）",
     "replay_order": [
       "patches/fixes/2026-12-23-window-replace-reload",
       "patches/features/2026-12-23-is-ohos-inject",
@@ -141,7 +155,9 @@
       "patches/fixes/2026-12-25-d2-gp-show",
       "patches/fixes/2026-12-26-d2-gp-hide",
       "patches/fixes/2026-12-26-d2-gp-closed",
-      "patches/features/2026-12-25-o4-server"
+      "patches/features/2026-12-25-o4-server",
+      "patches/fixes/2026-12-26-player-light-letterbox",
+      "patches/fixes/2026-12-26-splash-hide-web-logo"
     ]
   }
 }

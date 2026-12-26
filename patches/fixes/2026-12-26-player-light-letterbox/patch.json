@@ -1,0 +1,6 @@
+{
+  "mode": "append",
+  "inner": "render/assets/player.92c27cff.css",
+  "new": "new.txt",
+  "desc": "fix(player-letterbox-black v1, 2026-12-26): 浅色主题下视频上下留白（letterbox）压黑——覆盖上游 html.bili_light .bpx-player-video-wrap video{background:rgba(255,255,255,.92)}（追加到 player.92c27cff.css 末尾；旧壳 theme-fix2 同款）"
+}

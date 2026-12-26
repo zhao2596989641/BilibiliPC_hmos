@@ -1,0 +1,11 @@
+
+
+/* ===== fix(player-letterbox-black v1, 2026-12-26): 浅色主题下视频上下留白（letterbox）压黑 =====
+   上游浅色皮肤 render/assets/player.<hash>.css 里有一条 html.bili_light .bpx-player-video-wrap video
+   {background:rgba(255,255,255,.92)}——视频元素自带白色底；视频比例与容器不符时上下留白露出的就是这层白
+   （主人截图：播放窗/全屏浅色模式视频上下白块）。视频区是"影院"不是文档流，主题色不该侵入。
+   只压视频区包裹层与 video 元素本身；播放器外的页面/侧栏/卡片保持浅色。
+   旧壳 2026-10-17 feat(theme-fix2) 同款（全屏/非全屏都覆盖）。 */
+html.bili_light .bpx-player-video-wrap,
+html.bili_light .bpx-player-video-wrap video,
+html.bili_light video.bpx-player-video{background-color:#000!important}
