@@ -892,7 +892,9 @@ export class MediaSessionAdapter extends BaseAdapter {
       }
       // feat(quickbar): Dock 图标观看进度（播放窗媒体状态；暂停也更新为 PAUSED）
       try {
-        QuickBarProgress.update(payload.position ?? 0, payload.duration ?? 0, payload.state === 'playing');
+        // buffering 也算播放意图（Dock 进度条别在缓冲时闪成暂停态）
+        QuickBarProgress.update(payload.position ?? 0, payload.duration ?? 0,
+          payload.state === 'playing' || payload.state === 'buffering');
       } catch (eQbU) {
       }
       if (widVal > 0) {
