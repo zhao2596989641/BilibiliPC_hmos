@@ -16,7 +16,7 @@
         "name": "ohos.permission.READ_WRITE_DOWNLOAD_DIRECTORY",
         "reason": "$string:reason",
         "usedScene": {
-          "abilities": ["FormAbility"],
+          "abilities": ["EntryAbility", "BrowserAbility", "StatelessAbility", "TaskManagerAbility", "HideKeeperAbility", "StatusBarEntryAbility", "BrowserEmbeddedAbility"],
           "when": "always"
         }
       },
@@ -24,7 +24,7 @@
         "name": "ohos.permission.READ_WRITE_DOCUMENTS_DIRECTORY",
         "reason": "$string:reason",
         "usedScene": {
-          "abilities": ["FormAbility"],
+          "abilities": ["EntryAbility", "BrowserAbility", "StatelessAbility", "TaskManagerAbility", "HideKeeperAbility", "StatusBarEntryAbility", "BrowserEmbeddedAbility"],
           "when": "always"
         }
       },
@@ -32,7 +32,7 @@
         "name": "ohos.permission.READ_WRITE_DESKTOP_DIRECTORY",
         "reason": "$string:reason",
         "usedScene": {
-          "abilities": ["FormAbility"],
+          "abilities": ["EntryAbility", "BrowserAbility", "StatelessAbility", "TaskManagerAbility", "HideKeeperAbility", "StatusBarEntryAbility", "BrowserEmbeddedAbility"],
           "when": "always"
         }
       },
@@ -41,7 +41,7 @@
         "reason": "$string:reason",
         "usedScene": {
           "abilities": [
-            "FormAbility"
+            "EntryAbility", "BrowserAbility", "StatelessAbility", "TaskManagerAbility", "HideKeeperAbility", "StatusBarEntryAbility", "BrowserEmbeddedAbility"
           ],
           "when":"always"
         }
@@ -51,7 +51,7 @@
         "reason": "$string:reason",
         "usedScene": {
           "abilities": [
-            "FormAbility"
+            "EntryAbility", "BrowserAbility", "StatelessAbility", "TaskManagerAbility", "HideKeeperAbility", "StatusBarEntryAbility", "BrowserEmbeddedAbility"
           ],
           "when":"always"
         }
@@ -62,10 +62,34 @@
       {
         "name": "ohos.permission.MICROPHONE",
         "reason": "$string:microphone",
+        "usedScene": {
+          "abilities": [
+            "EntryAbility",
+            "BrowserAbility",
+            "StatelessAbility",
+            "TaskManagerAbility",
+            "HideKeeperAbility",
+            "StatusBarEntryAbility",
+            "BrowserEmbeddedAbility"
+          ],
+          "when": "inuse"
+        }
       },
       {
         "name": "ohos.permission.CAMERA",
         "reason": "$string:camera",
+        "usedScene": {
+          "abilities": [
+            "EntryAbility",
+            "BrowserAbility",
+            "StatelessAbility",
+            "TaskManagerAbility",
+            "HideKeeperAbility",
+            "StatusBarEntryAbility",
+            "BrowserEmbeddedAbility"
+          ],
+          "when": "inuse"
+        }
       },
       {
         "name": "ohos.permission.PRINT"
@@ -73,6 +97,18 @@
       {
         "name": "ohos.permission.READ_PASTEBOARD",
         "reason": "$string:access_pasteboard",
+        "usedScene": {
+          "abilities": [
+            "EntryAbility",
+            "BrowserAbility",
+            "StatelessAbility",
+            "TaskManagerAbility",
+            "HideKeeperAbility",
+            "StatusBarEntryAbility",
+            "BrowserEmbeddedAbility"
+          ],
+          "when": "inuse"
+        }
       },
       {
         "name": "ohos.permission.ACCESS_BIOMETRIC"
@@ -82,14 +118,26 @@
       },
       {
         "name": "ohos.permission.DISTRIBUTED_DATASYNC",
-        "reason": "$string:distributed_datasync"
+        "reason": "$string:distributed_datasync",
+        "usedScene": {
+          "abilities": [
+            "EntryAbility",
+            "BrowserAbility",
+            "StatelessAbility",
+            "TaskManagerAbility",
+            "HideKeeperAbility",
+            "StatusBarEntryAbility",
+            "BrowserEmbeddedAbility"
+          ],
+          "when": "inuse"
+        }
       },
       {
         "name": "ohos.permission.ACCESS_BLUETOOTH",
         "reason": "$string:access_bluetooth",
         "usedScene": {
           "abilities": [
-            "FormAbility"
+            "EntryAbility", "BrowserAbility", "StatelessAbility", "TaskManagerAbility", "HideKeeperAbility", "StatusBarEntryAbility", "BrowserEmbeddedAbility"
           ],
           "when":"always"
         }
@@ -125,11 +173,6 @@
       {
         "name": "ohos.permission.LOCK_WINDOW_CURSOR"
       }
-    ],
-    "definePermissions": [
-      {
-        "name": "ohos.permission.LOCK_WINDOW_CURSOR"
-      },
     ]
   }
 }

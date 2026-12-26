@@ -16,7 +16,6 @@ import { DesktopShortcut } from '../interface/CommonInterface'
 import bundleManager from '@ohos.bundle.bundleManager';
 import { promptAction } from '@kit.ArkUI';
 import { BusinessError } from '@kit.BasicServicesKit';
-import { kvManager, KVStoreInterface } from '../utils/KVStore';
 import { ContextAdapter } from './ContextAdapter';
 
 const TAG: string = 'WebAppAdapter';
@@ -72,7 +71,8 @@ export class WebAppAdapter extends BaseAdapter {
     if (!uiContext) {
       uiContext = this.ctxAdapter.getContext() as common.UIAbilityContext;
     }
-    const kvStore: KVStoreInterface | undefined = await kvManager.getKVStore('webapp');
+    // fix(dead-kv v1, 2026-12-26 / r38): 删除 KVStore 写入——KVManager.init() 全仓 0 调用（kvStore 恒 undefined），
+    // 且该 KV 全仓无任何读取方：唯一作用是 addData 空跑 + 每次快捷键创建打一条 getKVStore 错误日志。
 
     let bundleName: string = '';
     try {
@@ -110,12 +110,6 @@ export class WebAppAdapter extends BaseAdapter {
         .then((result: productViewManager.CheckShortcutResult) => {
           productViewManager.requestNewPinShortcut(uiContext, result.tid)
             .then(() => {
-              kvStore?.addData(shortcutId, JSON.stringify({
-                'openAsWindow': shortcut.openAsWindow,
-                'label': shortcut.label,
-                'icon': shortcut.foregroundIconPath,
-                'appId': shortcutId
-              }));
               callback(true);
             }).catch((error: BusinessError) => {
             const msg = this.getErrorMessage(error.code);

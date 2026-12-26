@@ -3,7 +3,6 @@
     "products": [
       {
         "name": "default",
-        "signingConfig": "default",
         "compileSdkVersion": "26.0.1",
         "targetSdkVersion": "26.0.0",
         "compatibleSdkVersion": "6.0.0(20)",
@@ -22,21 +21,6 @@
       },
       {
         "name": "release"
-      }
-    ],
-    "signingConfigs": [
-      {
-        "name": "default",
-        "material": {
-          "storePassword": "00000020ABA969FC6C985AB01DA63FFD20416824275CF6D7FFED4432335B2AD4BD4482E11604D5C46219674AF78CB964",
-          "certpath": "/storage/Users/currentUser/.ohos/config/default_bilibili_PCBRpFHT3H-clNAk-ZaQ1Ce4Icw1zv_FZWquFkpLc-fYc.cer",
-          "keyAlias": "debugKey",
-          "keyPassword": "00000020ABA969FC6C985AB01DA63FFD20416824275CF6D7FFED4432335B2AD4BD4482E11604D5C46219674AF78CB964",
-          "profile": "/storage/Users/currentUser/.ohos/config/default_bilibili_PCBRpFHT3H-clNAk-ZaQ1Ce4Icw1zv_FZWquFkpLc-fYc.p7b",
-          "signAlg": "SHA256withECDSA",
-          "storeFile": "/storage/Users/currentUser/.ohos/config/default_bilibili_PCBRpFHT3H-clNAk-ZaQ1Ce4Icw1zv_FZWquFkpLc-fYc.p12"
-        },
-        "type": "HarmonyOS"
       }
     ]
   },

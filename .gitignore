@@ -1,4 +1,5 @@
 # 构建产物 / 缓存（不入库）
+/build-profile.signing.json5
 /build/
 /**/build/
 /.hvigor/

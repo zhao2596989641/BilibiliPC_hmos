@@ -41,19 +41,22 @@ unset NODE_OPTIONS                            # 沙箱 node shim 会污染 hvigo
 - **待确认项见 TASKS §一**；不确定的字段先问主人，不擅自改包名/设备类型/许可。
 
 
-## 五、Phase 0 构建与签名（2026-12-22 实测）
+## 五、构建与签名（r38 起：签名配置外置）
+
+**仓库里的 `build-profile.json5` 不再包含 `signingConfigs`**（r38 清理：口令/密钥路径/本机绝对路径不入库）。本机签名材料放在被 `.gitignore` 忽略的 `build-profile.signing.json5`（格式 `{"signingConfigs":[...]}`，从 DevEco 自动签名后的 `build-profile.json5` 拷贝）。
 
 ```bash
-export PATH=/storage/Users/currentUser/.harmonybrew/bin:$PATH
-export HOME=/storage/Users/currentUser
 cd /storage/Users/currentUser/Documents/codes/bilibili_hmos/codes/bilibili_PC
-unset NODE_OPTIONS
-node /storage/Users/currentUser/.deveco/bin/devecocli build --product default --build-mode debug
-# 产物（未签名）：electron/build/default/outputs/default/electron-default-unsigned.hap（约 209MB）
+# 带签名构建（推荐；自动合并本地签名 → 调 devecocli → 恢复模板）：
+python3 scripts/build-signed.py
+# 可透传参数：python3 scripts/build-signed.py --product default --build-mode debug
+# 产物：electron/build/default/outputs/default/electron-default-signed.hap
 ```
-
+- 脚本会临时把 `build-profile.signing.json5` 的 `signingConfigs` 合并进 `build-profile.json5`，构建结束/失败/中断都在 `finally` 里恢复模板；若异常残留可 `git checkout -- build-profile.json5`。
+- 未配置本地签名文件时，直接 `devecocli build` 仍可出**未签名** HAP（~209MB）；新机器先按 DevEco 自动签名生成材料，再把 `signingConfigs` 拷到 `build-profile.signing.json5`。
+- **DevEco 自动签名**：DevEco 会往 `build-profile.json5` 写入 `signingConfigs` 与 product 的 `signingConfig`——**不要提交这处改动**；把 `signingConfigs` 内容同步到本地 `build-profile.signing.json5` 后 `git checkout -- build-profile.json5` 恢复模板。
 - 首次构建会自动生成 `oh_modules/`（不入库）与各模块 lock 文件（入库）。
-- **签名**：已由主人在 DevEco 自动签名，写回 `build-profile.json5` 的 `signingConfigs`（材料在 `~/.ohos/config/default_bilibili_PC*.{p12,p7b,cer}`，不入库；`storePassword/keyPassword` 为 DevEco 加密串，随项目提交）。签名后构建产物为 `electron-default-signed.hap`（约 210 MB）。
+- **签名材料**：`~/.ohos/config/default_bilibili_PC*.{p12,p7b,cer}`（不入库）；`storePassword/keyPassword` 只在本地 `build-profile.signing.json5`。
 - **签名校验**：`hap-sign-tool verify-app -inFile <signed.hap> -outCertChain /tmp/c.cer -outProfile /tmp/p.p7b` → `hap verify successed!`；profile 内 `bundle-name` 应为 `com.lyldeer.bilibiliPC`、`type` 为 `debug`。
 - **hdc / 安装**：DSH 沙箱内 hdc 不可用（`hdc list targets` 为空）；真机安装/启动请在系统终端或 DevEco Run 里执行。
 - 发布包校验：`v40.0.1.20261028.2-release.zip` 385,446,137 B，sha256 `5268fe3c994ec2ce48a999fd6b5029d9cb0e409b07c0395e2a6072e50cb3e1ac`；解压得到的 `ohos_hap` 中 `electron/libs/arm64-v8a/` 的 3 个 so 不入库，哈希见 `vendor/cpf/v40/manifest.json`。
