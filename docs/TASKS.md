@@ -2,6 +2,7 @@
 
 > 状态：`[ ]` 未开始 / `[~]` 进行中 / `[x]` 已完成 / `[?]` 待主人确认。
 > 每条尽量带验收判据；完成后在 LOGBOOK 记一笔。
+> **收尾说明（2026-12-26 21:34）**：主人决定「先改到这里」。当前构建 **r38**（见 STATUS）。本文件 r30–r38 段中旧的「待验收/待：」行多为历史过程记录：r34–r36 相关主人已反馈暂未见问题（未逐项复验）；r37/r38 待安装验收；其余可选项已暂缓（见文末「十一、后续（暂缓）」）。
 
 ## 一、待主人确认（Phase 0 前）
 
@@ -99,26 +100,26 @@
 - [ ] P3-4 建立可重复的构建/校验/日志收集流程
 - **验收**：补丁集小且断言全绿；回归清单通过。
 
-## 七、Phase 4 · 内核掌控（按需）
+## 七、Phase 4 · 内核掌控（按需，2026-12-26 收尾暂缓）
 
-- [ ] P4-1 记录 CPF 源码构建环境要求与步骤（Linux x86_64，200GB+，32GB+ RAM，command-line-tools 6.0.2.640）
-- [ ] P4-2 仅在需要修改内核时启动构建；产出可复现构建记录
-- [ ] P4-3 建立内核版本升级机制（v40 → v46/48/49/51）
+- [~] P4-1 记录 CPF 源码构建环境要求与步骤（Linux x86_64，200GB+，32GB+ RAM，command-line-tools 6.0.2.640）——未启动，暂缓
+- [~] P4-2 仅在需要修改内核时启动构建；产出可复现构建记录——按需项，未启动
+- [~] P4-3 建立内核版本升级机制（v40 → v46/48/49/51）——按需项，未启动
 
 ## 八、待验收（不阻塞后续开发）
 
-- [ ] P1-A 暂停几分钟后恢复播放
-- [ ] P1-B 切后台 / 回前台（主窗/播放窗）
+- [~] P1-A 暂停几分钟后恢复播放（2026-12-26 收尾，未专项复验，暂缓）
+- [~] P1-B 切后台 / 回前台（主窗/播放窗）（2026-12-26 收尾，未专项复验，暂缓）
 - [x] P2-A（第一轮已过）系统播控中心：标题/进度显示、播放/暂停、上一集/下一集、±15s、拖条、hover 不串台（2026-12-23 主人）
 - [x] P2-A2a（第二轮已过）封面显示；非最小化（焦点/非焦点）时点播控卡片唤起播放窗（2026-12-23 主人）
 - [x] P2-A2b（第四轮已过，2026-12-23）播放窗**最小化**时点播控卡片唤起播放窗（不闪退）；关闭播放窗释放播控内容；重开恢复
-- [ ] P2-B 换视频/切集后元数据刷新（复核）；直播页封面/标题表现记录；番剧（无 bvid）封面暂不支持
+- [~] P2-B 换视频/切集后元数据刷新（r34 已做进度/元数据同步，未专项复核）；直播页封面/标题表现记录（r33 已补）；番剧（无 bvid）封面未支持——收尾暂缓
 
 ## 九、阻塞 / 风险
 
 - 2026-12-23：Phase 1 **Go**（暂停恢复/前后台待验收）；Phase 2：P2-0 IS_OHOS 回归通过；**P2-1 第四轮验收通过并完结**；**P2-4 主题/开屏**：第四轮已验收通过（2026-12-24 12:48）；**P2-4b 三键 / P2-4c 托盘 / P2-4d 关窗**第五轮已实现待验收；P2-4e 待做；性能两项（冷启动、首个播放页黑屏）入 P3 待办；**CPF 实例键队列隐患已收敛**：`onAcceptWant` 的 `instanceKey` 分支在 want 带 `xcomponentId` 时不再 `cacheUniqueId`，避免残留旧键；`AbilityIdController` 本体未改。暂无阻塞。
 
-## 九、Phase 4 · 性能优化（2026-12-25）
+## 十、Phase 4 · 性能优化（2026-12-25）
 
 - [x] 方案 v1（share/2026-12-25-perf-plan-v1-lead.md）+ bug 对话审查（...-review-bug.md）+ 回复/v2（...-reply-lead.md）
 - [x] **E0 冷启动空档**：删 preload `bili/bridgePortInfo` sendSync（无 handler，阻塞 5.2~5.7s）；加 `[mb-t]` 打点；`tools/perf-report.py`；HAP 310,532,852 B（asar 7fda65b6）——待主人实测
@@ -141,20 +142,27 @@
 - [x] **build r31（主人 r30 反馈）**：播放窗浅色 letterbox 压黑（append player.css + player.html ?v=r31 绕过 immutable 缓存）；开屏网页大 logo 隐藏（index.html 内联 style）；asar `3c84b206…`/79,197,206 B；HAP 310,563,524 B（sha256 `bb88421a…`）；见 `docs/sessions/2026-12-26-r31.md`
 - [ ] 待：r31 验收（播放窗浅色上下黑边、开屏无大 logo）；r30 验收数据（主窗三键配色/decor 401 是否归零、冷启动两次 E6、升级后缓存、直播窗 D2、Dock 快捷方式冷启动）；r31 中危（S-M3 等）
 - [x] **build r32（中危项，2026-12-26）**：r31 日志验收通过（冷启 4.956/4.674s、decor margin=22、401/LogMethodCall 归零）；r32 修 S-M4/5/6/7/9(缓存)/10/13/14/15/16 + P-M4/5/6/8 + o5-applog-entry；asar `da632398…`/79,200,129 B；HAP 310,582,545 B（sha256 `6de8ceb5…`）；见 `docs/sessions/2026-12-26-r32.md`
-- [ ] 待：r32 验收（冷启、主题、播放/封面、分享缩略图、fs-exit 重进全屏不误踢）；r33：startWindowMoving 1300001×98 排查、S-M3 三键双源/死字段、S-M8 EtsBridge 自测代码、--inspect、single createLiveRoomViews、E4 flags 实验、M2 player 打点
+- [x] r32 后续：r33 日志验收通过（冷启/No URI required=0/fs-exit retry skipped 生效）；S-M3 死字段、S-M8、--inspect 已随 r37 清理；startWindowMoving 自 r33 起未复现；single createLiveRoomViews/E4 flags/M2 player 打点暂缓
 - [x] **build r33（播控中心 AVSession 回归修复，2026-12-26）**：根因=壳层 destroy 后 Chromium system_media_controls 抢建唯一 AVSession（6600101）；修复=CmdArgs 禁用 HardwareMediaKeyHandling,MediaSessionService + MediaSessionAdapter 隐藏 deactivate 复用 + 作者名（md.artist / view.owner.name / get_anchor_in_room.uname）+ 直播封面；r32 日志验收通过（冷启 7.010/4.308/4.005s、No URI required=0、fs-exit retry skipped 生效）；asar `08042bb3…`/79,200,643 B；HAP 310,587,794 B（sha256 `b6eb6924…`）；见 `docs/sessions/2026-12-26-r33.md`
-- [ ] 待：r33 验收（播控 15s/封面/作者=UP/点卡片只拉播放窗/隐藏重开与换视频反复建会话/直播窗三件套）；r33 余项：startWindowMoving 1300001（r32 日志 58 条集中 17:20:58~59）、S-M3 三键双源/死字段、S-M8 EtsBridge、--inspect、single createLiveRoomViews、UPSTREAM/README 文档漂移
+- [x] r33 后续：r33 日志验收通过（Chromium 媒体会话 0 尝试、artist resolved 4 条、直播封面）；余项 S-M3/S-M8/--inspect/UPSTREAM/README 漂移已随 r37/r38 清理；startWindowMoving 未复现；single createLiveRoomViews 暂缓
 - [x] **build r34（播控进度同步 + 关窗释放，2026-12-26）**：r33 日志验收通过（Chromium media session 0 尝试、artist resolved 4 条、live cover）；r34：恢复 onWindowHidden → destroySession（12-23 原补丁「关播放窗即释放播控」）；按华为规范重写 AVPlaybackState（只 state/position/speed 变化时更新、带 speed、BUFFERING speed 0、取消 5s 周期重发、seeked/seeking/playing/ratechange 立即投、漂移>2s 兜底）；preload 增 buffering/rate/ev 与 seeking/waiting/stalled/playing/ratechange/ended；asar `5c1759d5…`/79,202,360 B；HAP 310,584,295 B（sha256 `6dd89971…`）；见 `docs/sessions/2026-12-26-r34.md`
-- [ ] 待：r34 验收（进度条平滑跟随/应用内 seek 立即同步/缓冲时播控停走/倍速/关窗立即释放 + 重开恢复 + 反复多次）；后续：S-M3 三键死字段、S-M8 EtsBridge、--inspect、single createLiveRoomViews、UPSTREAM/README 文档漂移、startWindowMoving（r33 未复现）
+- [~] r34 验收：进度同步/关窗释放未逐项记录；主人 2026-12-26 21:1x 反馈 r34–r36 包「看起来没啥问题了」；后续 S-M3/S-M8/--inspect/UPSTREAM/README 已随 r37/r38 清理
 - [x] **build r35（冷启动托盘三项误现 tray-state v5，2026-12-26）**：日志（This PC-1798288505）20:34:51 预载空白页 `player.html?isWindowNewOpen=true` 被算作有播放窗 → `hasPlayer=true, groups=3`；r31/r32/r33 同（非 r34 引入；B站加 query 使 v4「无 query=预载」失效）；r35：`hasPlayerWindow` 改 `isRealPlayerUrl`（bvid/aid/ep_id/season_id/cid/type=ugc|ogv）+ `refreshTrayPlayerState` 统一入口 + onWindowHidden/onWindowShown 当帧刷新托盘；asar 不变 `5c1759d5…`/79,202,360 B；HAP 310,584,295 B（sha256 `87ec6cec…`）；见 `docs/sessions/2026-12-26-r35.md`
-- [ ] 待：r34/r35 验收（播控进度同步/关窗释放、冷启动托盘三项、点视频/直播出现、关窗立即消失、直播窗保留）；后续：S-M3、S-M8、--inspect、single createLiveRoomViews、UPSTREAM/README 文档漂移
+- [~] r34/r35 验收：主人 2026-12-26 21:1x 反馈暂未见问题（未逐项复验）；相关后续项已随 r37/r38 清理；single createLiveRoomViews 暂缓
 - [x] **build r36（主窗预览误建播控卡片 main-preview v1，2026-12-26）**：日志（This PC-1798289477，r34 进程）20:47:18 主窗搜索页 hover 预览 video `status received ... wid=479->1` 未判为 shell（ownerDocument URL 不含 index.html）→ 建 AVSession、launchAbility=browser1、时长 352s，卡片显示「搜索-哔哩哔哩/05:52」并点击激活主窗；r36：preload report() 顶层 index.html 早退 + payload 加 top + ArkTS isShellWin 三重（url/top/窗口键=1）+ 日志带 url/top；asar `6c4253d7…`/79,203,059 B；HAP 310,582,848 B（sha256 `7bc98ce5…`）；见 `docs/sessions/2026-12-26-r36.md`
 - [x] r36 验收：主人 2026-12-26 21:1x 反馈「看起来好像是没啥问题了」（未逐项复验）；r37 在其上做遗留清理
-- [ ] **r37 候选（清理批，待主人点头；无阻塞缺陷）**：
+- [x] **r37 候选（清理批）**：已由 build r37/r38 执行（见下）；原计划保留作记录：
   - 建议修：S-M9 `--inspect` 仅 dev/去掉；S-M8 删 EtsBridgeAdapter+EtsBridgeAdapterBind（已核 app.js/preload 0 引用，仅 JsBindingMethod 注册）；S-M3 剩余死字段（WebBaseAbility.maximizable/minimizable/closable/titleButtonVisible、WebAbility 计算）；S-M2 ContinueAbility 源侧 ENABLE_FILE_CONTINUATION gating + 权限检查缓存；低危：PrintAdapter fd 未 close、CertManagerAdapter readSync 无 try/finally、QuickLoginButtonComponent 5s timer 未清/重复 fontWeight/重复 ForEach(privacyText)、WebAbility.decorDark 死字段、Index/NodeHandleWindow build 路径 info 日志；S-M12 stop() 调用方 / focusPlayerWindowOnLaunch timer 记 id；KVStore kvManager.init 死码。
   - 文档/工具：UPSTREAM.md 仍写「仅 1 个补丁」、根 README 仍 Phase 1；P-M10 manifest README/desc/计数漂移；fetch-asar.sh 默认校验；perf-report.py 多启动分段；build-profile signingConfigs 提交入库（建议移出/模板化）；module.json5 权限清单收敛（FormAbility 不存在等）。
   - 观察/可选（暂不动）：startWindowMoving fail 1300001（r31 98/r32 58 条，r33+r34+r36 日志 0，不可复现）；RunningLock permission denied 9 条；FeatureManager get config failed 4724 条/17min（Ace 系统日志噪音）；Failed to obtain the main window 5 条（CPF 既有）；E4 flags 实验、M2 player 窗打点、single 模式 createLiveRoomViews eager、S-M11 decor 隐藏态轮询、P-M9 splash 100ms 观感。
 - [x] **build r37（审查遗留清理批，2026-12-26）**：S-M9 去 `--inspect`；S-M8 删 EtsBridgeAdapter/EtsBridgeAdapterBind+JsBindingMethod 注册；S-M3 三键/decorDark 死字段；S-M2 ContinueAbility 源侧 gate+权限缓存；S-M12 `WebAbilityStage.onDestroy` 调 `MediaSessionAdapter.stop()`/`ContinuationShareAdapter.stop()`+focus timer 记 id；PrintAdapter/CertManagerAdapter fd 关闭；QuickLogin timer/重复 fontWeight；Index/NodeHandleWindow 去渲染期日志；fetch-asar 默认校验 manifest；perf-report 多启动分段；manifest patches 全量同步+补 2 README；UPSTREAM/README/STATUS 更新；asar 不变 `6c4253d7…`/79,203,059 B；HAP **310,557,761 B**（sha256 `e00b3d66…`）；见 `docs/sessions/2026-12-26-r37.md`
-- [ ] 待：r37 验收（启动/登录/播放/打印/证书/拖拽窗口/托盘/播控回归；日志确认不再有 `--inspect`、JS 绑定无 EtsBridgeAdapter 注册报错）；待主人确认：signingConfigs 移出仓库、module.json5 权限瘦身、KVStore.init 是否补；观察：startWindowMoving/RunningLock/FeatureManager
+- [~] r37 验收：已被 r38 包覆盖，待主人安装 r38 时一并回归；signingConfigs 移出仓库、module.json5 权限声明修正、KVStore 清理已在 r38 完成
 - [x] **build r38（签名配置外置 + 权限声明修正 + KVStore 死路径清理，2026-12-26）**：`build-profile.json5` 去 `signingConfigs`/`signingConfig`，本地 `build-profile.signing.json5`（gitignore）+ `scripts/build-signed.py` 临时合并/构建/恢复（PLAYBOOK §五）；`web_engine/src/main/module.json5`：FormAbility→7 真实 abilities、MICROPHONE/CAMERA/READ_PASTEBOARD/DISTRIBUTED_DATASYNC 补 usedScene(inuse)、删无效 definePermissions(LOCK_WINDOW_CURSOR)，保留全部能力权限并写 `docs/reports/r38-permissions.md`；删 WebAppAdapter 的 getKVStore/addData 与 `utils/KVStore.ets`；asar 不变 `6c4253d7…`/79,203,059 B；HAP **310,539,737 B**（sha256 `14b10b3b…`）；见 `docs/sessions/2026-12-26-r38.md`
-- [ ] 待：r38 验收（构建脚本/安装/启动/登录/播放/直播/托盘/播控/下载上传文件选择/打印/证书/权限弹窗/Dock 快捷方式）；后续可选：权限白名单进一步收敛（需真机核对）、S-M11 decor 隐藏态轮询、E4 flags、M2 player 打点、single eager；观察：startWindowMoving/RunningLock/FeatureManager
+- [~] 待：r38 安装验收（构建脚本/安装/启动/登录/播放/直播/托盘/播控/下载上传文件选择/打印/证书/权限弹窗/Dock 快捷方式）；后续可选与观察项见文末「十一、后续（暂缓）」
+
+## 十一、后续（暂缓，2026-12-26 21:34 主人：先不管了）
+
+- 权限白名单进一步收敛（DISTRIBUTED_DATASYNC 若确认不做文件续传、传感器/定位/蓝牙/截屏等按真机核对）——理由/现状见 `docs/reports/r38-permissions.md`。
+- S-M11 decor 轮询隐藏态暂停/事件驱动；E4 `bilibili-flags.conf` 实验；M2 player 窗单独性能打点；single 模式 createLiveRoomViews eager；P-M9 splash 100ms 观感。
+- 观察项：`startWindowMoving fail 1300001`（r33+ 不可复现）、`RunningLock` 权限拒绝、`FeatureManager get config failed`（Ace 系统日志噪音）、`Failed to obtain the main window`（CPF 既有）。
+- 待主人安装 **r38** 验收；后续若要动权限/性能优化，先看本节与 `docs/sessions/2026-12-26-r38.md`。

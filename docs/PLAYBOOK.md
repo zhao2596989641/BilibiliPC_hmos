@@ -13,7 +13,7 @@ unset NODE_OPTIONS                            # 沙箱 node shim 会污染 hvigo
 ```
 
 - git 用 `~/.harmonybrew/bin/git`；python3 若 pad 报错用 `/storage/Users/currentUser/.harmonybrew/bin/python3`；hdc 在 `~/.harmonybrew/bin/hdc`。
-- 构建工具：`/storage/Users/currentUser/.deveco/bin/devecocli build --product default --build-mode debug`（Phase 0 适配新项目后使用）。
+- 构建工具：`/storage/Users/currentUser/.deveco/bin/devecocli build --product default --build-mode debug`（Phase 0 适配新项目后使用）；r38 起带签名构建走 `python3 scripts/build-signed.py`（见 §五）。
 
 ## 二、红线
 

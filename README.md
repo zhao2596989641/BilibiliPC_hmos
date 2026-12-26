@@ -5,7 +5,7 @@
 
 ⚠️ **非官方项目**，与哔哩哔哩官方无关。客户端本体版权归上海宽娱数码科技有限公司所有；许可与第三方声明见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
 
-> 📌 **当前阶段（2026-12-26，r37）**：Phase 0/1 通过；Phase 2 壳功能重建 + Phase 3 性能优化 + r30–r36 审查/播控/托盘修复已完成，最新 **r38**（签名配置外置 + 权限声明修正 + KVStore 死路径清理）构建成功（HAP **310,539,737 B**；asar 仍为 30 补丁 `6c4253d7…` / 79,203,059 B，含上游 v1.21.2-1 `app.asar`）；签名配置改由本地 `build-profile.signing.json5` + `python3 scripts/build-signed.py` 构建；待主人安装 r38 验收，详见 [docs/STATUS.md](docs/STATUS.md)、[docs/sessions/2026-12-26-r38.md](docs/sessions/2026-12-26-r38.md) 与 [docs/reports/r38-permissions.md](docs/reports/r38-permissions.md)。
+> 📌 **当前阶段（2026-12-26，r38 收尾）**：Phase 0/1 通过；Phase 2 壳功能重建 + Phase 3 性能优化 + r30–r36 审查/播控/托盘修复已完成，最新 **r38**（签名配置外置 + 权限声明修正 + KVStore 死路径清理）构建成功（HAP **310,539,737 B**；asar 仍为 30 补丁 `6c4253d7…` / 79,203,059 B，含上游 v1.21.2-1 `app.asar`）；签名配置改由本地 `build-profile.signing.json5` + `python3 scripts/build-signed.py` 构建；待主人安装 r38 验收，详见 [docs/STATUS.md](docs/STATUS.md)、[docs/sessions/2026-12-26-r38.md](docs/sessions/2026-12-26-r38.md) 与 [docs/reports/r38-permissions.md](docs/reports/r38-permissions.md)。
 > 旧项目保留在同级 [`../bilibili-electron-HarmonyOS`](../bilibili-electron-HarmonyOS)（已独立为旧仓库根），只作参考与回退，不再在新项目里继续缝补。
 
 ---
@@ -27,10 +27,10 @@
 | 设备类型 | **仅 `2in1`** |
 | SDK（沿用旧工程） | compile 26.0.1 / target 26.0.0 / compatible 6.0.0(20) |
 | 版本 | `0.0.1` / versionCode `1000000` |
-| 签名 | DevEco 自动签名（Phase 0 在 DevEco 中配置） |
+| 签名 | 主人已在 DevEco 自动签名；r38 起 signingConfigs 不入库（本地 `build-profile.signing.json5` + `python3 scripts/build-signed.py`，见 PLAYBOOK §五） |
 | 目标内核 | CPF Electron **v40**（`v40.1.0-openharmony` / 发布包 `v40.0.1`） |
 | 回退内核候选 | CPF Electron **v37**（`v37.2.0-openharmony`，官方 README 标注维护中） |
-| 应用层 | `msojocs/bilibili-linux` 的 `app.asar`（旧仓当前基线 v1.21.1-1；新项目以届时最新版为准） |
+| 应用层 | `msojocs/bilibili-linux` **v1.21.2-1** `app.asar`（原包 79,069,690 B / sha256 `33e69726…`）+ 30 个本地补丁（`6c4253d7…` / 79,203,059 B，见 manifest 与 STATUS 当前构建行） |
 | 旧仓库 | `../bilibili-electron-HarmonyOS`（根迁移提交 `c3b0b5a`） |
 
 > 真机安装/启动由主人执行（DSH 沙箱内 hdc 不可用）；命令见 [docs/STATUS.md](docs/STATUS.md) §四。
@@ -49,7 +49,8 @@
 | [docs/UPSTREAM.md](docs/UPSTREAM.md) | 上游版本与链接（CPF / bilibili-linux） |
 | [docs/PLAYBOOK.md](docs/PLAYBOOK.md) | 环境与踩坑速查（精简版，详细见旧仓） |
 | [docs/LOGBOOK.md](docs/LOGBOOK.md) | 活动流水账 |
-| [docs/sessions/](docs/sessions/) | 每轮详细过程 |
+| [docs/sessions/](docs/sessions/) | 每轮详细过程（r30–r38 按轮记录） |
+| [docs/reports/r38-permissions.md](docs/reports/r38-permissions.md) | module.json5 26 项权限逐项保留理由与 r38 修正记录 |
 
 ---
 
@@ -64,15 +65,15 @@ bilibili_PC/
 ├── docs/                     文档中枢
 ├── vendor/cpf/v40/           CPF v40 来源与 so 哈希 manifest（另含默认 app 归档）
 ├── vendor/asar/v1.21.2-1/    上游 B 站 app.asar 来源/哈希 manifest
-├── scripts/                  fetch-asar.sh / verify_asar.py
-├── tools/                    gather-logs.sh（真机日志导出）
+├── scripts/                  build-signed.py（带本地签名构建）/ fetch-asar.sh / verify_asar.py
+├── tools/                    gather-logs.sh / perf-report.py / patch_asar.py / read_asar.py
 ├── logs/                     真机日志（不入库）
 ├── hvigor/ hvigorfile.ts     构建配置
-├── build-profile.json5       工程配置（deviceTypes=2in1；签名由 DevEco 自动生成）
+├── build-profile.json5       工程配置（deviceTypes=2in1；不含 signingConfigs，本地签名放被忽略的 build-profile.signing.json5）
 └── oh-package.json5          工程包信息
 ```
 
-> 模块代码来自 CPF v40 官方 `ohos_hap`，当前未加自定义补丁；`electron/libs/` 的 so 被 `.gitignore` 忽略，来源/哈希见 `vendor/cpf/v40/manifest.json`。构建命令见 `docs/PLAYBOOK.md`。
+> 模块代码以 CPF v40 官方 `ohos_hap` 为基线，之后按轮次叠加了本地壳改动（r30–r38，见 `docs/sessions/` 与 `docs/STATUS.md`）；`app.asar` 叠加 30 个可重放补丁（`patches/`）。`electron/libs/` 的 so 被 `.gitignore` 忽略，来源/哈希见 `vendor/cpf/v40/manifest.json`。构建命令见 `docs/PLAYBOOK.md` §五（带签名用 `python3 scripts/build-signed.py`）。
 
 ---
 

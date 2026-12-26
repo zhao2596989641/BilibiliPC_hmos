@@ -1,6 +1,7 @@
 # ARCHITECTURE · 架构、壳策略与 so 管控
 
 > 配套文档：[PLAN.md](PLAN.md)（路线）、[DECISIONS.md](DECISIONS.md)（决策）、[TASKS.md](TASKS.md)（待办）。
+> **实施进度（2026-12-26 r38）**：Phase 0–3 已完成；实际代码落点为 `electron`（entry）+ `web_engine`（HAR）+ `account_quick_login`（HAR），功能直接落在 `web_engine/src/main/ets/adapter/`、`ability/`、`application/` 等目录（未另拆 `features/*`）；app.asar 当前 v1.21.2-1 + 30 个可重放补丁（`6c4253d7…`）。本文是架构基线，历史计划与最终实现的差异以 STATUS/sessions 为准。
 
 ## 一、分层
 
@@ -27,9 +28,9 @@
 
 ## 三、应用层（app.asar）策略
 
-- **上游优先**：跟随 `msojocs/bilibili-linux` 最新 release 的 asar（旧仓当前 v1.21.1-1，asar `3f9b4b39`）。
+- **上游优先**：跟随 `msojocs/bilibili-linux` 最新 release 的 asar；当前 v1.21.2-1（上游原包 `33e69726…`；已叠 30 个补丁 `6c4253d7…` / 79,203,059 B，见 manifest）。
 - **少 patch**：能在 preload / 壳 / Electron main 外部实现的，不改混淆的 `main/app.js`；必须改的用小而明确的补丁集。
-- **工具与验证**：沿用经验：`patch_asar.py`（只走它改 asar，数据区偏移 = 16 + header_size，禁止手算）、`verify_patches.py`（锚点断言 + md5）、`verify_hap.py`（HAP 内 asar == 构建源）；新项目重写/精简这套工具。
+- **工具与验证**：实际工具：`patches/apply_patch.py`（按 patch.json 重放）、`tools/patch_asar.py`、`tools/read_asar.py`、`scripts/verify_asar.py`（文件/哈希/补丁断言）、`scripts/fetch-asar.sh`；未沿用旧名 `verify_patches.py`/`verify_hap.py`。
 - **旧 asar 补丁取舍**：先盘点旧 asar 的 7 个补丁文件与 `fix(...)` 标记，列出“必须保留 / 可外移 / 可丢弃”清单，Phase 3 收敛。
 
 ## 四、so 库管控
@@ -58,7 +59,7 @@ CPF 官方文档明确：
 3. **播放健康看护**：在新架构下重新定义卡死判据（currentTime 不动 + buffered 覆盖 + paused 状态等），watchdog 只作最后兜底，不做主路径；
 4. **诊断体系**：日志/探针走壳侧统一通道（renderer console 不进 hilog），新项目重写。
 
-## 六、回归验收清单（草案，后续补全）
+## 六、回归验收清单（草案；核心链路 2026-12-23~26 已多轮真机验证，逐项勾选未维护，记录见 STATUS/sessions）
 
 - [ ] 冷启动：启动→主界面可见→**可交互（界面出来到能用）** 时间有基线记录
 - [ ] 登录/首页/搜索/历史/收藏
