@@ -60,3 +60,13 @@ python3 scripts/build-signed.py
 - **签名校验**：`hap-sign-tool verify-app -inFile <signed.hap> -outCertChain /tmp/c.cer -outProfile /tmp/p.p7b` → `hap verify successed!`；profile 内 `bundle-name` 应为 `com.lyldeer.bilibiliPC`、`type` 为 `debug`。
 - **hdc / 安装**：DSH 沙箱内 hdc 不可用（`hdc list targets` 为空）；真机安装/启动请在系统终端或 DevEco Run 里执行。
 - 发布包校验：`v40.0.1.20261028.2-release.zip` 385,446,137 B，sha256 `5268fe3c994ec2ce48a999fd6b5029d9cb0e409b07c0395e2a6072e50cb3e1ac`；解压得到的 `ohos_hap` 中 `electron/libs/arm64-v8a/` 的 3 个 so 不入库，哈希见 `vendor/cpf/v40/manifest.json`。
+
+## 七、GitCode 发行版附件（r42 起）
+
+- Git tag 页面（Tag 页）的“下载”只有 GitCode 自动生成的 source zip/tar；HAP 等二进制必须建 **发行版（Release）** 并上传为附件。
+- 前端/文档 API：`GET https://api.gitcode.com/api/v5/repos/{owner}/{repo}/releases/{tag}/upload_url?access_token=...&file_name=...` → 返回 `{url, headers}` → 对 `url` 发 `PUT`，**必须原样带返回的 headers**（`x-obs-meta-project-id` / `x-obs-acl` / `x-obs-callback` / `Content-Type`），上传成功后 OBS 回调登记为 attach 附件；`POST …/attach_files` 是 404，不存在。
+- 创建发行版：`POST /api/v5/repos/{owner}/{repo}/releases`（JSON：`tag_name`/`name`/`body`/`target_commitish`），认证用 PAT（`Authorization: Bearer <token>` 或 `PRIVATE-TOKEN`）。PAT 在 `https://gitcode.com/setting/token-classic` 生成（仅显示一次，勿入库/文档/日志）。匿名 `upload_url` 返回 401。
+- 上传大文件（~300MB）可能被网络中断（`curl: (56) Recv failure: Connection aborted`），脚本应重试（重新申请 upload_url）；OBS 预签名 URL 的 headers 一次性有效。`~/.dsh` 的 DSH 凭据不包含 GitCode PAT。
+- 产物命名（主人约定）：`哔哩哔哩-<versionName>-signed.hap` / `哔哩哔哩-<versionName>-unsigned.hap`，与 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/` 同名。
+- 发行版页：`https://gitcode.com/{owner}/{repo}/releases/tag/{tag}`；附件下载直链 `https://gitcode.com/{owner}/{repo}/releases/download/{tag}/{name}`（URL 编码中文），匿名 GET 302 到 file-cdn，Range 206。
+- `POST /releases` 在 tag 已存在时直接挂到该 tag；若 tag 不存在则用 `target_commitish` 代建。上传后附件在 API `assets` 中 `type` 为 `attach`（源码包为 `source`）。

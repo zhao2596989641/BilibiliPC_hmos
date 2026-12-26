@@ -8,7 +8,7 @@
 
 - [x] **应用显示名**：`哔哩哔哩`（已确认）
 - [x] **vendor**：`lyldeer`（已确认；含义：开发厂商名称，≤255 字节、可缺省，用于“关于”页等展示）
-- [x] **版本号**：2026-12-21 定 `0.0.1` / `1000000`（Phase 0 占位）→ **2026-12-26 r40 按旧项目规则定 `1.21.2.3101` / `102103101`**（上游前三段 1.21.2 + 自编译段 3101；见 DECISIONS D-016）
+- [x] **版本号**：2026-12-21 定 `0.0.1` / `1000000`（Phase 0 占位）→ 2026-12-26 r40 按旧项目规则定 `1.21.2.3101` / `102103101`（上游前三段 1.21.2 + 自编译段 3101；见 DECISIONS D-016）→ **2026-12-27 r42 升 `1.21.2.3102` / `102103102`**（维护期 bugfix 小版本 +1，含 r41 min-close fix）
 - [x] **应用分身**：保留 `multiAppMode: appClone / maxCount 5`
 - [x] **签名**：由主人在 DevEco 中使用自动签名（新包名需新签名材料）
 - [x] **许可证**：与 linux 上游一致（MIT，Copyright (c) 2022 msojocs）；不涉及 5-Super-Rookie-5 项目内容，一切基于 linux 上游
@@ -176,3 +176,6 @@
 - [x] **build r41（最小化窗口系统叉号关不掉 min-close v1，2026-12-27）**：日志 23:43:53 最小化→MINIMIZE(3)；前台关窗 `OhosWindow Hide`→`AppWindowAdapter::Hide`→`hideAbility success`，最小化后点任务栏 hover/多任务视图叉号只有 `Player window closed!`/`Main window closed!` 无 Hide/hideAbility（CPF `win.hide()` 最小化时 no-op）；修复：`MediaSessionAdapter.knownPlayerWindows` + `WebAbility.onPrepareToTerminate` 对最小化主窗(1)/已知播放窗延迟 200ms 调 `AppWindowAdapter.hideIfMinimized`→`hideWindow`→`hideAbility`；asar 不变 `6c4253d7…`/79,203,059 B；signed HAP **310,548,887 B**（sha256 `7b57c9e8…`）、unsigned 308,924,098 B（`4d145880…`）；版本沿用 1.21.2.3101 未发布；见 `docs/sessions/2026-12-27-r41-min-close.md`
 - [ ] 待：r41 验收（最小化播放窗/主窗后任务栏 hover X、多任务视图 X 能隐藏窗口并从任务栏消失；托盘/Dock/卡片可重开；非最小化前台关窗回归；直播窗最小化关窗回归）；验收通过后如发布再定是否升 1.21.2.3102
 - [x] **许可证改为 MIT + NO CLAUDE（MITNC-1.0，2026-12-27）**：根 `LICENSE` 由 MIT 改为 MITNC-1.0（SPDX `LicenseRef-MITNC-1.0`，Copyright (c) 2026 zhao2596989641）；上游 MIT 文本留存 `LICENSES/msojocs-bilibili-linux-MIT.txt`；README/NOTICE/STATUS/DECISIONS D-017 同步；无代码/HAP 改动；见 `docs/sessions/2026-12-27-license-mitnc.md`
+- [x] **build r42（升版 1.21.2.3102 + 发布）**：`AppScope/app.json5` → versionName `1.21.2.3102` / versionCode `102103102`（上游 1.21.2 + 自编译段 3102）；内容=r41 最小化关窗修复 + 许可证 MITNC-1.0；asar 不变 `6c4253d7…`/79,203,059 B；signed HAP **310,548,886 B**（sha256 `10ce5494…`）、unsigned **308,924,098 B**（`bf36610d…`）；发布 `Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3102-{signed,unsigned}.hap` + GitCode tag/发行版 `v1.21.2.3102` 附件；`v1.21.2.3101` 发行版补 r40 旧包；见 `docs/sessions/2026-12-27-r42-version-release.md`
+- [x] GitCode 发行版附件：`v1.21.2.3101`（r40 signed/unsigned 310,538,766 / 308,917,834 B）与 `v1.21.2.3102`（r42 signed/unsigned 310,548,886 / 308,924,098 B）各 2 个附件，匿名 Range 下载 302→206 长度一致（2026-12-27 00:34）
+- [ ] 待：主人安装 r42（1.21.2.3102）验收最小化关窗修复（GitCode 发行版/Download 同包）；验收后如需再发版按 3103 递增
