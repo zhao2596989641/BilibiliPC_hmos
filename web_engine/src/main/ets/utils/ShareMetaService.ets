@@ -655,6 +655,17 @@ export class ShareMetaService {
   // 判定口径与碰一碰一致：非主窗 + 页面自己没报隐藏 + 心跳没过期 + url 是播放页/直播页。
   // 用 url 而不是 kind：主窗里 hover 预览、直播卡片也会报 kind=live，
   // 只有 url 能区分"独立窗口"和"主窗里的卡片"。
+  // fix(tray-state v5, 2026-12-26): 真实播放页 URL 判定（空白预载页 = player.html 或 player.html?isWindowNewOpen=true，不算）。
+  private static isRealPlayerUrl(url: string): boolean {
+    const markers: string[] = ['bvid=', 'aid=', 'ep_id=', 'season_id=', 'cid=', 'type=ugc', 'type=ogv'];
+    for (let i = 0; i < markers.length; i++) {
+      if (url.indexOf(markers[i]) >= 0) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   static hasPlayerWindow(ignorePlayerPage: boolean = false): boolean {
     const now: number = Date.now();
     for (let i = 0; i < ShareMetaService.pages.length; i++) {
@@ -673,11 +684,12 @@ export class ShareMetaService {
         if (ignorePlayerPage) {
           continue;
         }
-        // fix(tray-state v4, 2026-12-25): 启动预载的空白播放页（url=...player.html 无 query、id 为空）
-        // 只是预热进程，并没有出现在桌面上——不能算「有播放窗」。日志实证：预载窗从没 show 过，
-        // 其 document.visibilityState 仍是 visible（vis=0），所以靠 vis 判不出来，只能看 URL：
-        // 真正打开视频的播放页 URL 必带参数（player.html?type=ugc&bvid=... / ?type=ogv&ep_id=...）。
-        if (url.indexOf('player.html?') < 0) {
+        // fix(tray-state v5, 2026-12-26): 不再用「URL 是否带 query」判空白预载页——B 站 12-26 起会给
+        // 空白预载 player.html 加上 ?isWindowNewOpen=true，tray-state v4 的判据（无 query=预载）失效
+        // （20:34 冷启动日志：page sub ... url=https://bilipc.bilibili.com/player.html?isWindowNewOpen=true
+        //  → 20:34:51 就 menu refreshed hasPlayer=true）。改为只认「带媒体标识参数」的真实播放页：
+        // 真播放页 URL 必带 type=ugc/ogv 或 bvid=/aid=/ep_id=/season_id=/cid=（预载页只有 isWindowNewOpen=true、id 空）。
+        if (!ShareMetaService.isRealPlayerUrl(url)) {
           continue;
         }
         return true;

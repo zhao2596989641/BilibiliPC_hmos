@@ -803,6 +803,8 @@ export class MediaSessionAdapter extends BaseAdapter {
     //（r33 日志实证 system_media_controls/OH_AVSession_Create/not broker uid 全 0）。
     this.destroySession().catch(() => {
     });
+    // fix(tray-state v5): 关窗当帧就把托盘三项收掉（原来要等下一次 /share/page 心跳 ~5s；有直播窗时仍保持）
+    this.refreshTrayPlayerState();
   }
 
   // AppWindowAdapter.showWindow(id) 调用：窗口重新显示 → 解除对该 wid 的忽略，
@@ -811,6 +813,19 @@ export class MediaSessionAdapter extends BaseAdapter {
     if (this.hiddenPlayerWindowId === id) {
       this.hiddenPlayerWindowId = 0;
       LogUtil.info(TAG, `player window id=${id} shown again -> accept media status`);
+    }
+    // fix(tray-state v5): 重开播放窗当帧就刷新托盘三项（原来要等下一次 /share/page 心跳，最长 ~5s）
+    this.refreshTrayPlayerState();
+  }
+
+  // fix(tray-state v5, 2026-12-26): 托盘三项（播放/暂停、小窗、静音）的显隐计算统一入口。
+  // ignorePlayerPage = 播放窗被隐藏（关窗后）→ player.html 不算；冷启动预载空白页由
+  // ShareMetaService.isRealPlayerUrl 按「URL 是否带媒体标识参数」剔除（B站给预载页加了 isWindowNewOpen=true）。
+  private refreshTrayPlayerState(): void {
+    try {
+      Inject.getOrCreate(StatusBarManagerAdapter).updateMenuForPlayerState(
+        ShareMetaService.hasPlayerWindow(this.isPlayerWindowHidden()));
+    } catch (eTray) {
     }
   }
 
@@ -1776,11 +1791,8 @@ export class MediaSessionAdapter extends BaseAdapter {
       // feat(tray-state): 播放窗/直播窗开关 → 托盘菜单里「播放/暂停」「小窗」「静音」三项
       // 出现或消失（鸿蒙 StatusBarMenuItem 没有 disabled 字段，只能这个等价做法）。
       // StatusBarManagerAdapter 内部有状态去重，5s 一次心跳不会反复重建菜单。
-      try {
-        Inject.getOrCreate(StatusBarManagerAdapter).updateMenuForPlayerState(
-          ShareMetaService.hasPlayerWindow(this.isPlayerWindowHidden()));
-      } catch (eMenu) {
-      }
+      // fix(tray-state v5): 统一走 refreshTrayPlayerState（预载空白页由 isRealPlayerUrl 剔除）
+      this.refreshTrayPlayerState();
       this.respond(cid, st.client, 200, '{"ok":true}', closeRequested);
     } else if (method === 'GET' && path.startsWith('/probe')) {
       // 诊断探针：只记日志，不参与任何业务（hello/hooked/found/diag/exec/httperr/bridgeport）
