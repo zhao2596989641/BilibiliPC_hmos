@@ -233,6 +233,40 @@ export class AppWindowAdapter extends BaseAdapter {
       });
   }
 
+  // fix(min-close v1, 2026-12-27 / r41): 最小化窗口点系统 X（任务栏缩略图/多任务视图叉号）时，
+  // Electron 的 win.hide() 在 CPF OHOS 上是 no-op（窗口已 MINIMIZE，不走 native Hide → 没有 AppWindowAdapter::Hide
+  // → 不会调 hideAbility），主窗/播放窗从任务栏关不掉。WebAbility.onPrepareToTerminate 检测到 MINIMIZE 后
+  // 延迟调本方法：状态仍 MINIMIZE 且不是 Electron 已隐藏的窗口时，直接走 hideWindow → hideAbility（与前台关窗同路径）。
+  hideIfMinimized(id: number): boolean {
+    try {
+      const proxy = this.abilityManager.getProxy(id);
+      if (!proxy) {
+        LogUtil.warn(TAG, `hideIfMinimized: no proxy, id=${id}`);
+        return false;
+      }
+      if (this.hiddenByElectron.has(id)) {
+        LogUtil.info(TAG, `hideIfMinimized: already hidden by Electron, skip id=${id}`);
+        return false;
+      }
+      const win = proxy.getWindow();
+      if (win === undefined) {
+        LogUtil.warn(TAG, `hideIfMinimized: no window, id=${id}`);
+        return false;
+      }
+      const status = win.getWindowStatus();
+      if (status !== window.WindowStatusType.MINIMIZE) {
+        LogUtil.info(TAG, `hideIfMinimized: not minimized (status=${status}), skip id=${id}`);
+        return false;
+      }
+      LogUtil.info(TAG, `hideIfMinimized: id=${id} minimized -> hideWindow (hideAbility)`);
+      this.hideWindow(id);
+      return true;
+    } catch (eHm) {
+      LogUtil.warn(TAG, `hideIfMinimized failed, id=${id}: ${JSON.stringify(eHm)}`);
+      return false;
+    }
+  }
+
   @LogMethod
   getWindowId(id: number): number {
     const windowId = this.getWindow(id)?.getWindowProperties().id;

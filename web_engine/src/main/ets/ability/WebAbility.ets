@@ -687,6 +687,33 @@ export class WebAbility extends WebBaseAbility {
       LogUtil.info(TAG, 'Skip close event while hiding window: ' + this.xcomponentId);
       return true;
     }
+    // fix(min-close v1, 2026-12-27 / r41): 系统任务栏 hover 缩略图 X / 多任务缩略图 X 关最小化窗口时，
+    // CPF 只把 WINDOW_CLOSE 传给 Electron；app.js 走 handleMainWindowClose/handlePlayerWindowClose 调 win.hide()，
+    // 但最小化窗口的 hide() 在 CPF OHOS 上不走 native Hide（无 AppWindowAdapter::Hide/hideAbility）→ 关不掉。
+    // 对「关闭=隐藏」的主窗(browser1)与已知播放窗（MediaSessionAdapter.knownPlayerWindows），延迟 200ms
+    // 等 Electron close 流程跑完，再让壳层补一次 hideIfMinimized（hideWindow→hideAbility，与前台关窗同路径，
+    // 释放播控/托盘并让任务栏项消失）。直播/上传等关闭=销毁的窗口不在此列（仍由 Electron destroy）。
+    try {
+      let termWid: number = 0;
+      if (this.xcomponentId !== undefined && this.xcomponentId.startsWith(ConfigData.WINDOW_PREFIX)) {
+        termWid = Number(this.xcomponentId.substring(ConfigData.WINDOW_PREFIX.length));
+      }
+      const termWin = this.getWindow();
+      if (termWid > 0 && termWin !== undefined &&
+        termWin.getWindowStatus() === window.WindowStatusType.MINIMIZE &&
+        (termWid === 1 || Inject.getOrCreate(MediaSessionAdapter).isKnownPlayerWindow(termWid))) {
+        LogUtil.info(TAG, `min-close: minimized window id=${termWid} requested close -> schedule hideIfMinimized`);
+        setTimeout(() => {
+          try {
+            Inject.getOrCreate(AppWindowAdapter).hideIfMinimized(termWid);
+          } catch (eMinClose) {
+            LogUtil.warn(TAG, 'min-close hide failed: ' + JSON.stringify(eMinClose));
+          }
+        }, 200);
+      }
+    } catch (eMinClose0) {
+      LogUtil.warn(TAG, 'min-close check failed: ' + JSON.stringify(eMinClose0));
+    }
     this.nativeContext.OnWindowEvent(this.xcomponentId, WebAbility.WINDOW_CLOSE);
     return true;
   }

@@ -5,7 +5,7 @@
 
 ⚠️ **非官方项目**，与哔哩哔哩官方无关。客户端本体版权归上海宽娱数码科技有限公司所有；许可与第三方声明见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
 
-> 📌 **当前阶段（2026-12-26，r40 · 维护期，已发布 1.21.2.3101）**：项目处于维护期（只做 bug 修复/安全/上游跟进）。**版本 1.21.2.3101 / versionCode 102103101**；signed HAP 310,538,766 B（sha256 `f6c2b15f…`）、unsigned HAP 308,917,834 B（sha256 `bae179a5…`），发布在 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3101-{signed,unsigned}.hap`；asar `6c4253d7…` / 79,203,059 B（30 补丁，上游 v1.21.2-1）；详见 [docs/STATUS.md](docs/STATUS.md)、[docs/sessions/2026-12-26-r40-version-release.md](docs/sessions/2026-12-26-r40-version-release.md)。
+> 📌 **当前阶段（2026-12-26，r40 · 维护期，已发布 1.21.2.3101）**：项目处于维护期（只做 bug 修复/安全/上游跟进）。**版本 1.21.2.3101 / versionCode 102103101**；signed HAP 310,538,766 B（sha256 `f6c2b15f…`）、unsigned HAP 308,917,834 B（sha256 `bae179a5…`），发布在 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3101-{signed,unsigned}.hap`；asar `6c4253d7…` / 79,203,059 B（30 补丁，上游 v1.21.2-1）；详见 [docs/STATUS.md](docs/STATUS.md)、[docs/sessions/2026-12-26-r40-version-release.md](docs/sessions/2026-12-26-r40-version-release.md)。<br>🧪 **r41（2026-12-27，未发布）**：修复「最小化时点任务栏 hover / 多任务视图叉号关不掉主窗/播放窗」；signed HAP 310,548,887 B（sha256 `7b57c9e8…`）、unsigned 308,924,098 B（`4d145880…`），versionName 仍 `1.21.2.3101`；见 [docs/sessions/2026-12-27-r41-min-close.md](docs/sessions/2026-12-27-r41-min-close.md)。
 > 旧项目保留在同级 [`../bilibili-electron-HarmonyOS`](../bilibili-electron-HarmonyOS)（已独立为旧仓库根），只作参考与回退，不再在新项目里继续缝补。
 
 ---

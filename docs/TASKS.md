@@ -173,4 +173,5 @@
 - 新功能 / 可选优化默认不做（§十一 backlog）；如要动先在 TASKS/DECISIONS 登记。
 - 每次改动：`docs/sessions/` 一轮记录 + STATUS/TASKS/LOGBOOK 同步；构建 `python3 scripts/build-signed.py`；产物哈希记 STATUS 当前构建行。
 - **r39 终审记录**：`docs/sessions/2026-12-26-r39.md`（修 `PLAYBACK_STATE_BUFFERING` 401 回退；文档核对；HAP 310,538,781 B / sha256 `8cc06341…`；asar 不变 `6c4253d7…`）。
-
+- [x] **build r41（最小化窗口系统叉号关不掉 min-close v1，2026-12-27）**：日志 23:43:53 最小化→MINIMIZE(3)；前台关窗 `OhosWindow Hide`→`AppWindowAdapter::Hide`→`hideAbility success`，最小化后点任务栏 hover/多任务视图叉号只有 `Player window closed!`/`Main window closed!` 无 Hide/hideAbility（CPF `win.hide()` 最小化时 no-op）；修复：`MediaSessionAdapter.knownPlayerWindows` + `WebAbility.onPrepareToTerminate` 对最小化主窗(1)/已知播放窗延迟 200ms 调 `AppWindowAdapter.hideIfMinimized`→`hideWindow`→`hideAbility`；asar 不变 `6c4253d7…`/79,203,059 B；signed HAP **310,548,887 B**（sha256 `7b57c9e8…`）、unsigned 308,924,098 B（`4d145880…`）；版本沿用 1.21.2.3101 未发布；见 `docs/sessions/2026-12-27-r41-min-close.md`
+- [ ] 待：r41 验收（最小化播放窗/主窗后任务栏 hover X、多任务视图 X 能隐藏窗口并从任务栏消失；托盘/Dock/卡片可重开；非最小化前台关窗回归；直播窗最小化关窗回归）；验收通过后如发布再定是否升 1.21.2.3102

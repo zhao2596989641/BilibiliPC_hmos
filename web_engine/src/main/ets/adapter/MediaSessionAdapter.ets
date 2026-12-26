@@ -255,6 +255,9 @@ export class MediaSessionAdapter extends BaseAdapter {
   // fix(S-M12, 2026-12-26 / r37): focusPlayerWindowOnLaunch 的两个延迟兜底 timer 记 id，stop() 时清
   private focusLaunchTimer1: number = -1;
   private focusLaunchTimer2: number = -1;
+  // fix(min-close v1, 2026-12-27 / r41): 已知播放窗的窗口键（来自真实播放页 /media/status 的 wid 映射）。
+  // 最小化窗口被系统 X 关闭时，WebAbility.onPrepareToTerminate 用它 + 主窗 id=1 判定是否「关闭=隐藏」窗口。
+  private knownPlayerWindows: Set<number> = new Set<number>();
   private dlWantAgent: WantAgent | undefined = undefined;
   private dlTemplateChecked: boolean = false;
   private dlTemplateSupported: boolean = false;
@@ -853,6 +856,11 @@ export class MediaSessionAdapter extends BaseAdapter {
     return this.hiddenPlayerWindowId > 0;
   }
 
+  // fix(min-close v1, 2026-12-27 / r41): 该窗口键是否为已知真实播放窗（用于最小化关窗补 hideAbility）
+  isKnownPlayerWindow(id: number): boolean {
+    return this.knownPlayerWindows.has(id);
+  }
+
   private enqueueCommand(cmd: string): void {
     this.cmdSeq += 1;
     const item: CommandItem = { id: this.cmdSeq, cmd: cmd };
@@ -895,6 +903,11 @@ export class MediaSessionAdapter extends BaseAdapter {
       // 三重判定：video 文档 URL / 本窗顶层 URL 含 index.html，或窗口键=1（主窗 browser1）。
       const isShellWin: boolean = MediaSessionAdapter.isShellUrl(urlEarly) ||
         MediaSessionAdapter.isShellUrl(topEarly) || widVal === 1;
+      // fix(min-close v1, 2026-12-27 / r41): 记录真实播放窗（player.html，非主窗）的窗口键
+      if (!isShellWin && widVal > 0 &&
+        (urlEarly.indexOf('player.html') >= 0 || topEarly.indexOf('player.html') >= 0)) {
+        this.knownPlayerWindows.add(widVal);
+      }
       const titleRaw: string | undefined = payload.title;
       const title: string = (titleRaw !== undefined && titleRaw.length > 0) ? titleRaw : '哔哩哔哩';
       LogUtil.info(TAG, `status received: state=${payload.state ?? 'unknown'}, iid=${payload.iid ?? ''}, ` +
