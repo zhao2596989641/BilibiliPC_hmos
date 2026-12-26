@@ -1066,6 +1066,16 @@ export class MediaSessionAdapter extends BaseAdapter {
   }
 
   private setCoverPixel(src: string, pm: image.PixelMap): void {
+    // fix(cover-race v1, 2026-12-26): 会话已销毁（关窗/隐藏）时在飞的封面解码结果直接丢弃并释放，
+    // 否则写回 coverPixel 后 applyMetadata 因 session===undefined 直接 return，这张 PixelMap 无人释放。
+    if (this.session === undefined) {
+      try {
+        pm.release().catch(() => {
+        });
+      } catch (eNoSess) {
+      }
+      return;
+    }
     // 过期结果（期间已经换了视频/换了封面源）→ 直接丢弃，别让旧封面盖上去
     if (this.metaCoverSrc.length > 0 && src !== this.metaCoverSrc) {
       try {
@@ -1183,6 +1193,10 @@ export class MediaSessionAdapter extends BaseAdapter {
           pic = 'https:' + pic;
         } else if (pic.indexOf('http://') === 0) {
           pic = 'https://' + pic.substring(7);
+        }
+        // fix(cover-race v1): 封面 URL 缓存加容量上限（原来只看过的 bvid/直播房永久留一条）
+        if (this.coverPicCache.size >= 200) {
+          this.coverPicCache.clear();
         }
         this.coverPicCache.set(tag, pic);
         LogUtil.info(TAG, `cover api ok: tag=${tag}, pic=${pic.substring(0, 90)}`);

@@ -140,3 +140,5 @@
 - [ ] 待：主人验收 r30 新包（主窗三键配色、冷启动两次看 E6、升级后缓存、直播窗/手柄、Dock 快捷方式冷启动）；E4 flags 黑盒实验（实机）；M2 player 窗单独打点（如有必要）；r31 中危（S-M3 三键双源等）
 - [x] **build r31（主人 r30 反馈）**：播放窗浅色 letterbox 压黑（append player.css + player.html ?v=r31 绕过 immutable 缓存）；开屏网页大 logo 隐藏（index.html 内联 style）；asar `3c84b206…`/79,197,206 B；HAP 310,563,524 B（sha256 `bb88421a…`）；见 `docs/sessions/2026-12-26-r31.md`
 - [ ] 待：r31 验收（播放窗浅色上下黑边、开屏无大 logo）；r30 验收数据（主窗三键配色/decor 401 是否归零、冷启动两次 E6、升级后缓存、直播窗 D2、Dock 快捷方式冷启动）；r31 中危（S-M3 等）
+- [x] **build r32（中危项，2026-12-26）**：r31 日志验收通过（冷启 4.956/4.674s、decor margin=22、401/LogMethodCall 归零）；r32 修 S-M4/5/6/7/9(缓存)/10/13/14/15/16 + P-M4/5/6/8 + o5-applog-entry；asar `da632398…`/79,200,129 B；HAP 310,582,545 B（sha256 `6de8ceb5…`）；见 `docs/sessions/2026-12-26-r32.md`
+- [ ] 待：r32 验收（冷启、主题、播放/封面、分享缩略图、fs-exit 重进全屏不误踢）；r33：startWindowMoving 1300001×98 排查、S-M3 三键双源/死字段、S-M8 EtsBridge 自测代码、--inspect、single createLiveRoomViews、E4 flags 实验、M2 player 打点

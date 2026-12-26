@@ -933,6 +933,10 @@ export class AppWindowAdapter extends BaseAdapter {
     };
 
     LogUtil.info(TAG, `${logPrefix} creating TYPE_DIALOG login window`);
+    // fix(quicklogin-throw v1, 2026-12-26): window.createWindow 可能同步抛 401/801/1300001…；
+    // 原实现没 try/catch → 抛错时上面置位的 loginWindowOwnerId 等字段不复位，之后所有快捷登录
+    // 永远走 LOGIN_IN_PROGRESS 被拒（直到重启）。包一层 try/catch，异常就复位并回失败。
+    try {
     window.createWindow(config, (err: BusinessError, windowClass: window.Window) => {
       if (err.code) {
         LogUtil.error(TAG,
@@ -1105,6 +1109,19 @@ export class AppWindowAdapter extends BaseAdapter {
         reconcileVisibility();
       });
     });
+    } catch (eCreateWindow) {
+      LogUtil.error(TAG, `${logPrefix} createWindow threw: ` + JSON.stringify(eCreateWindow));
+      if (!createCancelled) {
+        this.loginWindowOwnerId = null;
+        this.loginWindowCleanup = null;
+        this.loginWindowReconcile = null;
+        this.loginWindowRequestedVisible = false;
+        this.loginWindowAccountUeaActive = false;
+        this.loginWindowBounds = null;
+        callback(JSON.stringify(
+          makeLoginFailure('CREATE_WINDOW_FAILED', 'Failed to create quick login window')));
+      }
+    }
   }
 
   @LogMethod

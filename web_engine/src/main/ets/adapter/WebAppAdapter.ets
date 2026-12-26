@@ -4,7 +4,7 @@
  * found in the LICENSE file.
  */
 
-import { injectable } from 'inversify';
+import { injectable, inject } from 'inversify';
 import common from '@ohos.app.ability.common';
 import { Want } from '@kit.AbilityKit';
 import { productViewManager } from '@kit.StoreKit';
@@ -17,6 +17,7 @@ import bundleManager from '@ohos.bundle.bundleManager';
 import { promptAction } from '@kit.ArkUI';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { kvManager, KVStoreInterface } from '../utils/KVStore';
+import { ContextAdapter } from './ContextAdapter';
 
 const TAG: string = 'WebAppAdapter';
 
@@ -41,17 +42,36 @@ const ERROR_CODES: ErrorCodeMap = new Map<number, LanguageMessages>([
 export class WebAppAdapter extends BaseAdapter {
   private moduleName: string = '';
   private bundleFlags = bundleManager.BundleFlag.GET_BUNDLE_INFO_WITH_HAP_MODULE;
+  // fix(ctx-language v1, 2026-12-26): WebAppAdapter 是 @injectable 普通类（非 @Component），
+  // 原来用 getContext(this) 拿 UI 上下文不可靠；改用注入的 ContextAdapter。
+  private ctxAdapter: ContextAdapter;
+
+  constructor(@inject(ContextAdapter) ctxAdapter: ContextAdapter) {
+    super();
+    this.ctxAdapter = ctxAdapter;
+  }
 
   private getErrorMessage(code: number): string {
     const errorInfo = ERROR_CODES.get(code);
-    const language: string | undefined = AppStorage.get('language');
-    const msg = language?.includes('zh') ? errorInfo?.zh : errorInfo?.en;
+    // fix(ctx-language v1): 原读 AppStorage.get('language')（全仓无人写入 → 恒英文）；改用系统语言。
+    let language: string = '';
+    try {
+      const uiCtx: common.UIAbilityContext | undefined = this.ctxAdapter.getActiveContext() as common.UIAbilityContext | undefined;
+      if (uiCtx !== undefined) {
+        language = String(uiCtx.config.language ?? '');
+      }
+    } catch (eLang) {
+    }
+    const msg = language.includes('zh') ? errorInfo?.zh : errorInfo?.en;
     return errorInfo ? `${code}: ${msg}` : `${code}: Unknown error code.`;
   }
 
   @LogMethod
   async createDesktopShortcut(shortcut: DesktopShortcut, callback: Function) {
-    const uiContext = getContext(this) as common.UIAbilityContext;
+    let uiContext = this.ctxAdapter.getActiveContext() as common.UIAbilityContext;
+    if (!uiContext) {
+      uiContext = this.ctxAdapter.getContext() as common.UIAbilityContext;
+    }
     const kvStore: KVStoreInterface | undefined = await kvManager.getKVStore('webapp');
 
     let bundleName: string = '';

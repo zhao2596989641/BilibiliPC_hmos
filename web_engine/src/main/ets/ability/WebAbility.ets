@@ -424,7 +424,13 @@ export class WebAbility extends WebBaseAbility {
 
       let window: window.Window = windowStage.getMainWindowSync();
       // hide title bar
-      window.setWindowDecorVisible(!this.hideTitleBar);
+      // fix(loadcontent-try v1, 2026-12-26): 这几个 window API 可同步抛 801/1300002/1300004；
+      // 不包 try 的话一次抛错会跳过后面的 decorTimer/rect 监听/limits 整段初始化。
+      try {
+        window.setWindowDecorVisible(!this.hideTitleBar);
+      } catch (eDecorVis) {
+        LogUtil.warn(TAG, 'setWindowDecorVisible failed: ' + JSON.stringify(eDecorVis));
+      }
       // feat(decor-theme v1, 2026-12-24): 系统三键颜色跟随应用内主题。
       // 主题桥上报 → MediaSessionAdapter 写 AppStorage.biliDecorMainDark/biliDecorPlayerDark；
       // 这里先按系统色兜底，随后定时轮询 AppStorage 重设 setDecorButtonStyle。
@@ -468,7 +474,11 @@ export class WebAbility extends WebBaseAbility {
       this.maximizable = this.maximizable && !this.hideTitleBar;
       this.minimizable = this.minimizable && !this.hideTitleBar;
       this.closable = this.closable && !this.hideTitleBar;
-      window.setResizeByDragEnabled(this.resizable);
+      try {
+        window.setResizeByDragEnabled(this.resizable);
+      } catch (eResizeDrag) {
+        LogUtil.warn(TAG, 'setResizeByDragEnabled failed: ' + JSON.stringify(eResizeDrag));
+      }
       window.setWindowFocusable(this.focusable).then(() => {
         LogUtil.info(TAG, `Succeeded in setting initial window focusable: ${this.focusable}.`);
       }).catch((err: BusinessError) => {
@@ -576,24 +586,21 @@ export class WebAbility extends WebBaseAbility {
   }
 
   onNewWant(want: Want, launchParam: AbilityConstant.LaunchParam): void {
-    LogUtil.info(TAG, `[ohoswindow] in WebAbility onNewWant, want is ${JSON.stringify(want)}, param is ${JSON.stringify(launchParam)}.`);
+    // fix(onwant-log v1, 2026-12-26): 原来每次桌面/托盘/播控卡片唤起都全量 JSON.stringify(want) + launchParam +
+    // 12 个字段逐一 stringify（info 级）；want.parameters 可能带 additionalData/cmdArgs 大对象。改为只打关键字段。
+    const __params: Record<string, Object> | undefined = want?.parameters as Record<string, Object> | undefined;
+    let __paramKeys: string = '';
+    if (__params !== undefined && __params !== null) {
+      __paramKeys = Object.keys(__params).join(',');
+    }
+    LogUtil.info(TAG, '[ohoswindow] in WebAbility onNewWant, action=' + String(want?.action ?? '') +
+      ', uri=' + String(want?.uri ?? '') +
+      ', launchReason=' + String(launchParam?.launchReason ?? '') +
+      ', launchReasonMessage=' + String(launchParam?.launchReasonMessage ?? '') +
+      ', paramKeys=' + __paramKeys);
     super.onNewWant(want, launchParam);
     this.handleContinueRestore(want, launchParam);
     let uriNotNull = want["uri"] !== undefined && want["uri"] !== '';
-    if(want!== undefined && want !== null) {
-      LogUtil.info(TAG, 'onNewWant begin, want: ' +
-        'bundleName: ' + JSON.stringify(want.bundleName) +
-        ', abilityName: ' + JSON.stringify(want.abilityName) +
-        ', deviceId: ' + JSON.stringify(want.deviceId) +
-        ', uri not null: ' + JSON.stringify(uriNotNull) +
-        ', type: ' + JSON.stringify(want.type) +
-        ', flags: ' + JSON.stringify(want.flags) +
-        ', action: ' + JSON.stringify(want.action) +
-        ', parameters: ' + JSON.stringify(want.parameters) +
-        ', entities: ' + JSON.stringify(want.entities) +
-        ', moduleName: ' + JSON.stringify(want.moduleName) +
-        ', LaunchParam: ' + JSON.stringify(launchParam));
-    }
     // feat(avsession): 系统播控卡片点击（want 带 bpcLaunchTarget=player）→ 优先唤起当前播放窗。
     // 媒体适配器记着当前播放窗的窗口 id，这里调 activateWindow(wid) 激活它并跳过
     // second-instance（否则 libelectron 会把主窗拉起来）。无活跃播放窗时退回默认路径（主窗）。

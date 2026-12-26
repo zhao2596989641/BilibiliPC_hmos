@@ -36,18 +36,15 @@ export default class InjectModule {
   }
 
   static getOrCreate<T>(serviceIdentifier: interfaces.ServiceIdentifier<T>): T {
+    // fix(inject-getorcreate v1, 2026-12-26): 原实现在 finally 里 return —— 覆盖 try/catch 的返回与异常，
+    // 且每次调用都多做一次 container.get。改成常规 try/catch 后统一返回。
     try {
-      const module = InjectModule.container.get<T>(serviceIdentifier);
-      if (module) {
-        return module;
-      }
+      return InjectModule.container.get<T>(serviceIdentifier);
     } catch (err) {
       const loadMode = new ContainerModule((bind:interfaces.Bind) => {
         bind(serviceIdentifier).toSelf()
       });
       InjectModule.container.load(loadMode);
-      return InjectModule.container.get<T>(serviceIdentifier);
-    } finally {
       return InjectModule.container.get<T>(serviceIdentifier);
     }
   }

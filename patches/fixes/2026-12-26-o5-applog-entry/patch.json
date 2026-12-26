@@ -1,0 +1,6 @@
+{
+  "inner": "main/app.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(o5-applog v2, 2026-12-26): watchAppLogChange() 入口 OHOS 直接 return（原来 4 个文件各打一条 watchAppLog skipped (ohos)）"
+}

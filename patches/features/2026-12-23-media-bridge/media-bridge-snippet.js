@@ -738,9 +738,10 @@
     //   · universal.html       → .min-window-btn/.max-window-btn/.close-window-btn
     // 分隔线（.app_header--right-divider / .right-divider）保持可见——系统三键占位与网页三键占位等宽，
     // 分隔线在系统三键左侧，不需要隐藏（保持原样）。
+    // fix(preload-opt v1, 2026-12-26): 返回是否已注入成功（true）→ 调用方可在成功后停掉 1.5s 轮询。
     function injectWinBtnHideCss() {
       try {
-        if (document.getElementById('bpc-hide-web-winbtn')) { return; }
+        if (document.getElementById('bpc-hide-web-winbtn')) { return true; }
         var css = '' +
           '.app_header--right-btns{visibility:hidden!important}' +
           '.right-window-btns{visibility:hidden!important}' +
@@ -750,8 +751,12 @@
         st.id = 'bpc-hide-web-winbtn';
         st.textContent = css;
         var host = document.head || document.documentElement;
-        if (host) { host.appendChild(st); }
-      } catch (eWb) {}
+        if (!host) { return false; }
+        host.appendChild(st);
+        return true;
+      } catch (eWb) {
+        return false;
+      }
     }
 
     // feat(syswinbtn v2, 2026-12-24): 小窗模式 + 控件显隐检测 → 壳层系统三键：
@@ -1491,7 +1496,20 @@
       return null;
     }
 
+    // fix(preload-opt v1, 2026-12-26): pageKindInfo 每秒调本函数 → 没有大图/画廊的页面也每秒做
+    // elementsFromPoint + 多层 getComputedStyle（hit-test 最贵）。加 2s TTL（同 URL+hash 复用结果）。
+    var fsImgCache = { at: 0, key: '', val: '' };
     function fullscreenImageUrl() {
+      var key = '';
+      try { key = topUrl() + '|' + String(location.hash || ''); } catch (eFsKey) {}
+      var now = Date.now();
+      if (key.length > 0 && fsImgCache.key === key && (now - fsImgCache.at) < 2000) { return fsImgCache.val; }
+      var val = fullscreenImageUrlRaw();
+      if (key.length > 0) { fsImgCache = { at: now, key: key, val: val }; }
+      return val;
+    }
+
+    function fullscreenImageUrlRaw() {
       try {
         var g = galleryImageUrl();
         if (g) { return g; }
@@ -1541,7 +1559,19 @@
     }
 
     // 单个 URL 的类型判定（url 已含 query；hash 只在顶层有效）
+    // fix(preload-opt v1, 2026-12-26): pageKindInfo 每秒对 main/sub 各调一次（~10 条正则）→ 按 url+hash 记忆化。
+    var classifyCache = new Map();
     function classifyUrl(url, hash) {
+      var k = url + '\n' + hash;
+      var hit = classifyCache.get(k);
+      if (hit !== undefined) { return hit; }
+      var r = classifyUrlRaw(url, hash);
+      if (classifyCache.size > 16) { classifyCache.clear(); }
+      classifyCache.set(k, r);
+      return r;
+    }
+
+    function classifyUrlRaw(url, hash) {
       var q = url + ' ' + hash;
       var kind = 'other';
       var id = '';
@@ -1726,9 +1756,19 @@
         pageTick();
       });
     } catch (eVis) {}
-    try { injectWinBtnHideCss(); } catch (eWb0) {}
+    // fix(preload-opt v1): 注入成功就停轮询（原 1.5s 永久 interval）；未成功（head 还没出来）才起 interval 兜底
+    try {
+      if (!injectWinBtnHideCss()) {
+        var wbTimer = setInterval(function () {
+          try {
+            if (injectWinBtnHideCss()) { clearInterval(wbTimer); wbTimer = -1; }
+          } catch (eWb2) {}
+        }, 1500);
+      }
+    } catch (eWb0) {}
     try { startAdblock(); } catch (eAb0) {}
-    try { reportMiniMode(true); } catch (eMm0) {}
+    // fix(preload-opt v1): 去掉重复的强制 probe（_ctrlBind() 里 reportMiniMode(false) 已发过；HWID 解析后
+    // applyWindowId 还会强制重发一次）
     try { notifyDecorTheme(); } catch (eDecor0) {}
     try { checkUnread(); } catch (eUnread0) {}
     tryHello();
@@ -1742,14 +1782,9 @@
         document.addEventListener('DOMContentLoaded', function () {
           try { injectWinBtnHideCss(); } catch (eWb1) {}
           try { _ctrlBind(); } catch (eCb1) {}
-          try { reportMiniMode(true); } catch (eMm1) {}
         });
       }
     } catch (eDcl) {}
-    // perf(o3, 2026-12-25): 500ms → 1500ms（函数内已有 getElementById 命中即 return，仍降一点频率）
-    setInterval(function () {
-      try { injectWinBtnHideCss(); } catch (eWb2) {}
-    }, 1500);
     var tick = 0;
     setInterval(function () {
       tick += 1;

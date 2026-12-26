@@ -246,8 +246,6 @@ export class ShareMetaService {
   private static readonly THUMB_KEEP: number = 20;
   // 主窗是否可分享 → 通知 ContinuationShareAdapter 动态注册/注销监听
   private static shareableListener: (shareable: boolean) => void = (shareable: boolean) => {};
-  // feat(avcover): 视频封面就绪通知（key = 'video:<bvid>'）——媒体桥先到、封面后到时的补投触发点
-  private static coverListener: (key: string) => void = (key: string) => {};
 
   static init(ctx: common.Context): void {
     if (ShareMetaService.ctx === undefined) {
@@ -255,21 +253,37 @@ export class ShareMetaService {
       LogUtil.info(TAG, 'init, filesDir=' + (ctx.filesDir !== undefined ? ctx.filesDir : ''));
       // fix(share-thumb-cleanup v1): 延迟 2s 清历史缩略图，避开启动首帧；只保留最新 THUMB_KEEP 张。
       setTimeout(() => {
-        ShareMetaService.cleanupThumbs();
+        ShareMetaService.cleanupThumbs(true);
       }, 2000);
     }
   }
 
   // fix(share-thumb-cleanup v1): 清理 filesDir 下的 share_*.jpg，按 mtime 保留最新 THUMB_KEEP 张。
   // 只删自己命名的 share_ 前缀 + .jpg，不碰其他文件；任何异常只 warn，不影响分享主流程。
-  private static cleanupThumbs(): void {
+  // fix(share-thumb-async v1, 2026-12-26): 同步 listFileSync/statSync/unlinkSync → 异步 Promise 版；
+  // 每次落盘都全目录扫太贵 → 60s 节流（启动那次 force=true 立刻清）。
+  private static lastThumbCleanupAt: number = 0;
+  private static readonly THUMB_CLEANUP_MIN_MS: number = 60000;
+
+  private static cleanupThumbs(force: boolean = false): void {
     const ctx: common.Context | undefined = ShareMetaService.ctx;
     if (ctx === undefined) {
       return;
     }
+    const now: number = Date.now();
+    if (!force && now - ShareMetaService.lastThumbCleanupAt < ShareMetaService.THUMB_CLEANUP_MIN_MS) {
+      return;
+    }
+    ShareMetaService.lastThumbCleanupAt = now;
+    ShareMetaService.cleanupThumbsAsync(ctx).catch((e: Error) => {
+      LogUtil.warn(TAG, 'thumb cleanup failed: ' + JSON.stringify(e));
+    });
+  }
+
+  private static async cleanupThumbsAsync(ctx: common.Context): Promise<void> {
     try {
       const dir: string = ctx.filesDir;
-      const names: string[] = fileIo.listFileSync(dir);
+      const names: string[] = await fileIo.listFile(dir);
       const entries: ThumbEntry[] = [];
       for (let i = 0; i < names.length; i++) {
         const name: string = names[i];
@@ -277,7 +291,7 @@ export class ShareMetaService {
           continue;
         }
         try {
-          const st: fileIo.Stat = fileIo.statSync(dir + '/' + name);
+          const st: fileIo.Stat = await fileIo.stat(dir + '/' + name);
           entries.push({ name: name, mtime: st.mtime });
         } catch (eStat) {
         }
@@ -290,7 +304,7 @@ export class ShareMetaService {
       let removed: number = 0;
       for (let i = 0; i < drop; i++) {
         try {
-          fileIo.unlinkSync(dir + '/' + entries[i].name);
+          await fileIo.unlink(dir + '/' + entries[i].name);
           removed++;
         } catch (eUnlink) {
         }
@@ -308,39 +322,12 @@ export class ShareMetaService {
     ShareMetaService.shareableListener(ShareMetaService.hasShareable(true));
   }
 
-  // feat(avcover): 视频封面就绪回调注册（播控中心用）。key 形如 'video:BVxxxx'。
-  static setCoverListener(cb: (key: string) => void): void {
-    ShareMetaService.coverListener = cb;
-  }
-
-  // feat(avcover): 取某张已落盘缩略图的**沙箱文件路径**（tag = bvid / 'live<roomId>'）。
-  // 为什么复用碰一碰的缩略图：那张图已经按 960x540 压好落盘，播控中心只需要再解码成 PixelMap，
-  // 既不重复下载，也不受图片 CDN 的防盗链/超时影响。
-  // 用「文件是否存在」而不是「卡片是否 ready」判定——卡片缓存只有 12 条且会被裁剪，
-  // 但文件一直在，跨会话也能复用。
-  static coverPathForTag(tag: string): string {
-    const ctx: common.Context | undefined = ShareMetaService.ctx;
-    if (ctx === undefined || tag.length === 0) {
-      return '';
-    }
-    const path: string = ctx.filesDir + '/share_' + ShareMetaService.safeName(tag) + '.jpg';
-    try {
-      return fileIo.accessSync(path) ? path : '';
-    } catch (e) {
-      return '';
-    }
-  }
-
   // feat(share-rect): 记录某个 ArkTS 窗口当前的屏幕矩形（物理像素）。
   // 由 ContinuationShareAdapter 的窗口枚举填充；碰一碰回调取卡片时用它做几何匹配。
   static noteWindowRect(windowId: number, rect: PageRect): void {
     if (windowId > 0 && rect.width > 0 && rect.height > 0) {
       ShareMetaService.winRects.set(windowId, rect);
     }
-  }
-
-  static hasWindowRect(windowId: number): boolean {
-    return ShareMetaService.winRects.has(windowId);
   }
 
   // 页面信息入口（preload 1s 轮询，每 5s 至少一次心跳）
@@ -543,15 +530,6 @@ export class ShareMetaService {
     }
     if (ShareMetaService.cards.length > 12) {
       ShareMetaService.cards.splice(0, ShareMetaService.cards.length - 12);
-    }
-    // feat(avcover): 视频/直播卡（含封面）就绪 → 通知媒体适配器补投播控元数据。
-    // 典型时序：打开播放页 → 媒体桥 0.2s 先到（无封面）→ view 接口 + 封面下载 1~2s 后到，
-    // 没有这个回调，播控中心就会一直停在"无封面"直到下一次状态上报。
-    if (card.ready && (key.indexOf('video:') === 0 || key.indexOf('live:') === 0)) {
-      try {
-        ShareMetaService.coverListener(key);
-      } catch (eCb) {
-      }
     }
   }
 
@@ -1484,12 +1462,13 @@ export class ShareMetaService {
       }
       const safeTag = ShareMetaService.safeName(tag);
       const path = ctx.filesDir + '/share_' + safeTag + '.jpg';
-      const file = fileIo.openSync(path,
+      // fix(share-thumb-async v1, 2026-12-26): 同步写 ≤700KB（UI 线程）→ Promise 版
+      const file = await fileIo.open(path,
         fileIo.OpenMode.CREATE | fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.TRUNC);
       try {
-        fileIo.writeSync(file.fd, out);
+        await fileIo.write(file.fd, out);
       } finally {
-        fileIo.closeSync(file);
+        await fileIo.close(file);
       }
       const uri = fileUri.getUriFromPath(path);
       LogUtil.info(TAG, 'thumb saved: ' + path + ' (' + Math.round(out.byteLength / 1024) + 'KB, q=' +

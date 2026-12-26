@@ -79,7 +79,8 @@ export class ContextPathAdapter extends BaseAdapter {
 
   @LogMethod
   getAppDownloadDir(callback: (downloadDirPath: string) => void) {
-    let context = getContext(this) as common.Context;
+    // fix(ctx-language v1, 2026-12-26): 非组件类里 getContext(this) 不可靠 → 用注入的 ContextAdapter
+    const context: common.Context = this.ctxAdapter.getContext();
     const documentViewPicker = new picker.DocumentViewPicker(context);
     const documentSaveOptions = new picker.DocumentSaveOptions();
     documentSaveOptions.pickerMode = picker.DocumentPickerMode.DOWNLOAD;

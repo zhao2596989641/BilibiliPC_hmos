@@ -178,22 +178,25 @@ export class PermissionManagerAdapter extends BaseAdapter {
     if (this.isInitialized) {
       return;
     }
-    this.activateFileAccessPersist(this.getUris(), (code) => {
-      if (code === ACTIVATE_SUCCESS) {
+    // fix(perm-init v1, 2026-12-26): 原实现 getUris() 为空数组时回调 EMPTY_ARRAY → isInitialized 永不置位 →
+    // 每次 Ability 创建都重跑（每次启动刷 2 条 error）。空列表直接视为已初始化（无需授予文件权限）。
+    const uris: string[] = this.getUris();
+    if (uris.length === 0) {
+      this.isInitialized = true;
+      return;
+    }
+    this.activateFileAccessPersist(uris, (code) => {
+      if (code === ACTIVATE_SUCCESS || code === EMPTY_ARRAY) {
         this.isInitialized = true;
       } else {
-        LogUtil.error(TAG, 'No URI required for activation or activation failed');
+        LogUtil.warn(TAG, 'activateFileAccessPersist failed, code=' + code);
       }
     });
   }
  
   @LogMethod
   public saveUris(uris: string[]) {
-    try {
-      dataPreferences = preferences.getPreferencesSync(this.ctxAdapter.getContext(), options);
-    } catch (err) {
-      LogUtil.error(TAG, `Failed to get preference. Code:${err.code}, message:${err.message}`);
-    }
+    dataPreferences = this.getPrefs();
     if (dataPreferences) {
       try {
         dataPreferences.putSync('defaultDownloadUri', JSON.stringify(uris));
@@ -210,13 +213,23 @@ export class PermissionManagerAdapter extends BaseAdapter {
     }
   }
  
-  @LogMethod
-  private getUris(): string[] {
+  // fix(perm-init v1, 2026-12-26): preferences 实例进程内复用（原 saveUris/getUris 每次都 getPreferencesSync 同步 IO）
+  private getPrefs(): preferences.Preferences | null {
+    if (dataPreferences) {
+      return dataPreferences;
+    }
     try {
       dataPreferences = preferences.getPreferencesSync(this.ctxAdapter.getContext(), options);
+      return dataPreferences;
     } catch (err) {
       LogUtil.error(TAG, `Failed to get preference. Code:${err.code}, message:${err.message}`);
+      return null;
     }
+  }
+
+  @LogMethod
+  private getUris(): string[] {
+    dataPreferences = this.getPrefs();
     if (dataPreferences) {
       try {
         let uris: string = dataPreferences.getSync('defaultDownloadUri', '[]') as string;
@@ -231,7 +244,8 @@ export class PermissionManagerAdapter extends BaseAdapter {
   @LogMethod
   public activateFileAccessPersist(uris: string[], callback: (code: number) => void) {
     if (uris.length === 0) {
-      LogUtil.error(TAG,'No URI required to activate');
+      // fix(perm-init v1): 空列表是正常状态（还没授权/没下载过），不当 error 刷日志
+      LogUtil.info(TAG, 'No URI required to activate');
       callback(EMPTY_ARRAY);
       return;
     }

@@ -1,0 +1,1 @@
+["watchAppLogChange"]() {;["main", "render", "request", "chromium"]["forEach"](a4 => this["watchAppLogFile"](a4));}

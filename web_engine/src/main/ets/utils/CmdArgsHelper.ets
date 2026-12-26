@@ -73,7 +73,16 @@ export class CmdArgsHelper {
    * HAP-bin and HNP packages use different sandbox paths, so this remains a
    * module metadata setting instead of being tied to a bundle name in code.
    */
+  // fix(cmdargs-cache v1, 2026-12-26): 进程内不变的值缓存（原来每个新窗口都 getBundleInfoForSelfSync + 遍历 metadata）
+  private static electronExecPathCache: string = '';
+  private static electronExecPathResolved: boolean = false;
+  private static resourceDirCache: string = '';
+
   private static detectElectronExecPath(): string {
+    if (CmdArgsHelper.electronExecPathResolved) {
+      return CmdArgsHelper.electronExecPathCache;
+    }
+    CmdArgsHelper.electronExecPathResolved = true;
     try {
       const bundleFlags = bundleManager.BundleFlag.GET_BUNDLE_INFO_WITH_APPLICATION |
         bundleManager.BundleFlag.GET_BUNDLE_INFO_WITH_HAP_MODULE |
@@ -82,6 +91,7 @@ export class CmdArgsHelper {
       for (const hapModuleInfo of bundleInfo.hapModulesInfo) {
         for (const item of hapModuleInfo.metadata ?? []) {
           if (item.name === 'electron_exec_path_ohos' && item.value) {
+            CmdArgsHelper.electronExecPathCache = item.value;
             return item.value;
           }
         }
@@ -106,7 +116,10 @@ export class CmdArgsHelper {
     const devConfigArgs = CmdArgsHelper.getNativeContext().GetDevCommandLines();
     vec_args = vec_args.concat(devConfigArgs);
 
-    let resDir = '--bundle-installation-dir=' + getContext().resourceDir;
+    if (CmdArgsHelper.resourceDirCache.length === 0) {
+      CmdArgsHelper.resourceDirCache = getContext().resourceDir;
+    }
+    let resDir = '--bundle-installation-dir=' + CmdArgsHelper.resourceDirCache;
     vec_args.push(resDir);
     const electronExecPath = CmdArgsHelper.detectElectronExecPath();
     if (electronExecPath) {

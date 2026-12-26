@@ -2,5 +2,5 @@
   "inner": "main/app.js",
   "old": "old.txt",
   "new": "new.txt",
-  "desc": "fix(fs-exit, 2026-12-25): handleSetFullScreen 留痕 + 退全屏三级复验（700/1500/2600ms：重发 setFullScreen(false) → unmaximize+setFullScreen(false) → getNormalBounds+setBounds+setFullScreen(false)）——移植老壳 11-28/12-05 的 fs-exit 方案"
+  "desc": "fix(fs-exit v2, 2026-12-26): handleSetFullScreen 留痕 + false 时 700/1500/2600 三级复验；v2 加 __bpcFsGen 代次（每次调用自增 + enter-full-screen 递增）——用户退出后 2.6s 内重新进全屏时旧复验不再把用户踢出；程序化 exit 仍重试 unmaximize/getNormalBounds+setBounds"
 }

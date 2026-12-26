@@ -313,13 +313,23 @@
       return mqDark() ? 'dark' : 'light';
     }
 
+    // fix(theme-sendSync-cache v1, 2026-12-26): rawTheme 走 callNativeSync（同步 IPC），而 media-bridge 每秒
+    // 调 window.__bpcThemeState() → 默认安装（无 LS / 无主题文件）时每窗每秒 1~2 次 sendSync。
+    // 加 5s TTL 缓存；onSetTheme / config/themeChange / 系统色变化时失效。
+    var rawThemeCache = {};
+    function invalidateRawThemeCache() { rawThemeCache = {}; }
     function rawTheme(key) {
+      var now = Date.now();
+      var c = rawThemeCache[key];
+      if (c && (now - c.at) < 5000) { return c.v; }
+      var v;
       try {
         if (bridge.cns) {
-          return bridge.cns.call(bridge.api, 'config/getTheme', key);
+          v = bridge.cns.call(bridge.api, 'config/getTheme', key);
         }
       } catch (e) {}
-      return undefined;
+      rawThemeCache[key] = { v: v, at: now };
+      return v;
     }
 
     function themeSetting(key, fallback) {
@@ -335,7 +345,8 @@
     function resolveTheme(key) {
       var sys = sysTheme();
       var mw = themeSetting('MainWindowTheme', 'light');
-      var mainEff = (!mw || mw === 'system') ? sys : mw;
+      // fix(theme-followmain v1, 2026-12-26): mainEff 未处理 followMain（非法值原样返回 → 首帧反色）；归并到系统色
+      var mainEff = (!mw || mw === 'system' || mw === 'followMain') ? sys : mw;
       if (key === 'PlayerWindowTheme') {
         var pw = themeSetting('PlayerWindowTheme', 'dark');
         if (!pw || pw === 'followMain' || pw === 'system') { return mainEff; }
@@ -385,6 +396,7 @@
 
     function onSetTheme(key, value) {
       try {
+        invalidateRawThemeCache();
         bpcLog('setTheme ' + key + '=' + value + ' window=' + (isPlayerWindow() ? 'player' : 'main') +
           ' sys=' + sysTheme() + ' resolved=' + resolveTheme(themeKeyOfWindow()));
         if (key === themeKeyOfWindow() || key === 'MainWindowTheme' || key === 'PlayerWindowTheme') {
@@ -417,7 +429,7 @@
     try {
       if (ipc && typeof ipc.on === 'function') {
         ipc.on('config/themeChange', function () {
-          try { reapplyCurrentTheme(); } catch (e) {}
+          try { invalidateRawThemeCache(); reapplyCurrentTheme(); } catch (e) {}
         });
       }
     } catch (eChange) {}
