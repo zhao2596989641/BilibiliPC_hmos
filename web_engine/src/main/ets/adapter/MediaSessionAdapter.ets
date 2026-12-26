@@ -930,6 +930,9 @@ export class MediaSessionAdapter extends BaseAdapter {
       }
       // fix(avsession-owner v1): 窗口重新显示后把保留的会话重新激活（没有这句则一直是去激活态）
       await this.ensureSessionActive();
+      if (this.session === undefined) {
+        return;   // 重新激活失败已被清空，下次 status 重建
+      }
       // wid 可能比首个 status 晚到：每次 status 都按需刷新 launchAbility 的 target 窗口。
       await this.refreshLaunchAbility();
 
