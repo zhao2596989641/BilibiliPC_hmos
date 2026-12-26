@@ -21,7 +21,6 @@ import { DialogAdapterBind } from '../jsbindings/DialogAdapterBind';
 import { DisplayAdapterBind } from '../jsbindings/DisplayAdapterBind';
 import { DragDropAdapterBind } from '../jsbindings/DragDropAdapterBind';
 import { ElectronAppAdapterBind } from './ElectronAppAdapterBind';
-import { EtsBridgeAdapterBind } from './EtsBridgeAdapterBind';
 import { ExternalProtocolAdapterBind } from '../jsbindings/ExternalProtocolAdapterBind';
 import { FileManagerAdapterBind } from '../jsbindings/FileManagerAdapterBind';
 import { FilePickerAdapterBind } from '../jsbindings/FilePickerAdapterBind';
@@ -71,7 +70,6 @@ export class JsBindingMethod {
     DisplayAdapterBind.bind();
     DragDropAdapterBind.bind();
     ElectronAppAdapterBind.bind();
-    EtsBridgeAdapterBind.bind();
     ExternalProtocolAdapterBind.bind();
     FileManagerAdapterBind.bind();
     FilePickerAdapterBind.bind();

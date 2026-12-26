@@ -52,7 +52,8 @@ export class CmdArgsHelper {
     "--enable-logging",
     "--no-zygote",
     "--disable-gpu-watchdog",
-    "--inspect",
+    // fix(security v1, 2026-12-26 / r37): 去掉无条件 --inspect（发布版开放 Node inspector 端口，S-M9）。
+    // 需要调试 Electron 主进程时临时加回（仅开发机）。
     // fix(avsession-owner v1, 2026-12-26): 关闭 Chromium 自带的系统媒体控件/媒体会话。
     // 它的 OHOS 后端（system_media_controls_ohos.cc）会在同一进程里 OH_AVSession_Create 自己的
     // AVSession；系统一个进程只允许一个 AVSession，Chromium 先建了/壳层销毁后建成了，

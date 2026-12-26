@@ -1,7 +1,9 @@
 #!/bin/bash
 # 下载上游 bilibili-linux 的 asar 包并放置到 resfile/resources/。
 # 用法：scripts/fetch-asar.sh [version] [asset_sha256]
-#   默认 version=v1.21.2-1；sha256 可省略（省略则只核对与 vendor/asar/<version>/manifest.json 是否一致，若 manifest 存在）。
+#   默认 version=v1.21.2-1；第 2 参数 asset_sha256 可省略：
+#   - 给了：只核对下载的 tar.gz 的 sha256；
+#   - 省略且 vendor/asar/<version>/manifest.json 存在：默认核对 tar.gz 的 asset_sha256 与解包后 app.asar 的 asar.sha256（fix(T-M5)）。
 # 说明：大文件不入库（.gitignore 忽略 resfile/resources/），本脚本用于复现。
 set -euo pipefail
 VERSION="${1:-v1.21.2-1}"
@@ -26,6 +28,22 @@ if [ -n "$SHA256" ] && [ "$ACTUAL" != "$SHA256" ]; then
 fi
 echo "tar sha256: $ACTUAL"
 tar -xzf "$WORK/bilibili-asar-$VERSION.tar.gz" -C "$WORK"
+MANIFEST="$ROOT/vendor/asar/$VERSION/manifest.json"
+if [ -z "$SHA256" ] && [ -f "$MANIFEST" ]; then
+  # fix(T-M5, 2026-12-26 / r37): 默认按 manifest 校验 tar 与解包后的 app.asar（原来省略参数只 echo、不校验）
+  EXPECT_TAR="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1],encoding="utf-8")).get("asset_sha256",""))' "$MANIFEST")"
+  EXPECT_ASAR="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1],encoding="utf-8")).get("asar",{}).get("sha256",""))' "$MANIFEST")"
+  if [ -n "$EXPECT_TAR" ] && [ "$ACTUAL" != "$EXPECT_TAR" ]; then
+    echo "manifest asset_sha256 mismatch: got $ACTUAL, expect $EXPECT_TAR" >&2
+    exit 1
+  fi
+  ASAR_ACTUAL="$(sha256sum "$WORK/app/app.asar" | cut -d' ' -f1)"
+  if [ -n "$EXPECT_ASAR" ] && [ "$ASAR_ACTUAL" != "$EXPECT_ASAR" ]; then
+    echo "manifest asar.sha256 mismatch: got $ASAR_ACTUAL, expect $EXPECT_ASAR" >&2
+    exit 1
+  fi
+  echo "manifest verify ok (tar + app.asar)"
+fi
 mkdir -p "$RES"
 cp -a "$WORK/app/app.asar" "$WORK/app/app.asar.unpacked" "$WORK/app/extensions" "$WORK/app/app-update.yml" "$WORK/app/transcribe.py" "$RES/"
 echo "installed to $RES"

@@ -5,13 +5,11 @@
 import { WebWindow } from 'web_engine';
 import CustomChildProcess from '../process/CustomChildProcess';
 import { KeyCode } from '@kit.InputKit';
-import LogUtil from 'web_engine/src/main/ets/utils/LogUtil';
 import { uiObserver } from '@kit.ArkUI';
 import { NativeContext } from 'web_engine/src/main/ets/interface/CommonInterface';
 import JsBindingUtils from 'web_engine/src/main/ets/utils/JsBindingUtils';
 import { ContextType } from 'web_engine/src/main/ets/common/Constants';
  
-const TAG: string = 'Index';
 
 CustomChildProcess.toString();
 let storage = LocalStorage.getShared();
@@ -56,7 +54,6 @@ struct Index {
     })
   }
   getStatusBarHeight(): number {
-    LogUtil.info(TAG, 'Avoidance function, statusBarHeight:' + this.statusBarHeight + ',density:' + this.density);
     return this.getUIContext().px2vp(this.statusBarHeight);
   }
 }

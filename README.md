@@ -5,7 +5,7 @@
 
 ⚠️ **非官方项目**，与哔哩哔哩官方无关。客户端本体版权归上海宽娱数码科技有限公司所有；许可与第三方声明见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
 
-> 📌 **当前阶段（2026-12-23，Phase 1 进行中）**：Phase 0 真机验证通过。已用上游 B 站 **v1.21.2-1** `app.asar`（未打任何补丁）替换默认 app，signed HAP 构建成功（310,008,674 B，HAP 内 asar sha256 已核对）；**待主人安装验证播放链路**（启动→登录→首页→点视频→播放）。
+> 📌 **当前阶段（2026-12-26，r37）**：Phase 0/1 通过；Phase 2 壳功能重建 + Phase 3 性能优化 + r30–r36 审查/播控/托盘修复已完成，最新 **r37 清理批** 构建成功（HAP **310,557,761 B**；asar 仍为 30 补丁 `6c4253d7…` / 79,203,059 B，含上游 v1.21.2-1 `app.asar`）；待主人安装 r37 验收，详见 [docs/STATUS.md](docs/STATUS.md) 与 [docs/sessions/2026-12-26-r37.md](docs/sessions/2026-12-26-r37.md)。
 > 旧项目保留在同级 [`../bilibili-electron-HarmonyOS`](../bilibili-electron-HarmonyOS)（已独立为旧仓库根），只作参考与回退，不再在新项目里继续缝补。
 
 ---

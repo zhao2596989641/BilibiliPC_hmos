@@ -51,15 +51,11 @@ export class WebBaseAbility extends UIAbility implements WebProxy {
   protected originWindowId: number = -1;
   protected useDarkMode: boolean = false;
   protected isStateless: boolean = false;
-  protected titleButtonVisible: boolean = true;
   protected focusable: boolean = true;
   protected appId: string = '';
   protected deviceModeChangeEvent: ChangeEventType | undefined = undefined;
   protected initStatus: WindowStatus = WindowStatus.FLOATING;
   protected cmdArgs: Array<string> = [];
-  protected minimizable: boolean = !this.hideTitleBar;
-  protected maximizable: boolean = !this.hideTitleBar;
-  protected closable: boolean = !this.hideTitleBar;
   protected alwaysOntop: boolean = false;
   protected resizable: boolean = true;
   protected isModal: boolean = false;
@@ -80,15 +76,7 @@ export class WebBaseAbility extends UIAbility implements WebProxy {
       if (want.parameters["hideTitleBar"] !== undefined) {
         this.hideTitleBar = want.parameters['hideTitleBar'] as boolean;
       }
-      if (want.parameters['minimizable'] !== undefined) {
-        this.minimizable = want.parameters['minimizable'] as boolean;
-      }
-      if (want.parameters['maximizable'] !== undefined) {
-        this.maximizable = want.parameters['maximizable'] as boolean;
-      }
-      if (want.parameters['closable'] !== undefined) {
-        this.closable = want.parameters['closable'] as boolean;
-      }
+      // fix(dead-fields v1, 2026-12-26 / r37, S-M3): minimizable/maximizable/closable 只写不读，删除
       if (want.parameters['resizable'] !== undefined) {
         this.resizable = want.parameters['resizable'] as boolean;
       }
@@ -101,9 +89,7 @@ export class WebBaseAbility extends UIAbility implements WebProxy {
       if (want.parameters["useDarkMode"] !== undefined) {
         this.useDarkMode = want.parameters['useDarkMode'] as boolean;
       }
-      if (want.parameters["titleButtonVisible"] !== undefined) {
-        this.titleButtonVisible = want.parameters['titleButtonVisible'] as boolean;
-      }
+      // fix(dead-fields v1, 2026-12-26 / r37, S-M3): titleButtonVisible 只写不读（三键显隐由 applySystemButtons 按窗口角色下发），删除
       if (want.parameters['focusable'] !== undefined) {
         this.focusable = want.parameters['focusable'] as boolean;
       }

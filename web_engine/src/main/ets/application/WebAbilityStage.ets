@@ -17,6 +17,8 @@ import AbilityIdController from '../utils/AbilityIdController';
 import LogMethod from '../common/LogDecorator';
 // feat(theme-system v3): 系统深浅色落盘给 Electron preload（preload 首帧读取）
 import { SystemThemeFile } from '../utils/SystemThemeFile';
+import { MediaSessionAdapter } from '../adapter/MediaSessionAdapter';
+import { ContinuationShareAdapter } from '../adapter/ContinuationShareAdapter';
 
 const DELAYED_TIME = 0;
 const TAG: string = 'WebAbilityStage';
@@ -162,6 +164,18 @@ export class WebAbilityStage extends AbilityStage {
 
   onDestroy(): void {
     LogUtil.info(TAG, "ability stage on destroy");
+    // fix(S-M12, 2026-12-26 / r37): 进程退出/Stage 销毁时清理两个常驻适配器（删 timer/关 bridge socket/注销分享监听），
+    // 原 stop() 全仓 0 调用
+    try {
+      Inject.getOrCreate(MediaSessionAdapter).stop();
+    } catch (eStopMedia) {
+      LogUtil.warn(TAG, 'MediaSessionAdapter.stop failed: ' + JSON.stringify(eStopMedia));
+    }
+    try {
+      Inject.getOrCreate(ContinuationShareAdapter).stop();
+    } catch (eStopShare) {
+      LogUtil.warn(TAG, 'ContinuationShareAdapter.stop failed: ' + JSON.stringify(eStopShare));
+    }
   }
 
   private runTaskAsync() {

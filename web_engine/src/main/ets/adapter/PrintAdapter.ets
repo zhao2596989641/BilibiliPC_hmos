@@ -44,23 +44,49 @@ export class PrintAdapter extends BaseAdapter {
       listNum: 0,
       filter: {}
     }
+    // fix(fd-leak v1, 2026-12-26 / r37): openSync 出来的 fd 之前从不关闭；打印结束(succeed/cancel)/异常时统一关闭并清空列表
+    // （fd:// 只持有整数字符串，print.print 用期间需要 fd 保持打开，所以放到任务终态再关）
+    let opened: fs.File[] = [];
+    const closeOpened = () => {
+      for (let k = 0; k < opened.length; k++) {
+        try {
+          fs.closeSync(opened[k]);
+        } catch (eClose) {
+        }
+      }
+      opened.length = 0;
+      this.printFilesPath = [];
+    };
+    this.printFilesPath = [];
     fs.listFile(dirPath, listFileOption).then((filenames: Array<string>) => {
       for (let i = 0; i < filenames.length; i++) {
         let pngPath = dirPath + '/' + filenames[i];
-        let tempFile: fs.File = fs.openSync(pngPath);
-        let fileFd = 'fd://' + tempFile.fd;
-        this.printFilesPath.push(fileFd);
+        try {
+          let tempFile: fs.File = fs.openSync(pngPath);
+          opened.push(tempFile);
+          let fileFd = 'fd://' + tempFile.fd;
+          this.printFilesPath.push(fileFd);
+        } catch (eOpen) {
+          LogUtil.error(TAG, 'open print file failed: ' + JSON.stringify(eOpen));
+        }
+      }
+      if (this.printFilesPath.length === 0) {
+        LogUtil.error(TAG, 'no print files opened');
+        return;
       }
       print.print(this.printFilesPath, this.ctxAdapter.getActiveContext())
         .then((printTask: print.PrintTask) => {
           printTask.on('succeed', () => {
             LogUtil.info(TAG, 'print state is succeed');
+            closeOpened();
           })
           printTask.on('cancel', () => {
             LogUtil.info(TAG, 'print state is cancel');
+            closeOpened();
           })
         }).catch((error: Error) => {
         LogUtil.error(TAG, 'print err ' + JSON.stringify(error));
+        closeOpened();
       })
     }).catch((err: BusinessError) => {
       LogUtil.error(TAG, 'list file error: ' + JSON.stringify(err));

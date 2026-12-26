@@ -48,12 +48,25 @@ export class CertManagerAdapter extends BaseAdapter {
     if (!res) {
       return '';
     }
-    let fileStat = fs.lstatSync(filePath);
-    let file = fs.openSync(filePath, fs.OpenMode.READ_ONLY | fs.OpenMode.CREATE);
-    let buf = new ArrayBuffer(fileStat.size);
-    fs.readSync(file.fd, buf);
-    fs.closeSync(file);
-    return this.uint8ArrayToString(new Uint8Array(buf));
+    // fix(fd-leak v1, 2026-12-26 / r37): readSync 异常时 closeSync 被跳过 → fd 泄漏；改 try/finally
+    let file: fs.File | undefined = undefined;
+    try {
+      let fileStat = fs.lstatSync(filePath);
+      file = fs.openSync(filePath, fs.OpenMode.READ_ONLY | fs.OpenMode.CREATE);
+      let buf = new ArrayBuffer(fileStat.size);
+      fs.readSync(file.fd, buf);
+      return this.uint8ArrayToString(new Uint8Array(buf));
+    } catch (eRead) {
+      LogUtil.error(TAG, 'readFile failed: ' + JSON.stringify(eRead));
+      return '';
+    } finally {
+      if (file !== undefined) {
+        try {
+          fs.closeSync(file);
+        } catch (eClose) {
+        }
+      }
+    }
   }
 
   @LogMethod

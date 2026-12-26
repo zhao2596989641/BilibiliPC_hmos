@@ -60,6 +60,8 @@ export struct QuickLoginButtonComponent {
   private preAuthenticationSettled: boolean = false;
   private accountUeaActive: boolean = false;
   private static PRE_AUTHENTICATION_TIMEOUT_MS: number = 5000;
+  // fix(timer-leak v1, 2026-12-26 / r37): 预认证 5s 超时 timer 记 id，组件销毁/重入/回调时清理
+  private preAuthTimeoutId: number = -1;
   // 华为账号用户认证协议链接，此处仅为示例，实际开发过程中，出于可维护性、安全性等方面考虑，域名不建议硬编码在本地
   private static USER_AUTHENTICATION_PROTOCOL: string =
     'https://privacy.consumer.huawei.com/legal/id/authentication-terms.htm?code=CN&language=zh-CN';
@@ -233,7 +235,16 @@ export struct QuickLoginButtonComponent {
   aboutToDisappear(): void {
     // The host hides this dialog while Account Kit owns the foreground UI.
     // Keep the interaction state until Account Kit returns its credential or error callback.
+    // fix(timer-leak v1, 2026-12-26 / r37): 只清预认证超时 timer（不清交互状态）
+    this.clearPreAuthTimeout();
     this.logInfo(`component disappeared, accountUeaActive=${this.accountUeaActive}`);
+  }
+
+  private clearPreAuthTimeout(): void {
+    if (this.preAuthTimeoutId !== -1) {
+      clearTimeout(this.preAuthTimeoutId);
+      this.preAuthTimeoutId = -1;
+    }
   }
 
   getQuickLoginAnonymousPhone(): void {
@@ -249,7 +260,9 @@ export struct QuickLoginButtonComponent {
     const controller = new authentication.AuthenticationController();
     this.logInfo('pre-authentication executeRequest started, scope=quickLoginAnonymousPhone');
     this.setAccountUeaActive(true, 'pre-authentication');
-    const timeoutId: number = setTimeout(() => {
+    this.clearPreAuthTimeout();
+    this.preAuthTimeoutId = setTimeout(() => {
+      this.preAuthTimeoutId = -1;
       if (this.preAuthenticationSettled) {
         return;
       }
@@ -268,7 +281,7 @@ export struct QuickLoginButtonComponent {
           return;
         }
         this.preAuthenticationSettled = true;
-        clearTimeout(timeoutId);
+        this.clearPreAuthTimeout();
         if (response.state !== requestState) {
           this.logError('pre-authentication state mismatch');
           this.dispatchFailure('PREAUTH_STATE_MISMATCH',
@@ -303,7 +316,7 @@ export struct QuickLoginButtonComponent {
           return;
         }
         this.preAuthenticationSettled = true;
-        clearTimeout(timeoutId);
+        this.clearPreAuthTimeout();
         this.dealAllError(error, 'anonymous-phone-pre-authentication');
       })
     } catch (error) {
@@ -312,7 +325,7 @@ export struct QuickLoginButtonComponent {
         return;
       }
       this.preAuthenticationSettled = true;
-      clearTimeout(timeoutId);
+      this.clearPreAuthTimeout();
       this.dealAllError(error as BusinessError, 'anonymous-phone-pre-authentication-sync');
     }
   }
@@ -548,7 +561,6 @@ export struct QuickLoginButtonComponent {
 
             Text(this.appName)
               .fontFamily($r('sys.string.ohos_id_text_font_family_medium'))
-              .fontWeight(FontWeight.Medium)
               .fontWeight(FontWeight.Bold)
               .maxFontSize($r('sys.float.ohos_id_text_size_headline8'))
               .minFontSize($r('sys.float.ohos_id_text_size_body1'))

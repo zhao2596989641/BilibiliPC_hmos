@@ -2,5 +2,5 @@
   "inner": "main/app.js",
   "old": "old.txt",
   "new": "new.txt",
-  "desc": "fix(live-show v1, 2026-12-24): 直播窗创建后立即 show/showInactive（CPF v40 的 ArkTS 窗口延迟到 show() 才创建；上游直播窗 show:false 且靠 ready-to-show→show，无 ArkTS 窗口/表面时 ready-to-show 不触发 → 首次点击不出窗口，需再点一次 V.show() 才出现）"
+  "desc": "fix(live-show v2, 2026-12-25): 直播窗创建后立即 show/showInactive + 250ms 后再 loadURL（v1 为 400ms）+ loadURL/did-fail-load 重试（≤2 次/800ms）+ did-start-loading 2s 看门狗 + did-start-loading/dom-ready 计时日志"
 }

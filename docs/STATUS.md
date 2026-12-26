@@ -1,6 +1,6 @@
 # STATUS · bilibili_PC 当前状态（唯一真相源）
 
-> 最后更新：**2026-12-26 21:0x**（r36：主窗搜索页 hover 预览视频误建播控卡片修复——ownerDocument URL 不含 index.html 致 isShellUrl 漏判，preload 顶层 index.html 早退 + ArkTS 三重 shell 判定（url/top/窗口键=1）；asar `6c4253d7…`/79,203,059 B；HAP **310,582,848 B**；待主人安装 r36 验收）
+> 最后更新：**2026-12-26 21:1x**（r37：审查遗留清理批——S-M9 去 --inspect、S-M8 删 EtsBridge 自测脚手架、S-M3 死字段、S-M2 ContinueAbility 收口、S-M12 stop() 接入 onDestroy、低危 fd/timer/日志；工具 fetch-asar/perf-report 与 manifest/文档同步；asar 不变 `6c4253d7…`/79,203,059 B；HAP **310,557,761 B**；待主人安装 r37 验收）
 > 历史：**2026-12-23 17:4x**（P2-1 第三轮验收：窗口 id 映射生效前 preload 在预热窗拿不到 `getWindowId()` 而回退到 Electron id=2，`bpcTargetWindow=browser2` 不存在 → 系统新建 Ability 并弹出残留实例键 `browser4` → 重复窗口 id → **最小化点卡片闪退**。第四轮修复：wid 未解析保持 0（不再用 eid 顶替）+ 视频挂钩/可见/聚焦时重查 + ArkTS 与 onAcceptWant 双重校验目标窗口必须存在/活跃；新包 **待验收**）
 > 修改规则：动过工程/版本/决策后立即更新本文件；过程细节放 `sessions/`。
 
@@ -21,14 +21,14 @@
 | SDK | compile 26.0.1 / target 26.0.0 / compatible 6.0.0(20)（沿用旧工程） |
 | 目标内核 | CPF Electron **v40**：分支 `v40.1.0-openharmony` / 发布包 `v40.0.1`；Electron 40.1.0 / Chromium 144.0.7559.76 / Node 24.11.1 |
 | 回退内核 | CPF Electron **v37**：分支 `v37.2.0-openharmony`（Chromium 138，官方标“维护中”） |
-| 应用层 | `msojocs/bilibili-linux` **v1.21.2-1** 的原始 `app.asar`（79,069,690 B / 7,842 文件 / sha256 `33e69726…`，未打补丁；见 `vendor/asar/v1.21.2-1/manifest.json`） |
+| 应用层 | `msojocs/bilibili-linux` **v1.21.2-1**（上游原包 79,069,690 B / 7,842 文件 / sha256 `33e69726…`）；当前已按 `local_build.replay_order` 打 30 个补丁（md5 `6c4253d7…` / 79,203,059 B），见 `vendor/asar/v1.21.2-1/manifest.json` 与当前构建行 |
 | 壳基线 | CPF v40 发布包内官方 `ohos_hap` **已导入**（electron / web_engine / account_quick_login），官方零补丁；so 在 `electron/libs/`（不入库，见 `vendor/cpf/v40/manifest.json`） |
 | 发布包校验 | `v40.0.1.20261028.2-release.zip` 385,446,137 B；sha256 `5268fe3c994ec2ce48a999fd6b5029d9cb0e409b07c0395e2a6072e50cb3e1ac` |
-| 构建（signed，Phase 1） | `devecocli build --product default --build-mode debug` 成功（55.7s）；`electron-default-signed.hap` **310,008,674 B**（sha256 待记）；HAP 内 `resources/resfile/resources/app.asar` sha256 = `33e69726…`；`hap-sign-tool verify-app` 通过 |
+| 构建（signed，Phase 1，历史） | `devecocli build --product default --build-mode debug` 成功（55.7s）；`electron-default-signed.hap` **310,008,674 B**（sha256 待记）；HAP 内 `resources/resfile/resources/app.asar` sha256 = `33e69726…`；`hap-sign-tool verify-app` 通过 |
 | 签名 | 已配置（主人 2026-12-22 在 DevEco 自动签名，写回 `build-profile.json5` 的 signingConfigs；材料在 `~/.ohos/config/default_bilibili_PC*.{p12,p7b,cer}`，不入库） |
 | 签名构建 | `electron-default-signed.hap` 220,399,091 B（sha256 `6685aae3…`）；`hap-sign-tool verify-app` → `hap verify successed!`；profile: debug / bundle-name `com.lyldeer.bilibiliPC` |
 | 设备验证 | Phase 0：✅ 默认 app 启动/加载网页正常。Phase 1（v1.21.2-1 asar）：✅ 启动/登录（修复后立即刷新）/首页/播放/全屏/小窗。Phase 2：P2-0 `feat(is-ohos v1)` 回归通过（2026-12-23）；P2-1 第一轮：标题/进度/控制/hover/回归通过；第二轮：封面通过，最小化点卡片拉主窗、关播放窗未释放播控；第三轮：最小化点卡片**闪退**；第四轮：修复后**主人验收通过**（最小化点卡片唤起播放窗、关播放窗释放播控均 OK）✅；P2-4 主题/开屏第一轮：启动页深色 ✅、跟随系统 ❌、视频页启动页 logo ❌（第二轮已修待验收）；P2-4 主题/开屏第二轮：系统深浅色跟随 ✅；视频页启动页 logo 仍在 ❌（第三轮改为 OPTIONAL_SHOW 待验收）；P2-4 主题/开屏第三轮：系统深浅色跟随 ✅；播放页应用图标启动页仍在 ❌；开屏序列怪/偶发 30s 冷启动 → 第四轮修复待验收；P2-4 主题/开屏第四轮：✅ 主人 12-24 12:48 验收通过；P2-4b/c/d 第五轮待验收 |
-| 当前构建（r36：主窗预览误建播控卡片修复，2026-12-26） | resfile `app.asar` = 上游 v1.21.2-1 + 30 个补丁（`local_build.replay_order`）；**md5 `6c4253d77a3d52c50633ed3347285a9b` / sha256 `3cfe64f7d498b89e641a065458925207a634c6756f5c91d9d92dfe7fd0cf7fc9` / 79,203,059 B**；index.js 3,146,189 / main/app.js 971,311 / preload 143,928；signed HAP **310,582,848 B**（sha256 `7bc98ce565d84aa3c7ee04499a3a3433839db9de332aef99c5c32ccec39784be`）；见 `docs/sessions/2026-12-26-r36.md` |
+| 当前构建（r37：审查遗留清理批，2026-12-26） | resfile `app.asar` = 上游 v1.21.2-1 + 30 个补丁（`local_build.replay_order`）；**md5 `6c4253d77a3d52c50633ed3347285a9b` / sha256 `3cfe64f7d498b89e641a065458925207a634c6756f5c91d9d92dfe7fd0cf7fc9` / 79,203,059 B**（asar 同 r36）；index.js 3,146,189 / main/app.js 971,311 / preload 143,928；signed HAP **310,557,761 B**（sha256 `e00b3d6644b0059519e60a8088b821ea94eb5c4d1d3919cc318a6631d05cc11f`）；见 `docs/sessions/2026-12-26-r37.md` |
 | git | 本地 `main` 已推送远端 `gitcode`：`git@gitcode.com:zhao2596989641/BilibiliPC_hmos.git` |
 | 旧仓库 | `../bilibili-electron-HarmonyOS`（根迁移提交 `c3b0b5a`，已推 gitcode；旧内容完整保留） |
 
@@ -62,10 +62,10 @@
 - [x] **第十一轮验收（2026-12-24 22:0x 主人）**：广告屏蔽 v4（播放页相关推荐上方广告修复）**通过**；下载进度圆环通知、QuickBarProgress 同包未提出异议。
 - [x] **第十二轮验收（2026-12-24 22:2x 主人）**：P2-2 碰一碰/分享/接续 **通过**（「碰一碰没问题」）；直播页首次点击不出窗口另开第十三轮修复。
 - [x] **第十三轮验收（2026-12-24 22:3x 主人）**：直播窗首点即出、碰一碰直播正常不串味，**通过**。
-- [ ] **待验收第十四轮（2026-12-24 22:4x）**：托盘图标换旧壳高清单色版（tray_white/tray_black）；托盘右键菜单去掉「退出应用」；P2-3 四项说明已给（剪贴板/截图不需要，弹窗 v40 DialogAdapter 已有，快捷栏仅缺 QuickBarTasks）。当前 HAP **310,514,013 B**（asar md5 `ec5e93c5…` / sha256 `3caa2f0b…` / 79,177,490 B）。
-- [ ] **待验收第十五轮（2026-12-24 23:0x）**：快捷栏（Dock 图标）右键「首页/动态/历史记录/稍后再看」；托盘菜单顶部三项随播放窗/直播窗显隐（最小化也算，关闭后消失）；「静音/取消静音」双向生效。当前 HAP **310,528,615 B**（asar md5 `83e8be81…` / sha256 `f9ce7771…` / 79,178,464 B）。
-- [ ] **待验收第十六轮（2026-12-24 23:1x）**：关闭播放窗后托盘三项消失（播控中心 hidden 判定 + preload forceClose gone）；直播页 show 后 400ms 再 loadURL + did-fail-load 重试/日志。当前 HAP **310,534,235 B**（asar md5 `e4536a60…` / sha256 `d5c56f45…` / 79,180,353 B）。
-- [ ] **待验收第十七轮（2026-12-25 00:3x）**：冷启动托盘右键不再先出现播放三项（默认 2 组 5/2），开播放/直播窗后 ≤1s 出现、关窗 ≤5s 消失，偶发残留修复。当前 HAP **310,533,717 B**（asar md5 `e4536a60…` / 79,180,353 B）。
+- [x] **（历史，已由后续轮次覆盖）第十四轮（2026-12-24 22:4x）**：托盘图标换旧壳高清单色版（tray_white/tray_black）；托盘右键菜单去掉「退出应用」；P2-3 四项说明已给（剪贴板/截图不需要，弹窗 v40 DialogAdapter 已有，快捷栏仅缺 QuickBarTasks）。当前 HAP **310,514,013 B**（asar md5 `ec5e93c5…` / sha256 `3caa2f0b…` / 79,177,490 B）。
+- [x] **（历史，已由后续轮次覆盖）第十五轮（2026-12-24 23:0x）**：快捷栏（Dock 图标）右键「首页/动态/历史记录/稍后再看」；托盘菜单顶部三项随播放窗/直播窗显隐（最小化也算，关闭后消失）；「静音/取消静音」双向生效。当前 HAP **310,528,615 B**（asar md5 `83e8be81…` / sha256 `f9ce7771…` / 79,178,464 B）。
+- [x] **（历史，已由后续轮次覆盖）第十六轮（2026-12-24 23:1x）**：关闭播放窗后托盘三项消失（播控中心 hidden 判定 + preload forceClose gone）；直播页 show 后 400ms 再 loadURL + did-fail-load 重试/日志。当前 HAP **310,534,235 B**（asar md5 `e4536a60…` / sha256 `d5c56f45…` / 79,180,353 B）。
+- [x] **（历史，已由后续轮次覆盖）第十七轮（2026-12-25 00:3x）**：冷启动托盘右键不再先出现播放三项（默认 2 组 5/2），开播放/直播窗后 ≤1s 出现、关窗 ≤5s 消失，偶发残留修复。当前 HAP **310,533,717 B**（asar md5 `e4536a60…` / 79,180,353 B）。
 - [x] **快捷栏右键验收（2026-12-25 00:30 主人）**：通过（「右键快捷栏没问题，验收完毕」）；直播页加载慢归明日性能优化专项。
 - 安装命令（同签名覆盖安装即可）：
   ```bash

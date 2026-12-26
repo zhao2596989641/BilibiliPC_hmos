@@ -31,12 +31,10 @@ import { WebNodeHandleWindow } from 'web_engine';
 import CustomChildProcess from '../process/CustomChildProcess';
 import { KeyCode } from '@kit.InputKit';
 import { uiObserver } from '@kit.ArkUI';
-import LogUtil from 'web_engine/src/main/ets/utils/LogUtil';
 import { NativeContext } from 'web_engine/src/main/ets/interface/CommonInterface';
 import JsBindingUtils from 'web_engine/src/main/ets/utils/JsBindingUtils';
 import { ContextType } from 'web_engine/src/main/ets/common/Constants';
 
-const TAG: string = 'NodeHandleWindow';
 
 interface IStyleData {
   backgroundColor: string,
@@ -161,7 +159,6 @@ struct NodeHandleWindow {
   }
 
   getStatusBarHeight(): number {
-    LogUtil.info(TAG, 'Avoidance function, statusBarHeight:' + this.statusBarHeight + ',density:' + this.density);
     return this.getUIContext().px2vp(this.statusBarHeight);
   }
 }

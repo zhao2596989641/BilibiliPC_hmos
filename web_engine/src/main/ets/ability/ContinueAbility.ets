@@ -45,6 +45,10 @@ export class ContinueAbility {
   // main thread and freezes the continuation launch. Data continuation is
   // unaffected. Flip to true to re-enable once the platform permission works.
   private static readonly ENABLE_FILE_CONTINUATION: boolean = false;
+  // fix(S-M2, 2026-12-26 / r37): 分布式权限查询结果缓存（原来每个窗口 onWindowStageCreate 都同步查一次；
+  // 且 file continuation 已关闭时整段直接跳过，不再在冷启动弹权限申请）
+  private distributedPermissionChecked: boolean = false;
+  private distributedPermissionGranted: boolean = false;
 
   constructor(context: common.Context, nativeContext: NativeContext) {
     this.context = context;
@@ -126,6 +130,10 @@ export class ContinueAbility {
   // launches, so a later continuation launch, whose onCreate runs the
   // distributed restore before any UI, already has the grant.
   requestDistributedPermissionIfNeeded() {
+    // fix(S-M2, 2026-12-26 / r37): 文件续传关闭时不需要分布式权限，直接返回（避免每个窗口冷启动查权限/弹窗）
+    if (!ContinueAbility.ENABLE_FILE_CONTINUATION) {
+      return;
+    }
     if (this.isDistributedPermissionGranted()) {
       return;
     }
@@ -136,6 +144,8 @@ export class ContinueAbility {
         .then((data) => {
           LogUtil.info(TAG, 'request DISTRIBUTED_DATASYNC authResults: ' +
             JSON.stringify(data.authResults));
+          this.distributedPermissionGranted = data.authResults.length > 0 && data.authResults[0] === 0;
+          this.distributedPermissionChecked = true;
         })
         .catch((err: BusinessError) => {
           LogUtil.error(TAG, 'request DISTRIBUTED_DATASYNC failed: ' + JSON.stringify(err));
@@ -157,6 +167,12 @@ export class ContinueAbility {
   // files into a distributed data object, and put its session id into wantParam
   // so the target device can restore them.
   private saveContinueFiles(urls: string[], wantParam: Record<string, Object>) {
+    // fix(S-M2, 2026-12-26 / r37): 源侧同样受 ENABLE_FILE_CONTINUATION 控制（原来只挡目标侧，
+    // 源侧 onContinue 仍 distributedDataObject.create/join，注释自承可能卡主线程）
+    if (!ContinueAbility.ENABLE_FILE_CONTINUATION) {
+      LogUtil.info(TAG, 'saveContinueFiles skipped: file continuation disabled');
+      return;
+    }
     if (!this.isDistributedPermissionGranted()) {
       // Without the grant the distributed data object can't sync; migrate data
       // only (skip files) instead of failing the whole continuation.
@@ -242,13 +258,18 @@ export class ContinueAbility {
   // ohos.permission.DISTRIBUTED_DATASYNC. Using it without the grant fails, so we
   // check it before any distributed operation and request it on normal startup.
   private isDistributedPermissionGranted(): boolean {
+    if (this.distributedPermissionChecked) {
+      return this.distributedPermissionGranted;
+    }
     try {
       let atManager = abilityAccessCtrl.createAtManager();
       let info = bundleManager.getBundleInfoForSelfSync(
         bundleManager.BundleFlag.GET_BUNDLE_INFO_WITH_APPLICATION);
       let tokenId = info.appInfo.accessTokenId;
-      return atManager.checkAccessTokenSync(tokenId, ContinueAbility.PERM_DISTRIBUTED) ===
+      this.distributedPermissionGranted = atManager.checkAccessTokenSync(tokenId, ContinueAbility.PERM_DISTRIBUTED) ===
         abilityAccessCtrl.GrantStatus.PERMISSION_GRANTED;
+      this.distributedPermissionChecked = true;
+      return this.distributedPermissionGranted;
     } catch (err) {
       LogUtil.error(TAG, 'check DISTRIBUTED_DATASYNC failed: ' + JSON.stringify(err));
       return false;

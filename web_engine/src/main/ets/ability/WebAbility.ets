@@ -49,7 +49,6 @@ export class WebAbility extends WebBaseAbility {
   private createElectronWindowForExternalInstance: boolean = false;
   private restoreHiddenWindowForExternalRelaunch: boolean = false;
   // feat(decor-theme v1, 2026-12-24): 系统三键颜色跟随应用内主题（旧壳同款）
-  private decorDark: number = -1;
   private decorTimer: number = -1;
   // feat(syswinbtn v1, 2026-12-24): 系统三键接入（替换网页自绘三键）
   // decorStyleSig = 颜色+按钮几何签名；decorBtnState = 可见性状态（max/min/close 三位）；
@@ -471,9 +470,6 @@ export class WebAbility extends WebBaseAbility {
       } catch (eDecorTimer) {
         LogUtil.warn(TAG, 'decor timer start failed: ' + JSON.stringify(eDecorTimer));
       }
-      this.maximizable = this.maximizable && !this.hideTitleBar;
-      this.minimizable = this.minimizable && !this.hideTitleBar;
-      this.closable = this.closable && !this.hideTitleBar;
       try {
         window.setResizeByDragEnabled(this.resizable);
       } catch (eResizeDrag) {
@@ -903,7 +899,6 @@ export class WebAbility extends WebBaseAbility {
         return;
       }
       this.decorStyleSig = styleSig;
-      this.decorDark = dark;
       this.decorFailSig = '';
       this.decorFailCount = 0;
       LogUtil.info(TAG, 'decor button -> ' + (dark === 1 ? 'dark' : 'light') +

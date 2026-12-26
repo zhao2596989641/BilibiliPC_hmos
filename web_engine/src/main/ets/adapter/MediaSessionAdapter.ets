@@ -249,6 +249,9 @@ export class MediaSessionAdapter extends BaseAdapter {
   private dlFinished: Map<string, boolean> = new Map<string, boolean>();
   private dlLastAt: Map<string, number> = new Map<string, number>();
   private dlReaperTimer: number = -1;
+  // fix(S-M12, 2026-12-26 / r37): focusPlayerWindowOnLaunch 的两个延迟兜底 timer 记 id，stop() 时清
+  private focusLaunchTimer1: number = -1;
+  private focusLaunchTimer2: number = -1;
   private dlWantAgent: WantAgent | undefined = undefined;
   private dlTemplateChecked: boolean = false;
   private dlTemplateSupported: boolean = false;
@@ -756,12 +759,20 @@ export class MediaSessionAdapter extends BaseAdapter {
     // WINDOW_SHOWN / ACTIVE），再延迟兜底两次，确保最终停在前台播放窗。
     // activateWindow 幂等；若播放窗在这期间被关闭（activePlayerWindowId 变化）则放弃重试。
     this.bringPlayerWindowToFront(wid, 'now');
-    setTimeout(() => {
+    if (this.focusLaunchTimer1 !== -1) {
+      clearTimeout(this.focusLaunchTimer1);
+    }
+    if (this.focusLaunchTimer2 !== -1) {
+      clearTimeout(this.focusLaunchTimer2);
+    }
+    this.focusLaunchTimer1 = setTimeout(() => {
+      this.focusLaunchTimer1 = -1;
       if (this.activePlayerWindowId === wid) {
         this.bringPlayerWindowToFront(wid, 't+150ms');
       }
     }, 150);
-    setTimeout(() => {
+    this.focusLaunchTimer2 = setTimeout(() => {
+      this.focusLaunchTimer2 = -1;
       if (this.activePlayerWindowId === wid) {
         this.bringPlayerWindowToFront(wid, 't+450ms');
       }
@@ -2102,6 +2113,14 @@ export class MediaSessionAdapter extends BaseAdapter {
     if (this.dlReaperTimer !== -1) {
       clearInterval(this.dlReaperTimer);
       this.dlReaperTimer = -1;
+    }
+    if (this.focusLaunchTimer1 !== -1) {
+      clearTimeout(this.focusLaunchTimer1);
+      this.focusLaunchTimer1 = -1;
+    }
+    if (this.focusLaunchTimer2 !== -1) {
+      clearTimeout(this.focusLaunchTimer2);
+      this.focusLaunchTimer2 = -1;
     }
     if (this.tcpServer !== undefined) {
       this.tcpServer.close();

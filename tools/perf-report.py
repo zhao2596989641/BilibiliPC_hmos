@@ -14,6 +14,7 @@
   → 首个 /assets/* → [theme] startup win=main → probe: event=splashReady
 
 只读脚本，不写文件（除 stdout）。
+多启动日志（一份文件含多次 appspawn_isolate）会按启动分段逐次输出 marks/deltas/noise。
 """
 import json
 import re
@@ -67,11 +68,10 @@ def ts_sec(t):
     return ((mo * 31 + dd) * 24 + hh) * 3600 + mm * 60 + ss + ms / 1000.0
 
 
-def analyze(path):
-    with open(path, encoding='utf-8', errors='replace') as f:
-        lines = f.read().splitlines()
+def _analyze_segment(file, seg, idx):
+    """只分析一次启动（一段以 appspawn_isolate 切开的日志）。"""
     marks = {}
-    for ln in lines:
+    for ln in seg:
         t = parse_ts(ln)
         if t is None:
             continue
@@ -84,28 +84,80 @@ def analyze(path):
             mt = re.search(r'tailms=(\d+)', ln)
             if mt:
                 marks['mb-t-tailms'] = int(mt.group(1))
-    # 启动序列只取前面那一段：以首个 appspawn 为基准
     base_t = marks.get('appspawn')
-    launches = sum(1 for ln in lines if 'appspawn_isolate' in ln)
-    out = {'file': path, 'marks': {}, 'deltas': {}, 'launches': launches}
+    out = {'file': file, 'launch': idx, 'lines': len(seg), 'marks': {}, 'deltas': {}}
     for name, _ in MARKERS:
         if name in marks:
             out['marks'][name] = '%02d-%02d %02d:%02d:%02d.%03d' % marks[name]
-            if base_t is not None:
+            if base_t is not None and name != 'appspawn':
                 out['deltas'][name] = round(ts_sec(marks[name]) - ts_sec(base_t), 3)
+    if base_t is not None and 'appspawn' in marks:
+        out['marks']['appspawn'] = '%02d-%02d %02d:%02d:%02d.%03d' % base_t
     if 'mb-t-tailms' in marks:
         out['mb_t_tailms'] = marks['mb-t-tailms']
-    # 噪音统计
+    # 噪音统计（按启动段分开，避免多启动混在一条计数里）
     noise = {}
     for name, pat in NOISE_PATTERNS:
         rx = re.compile(pat)
-        noise[name] = sum(1 for ln in lines if rx.search(ln))
+        noise[name] = sum(1 for ln in seg if rx.search(ln))
     out['noise'] = noise
-    out['lines'] = len(lines)
-    # [mb-t] 行（只列前 12 条）
-    mbt = [ln.strip()[-120:] for ln in lines if '[mb-t]' in ln][:12]
+    mbt = [ln.strip()[-120:] for ln in seg if '[mb-t]' in ln][:12]
     out['mb_t_lines'] = mbt
     return out
+
+
+def split_launches(lines):
+    """按每次 appspawn 进程首行（ffrt_hcs_init）切分多次启动；没有时退回 appspawn_isolate；都没有则整份当一次。
+    注意：appspawn_isolate.c 的报错行出现在进程启动后约 17s，不能当分段起点（否则首段只剩 1 行）。"""
+    idxs = [i for i, ln in enumerate(lines) if 'ffrt_hcs_init' in ln]
+    if not idxs:
+        idxs = [i for i, ln in enumerate(lines) if 'appspawn_isolate' in ln]
+    if not idxs:
+        return [lines]
+    segs = []
+    for k, i in enumerate(idxs):
+        end = idxs[k + 1] if k + 1 < len(idxs) else len(lines)
+        segs.append(lines[i:end])
+    return segs
+
+
+def analyze(path):
+    with open(path, encoding='utf-8', errors='replace') as f:
+        lines = f.read().splitlines()
+    segs = split_launches(lines)
+    details = [_analyze_segment(path, seg, i + 1) for i, seg in enumerate(segs)]
+    first = details[0]
+    # 顶层保留首次启动的 marks/deltas/noise（兼容旧输出），同时给 per_launch
+    out = {
+        'file': path,
+        'lines': len(lines),
+        'launches': len(details),
+        'marks': first['marks'],
+        'deltas': first['deltas'],
+        'noise': first['noise'],
+        'mb_t_lines': first['mb_t_lines'],
+        'per_launch': details,
+    }
+    if 'mb_t_tailms' in first:
+        out['mb_t_tailms'] = first['mb_t_tailms']
+    return out
+
+
+def print_launch(r, idx=None):
+    title = r['file'] + (f"  [launch #{idx}]" if idx is not None else '')
+    print('-' * 78)
+    print(title, f"({r['lines']} lines)")
+    for name, _ in MARKERS:
+        if name in r['deltas']:
+            print('  %-14s +%7.3fs   %s' % (name, r['deltas'][name], r['marks'][name]))
+    if 'mb_t_tailms' in r:
+        print('  mb-t tailms    %d ms' % r['mb_t_tailms'])
+    print('  noise:', ', '.join('%s=%d%s' % (k, v, '(预期0)' if k in NOISE_EXPECT_ZERO else '')
+                               for k, v in r['noise'].items() if v))
+    if r['mb_t_lines']:
+        print('  [mb-t] lines:')
+        for ln in r['mb_t_lines'][:8]:
+            print('    ', ln)
 
 
 def main():
@@ -120,20 +172,13 @@ def main():
         return 0
     for r in reports:
         print('=' * 78)
-        print(r['file'], f"({r['lines']} lines)")
-        for name, _ in MARKERS:
-            if name in r['deltas']:
-                print('  %-14s +%7.3fs   %s' % (name, r['deltas'][name], r['marks'][name]))
-        if 'mb_t_tailms' in r:
-            print('  mb-t tailms    %d ms' % r['mb_t_tailms'])
-        if r.get('launches', 1) > 1:
-            print('  [warn] 日志里有 %d 次 appspawn（多启动）：marks 只取首次出现，分段可能混' % r['launches'])
-        print('  noise:', ', '.join('%s=%d%s' % (k, v, '(预期0)' if k in NOISE_EXPECT_ZERO else '')
-                                   for k, v in r['noise'].items() if v))
-        if r['mb_t_lines']:
-            print('  [mb-t] lines:')
-            for ln in r['mb_t_lines'][:8]:
-                print('    ', ln)
+        print(r['file'], f"({r['lines']} lines, {r['launches']} launch(es))")
+        if r['launches'] <= 1:
+            print_launch(r)
+        else:
+            # fix(perf-report, 2026-12-26 / r37): 多启动日志按 appspawn_isolate 分段输出，不再只取首次 marks
+            for i, one in enumerate(r['per_launch']):
+                print_launch(one, i + 1)
     return 0
 
 
