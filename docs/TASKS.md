@@ -61,7 +61,7 @@
   - [x] P2-1d 主人真机验收（第四轮，2026-12-23 18:0x）：**通过**——最小化点卡片正常唤起播放窗（不闪退）、关播放窗释放播控 OK；已过：标题/进度/控制/hover/回归/封面/非最小化点卡片
   - 说明：旧壳 `MediaSessionAdapter` 里混着的下载通知/碰一碰/快捷栏/托盘/开屏/主题/迷你控制等**未搬**，后续任务按需加路由与钩子；应用分身端口分段（23333 + appIndex*10）已带入但尚不分身验证
 - [x] P2-2 接续/分享/碰一碰（2026-12-24 第十二轮，**已验收通过**）：v40 自带 `ShareAdapter`（系统分享面板）与 `ContinueAbility`（应用接续）保留；移植旧壳 `ContinuationShareAdapter.ets`（非主窗 knockShare/gesturesShare 注册 + 大卡分享）+ `utils/ShareMetaService.ets`（页面分类/元数据/封面缩略图/b23 短链）；`WebAbility`/`AdapterModule`/`Index` 接线；`MediaSessionAdapter` `onMediaStatus` 预热 + `POST /share/page` 路由；preload 移植 share-card pageTick（页面信息/全屏图片/窗口几何/心跳/gone）。待验收。
-- [ ] P2-3 剪贴板/截图/快捷栏/弹窗（旧壳 PasteBoardApadter/ScreenshotAdapter/QuickBar*/PopupWindow*/MessageBox）
+- [x] P2-3 剪贴板/截图/快捷栏/弹窗：剪贴板/截图主人确认不需要（2026-12-24）；弹窗用 v40 自带 DialogAdapter；快捷栏（QuickBarTasks / Dock 快捷方式）已实现，2026-12-25 快捷栏右键验收通过。
 - [~] P2-4 窗口/三键/托盘/主题/深色开屏/preload 注入（v40 已有基础：全屏/小窗已验证；**主题/开屏第一轮已构建待验收**；随后补三键配色、托盘菜单、关窗行为、其它 preload 注入；**丢弃 win-show-early/warmshow/guard 等历史绕过**）
   - [x] P2-4a **主题跟随系统 + 深色开屏**（2026-12-24 第四轮验收通过）：
     - 第一轮（已部分通过）：壳层 `startWindow` 深色资源 + logo + `FOLLOW_SYSTEM`；`WebAbility` 首帧底色；preload 前置 `feat(theme-system v2)`。主人验收：启动页深色 ✅；跟随系统 ❌（matchMedia / nativeTheme 在 OHOS 都不可靠）；视频页启动页 logo ❌。
@@ -87,17 +87,17 @@
     - ① 站内未读 → 系统通知（2026-12-24 第七轮）：preload `checkUnread`（标题 `(n)` → `POST /notify`）+ `MediaSessionAdapter` `/notify` → `publishSystemNotification`（NotificationKit，点击拉起 EntryAbility）。日志 `unread notify n=…`、`notify received:`、`system notification published:`。
     - ② 待做：QuickBarProgress（旧壳 `@kit.DeskTopExtensionKit` quickBarManager；新壳 SDK 未见该 kit，先确认 `@hms:pcService` 是否导出）；③ 下载圆环通知（app.js `/download/progress` + downloadTemplate）。
   - [ ] P2-4e 其它 preload 注入与窗口事件（旧壳 `main/index.js` 注入 / `windowEvents` 等，按需）
-- [ ] P2-5 应用分身/下载通知/广告屏蔽（与 Phase 3 收敛一起；前后台先用 v40 `windowVisibilityChange` + `PowerMonitor`）
+- [~] P2-5 应用分身/下载通知/广告屏蔽：下载通知（第十一轮验收）、广告屏蔽 v4（第十一轮验收）已完成；应用分身保留（appClone / maxCount 5，媒体桥端口分段 23333+N*10 已带入），**未专项验收**；前后台策略见 ARCHITECTURE §五（P1-B 未专项复验）。
 - **验收**：每项功能独立模块/补丁 + 开关 + 手测通过；官方壳核心文件尽量不改（必须改的走 `patches/` 可重放）。
 
 ## 六、Phase 3 · 应用层收敛与稳定性
 
-- [ ] P3-1 盘点旧 asar 补丁（7 文件 + fix/feat 标记）→ 必须保留 / 可外移 / 可丢弃清单
+- [x] P3-1 旧壳补丁盘点/分类 → `docs/reports/PHASE2-shell-feature-inventory.md`（477 处分类 + 差距清单）；旧 asar 7 个补丁文件的取舍已在 Phase 2 迁移中落实。
 - [x] P3-0a **优化专题：冷启动慢**（已由 Phase 4 E0 解决并验收，冷启动 10.9~12.3s → 6.06~6.38s）（旧壳就有）——2026-12-23 日志时间线：16:19:58 进程启动 → 16:20:06.4 `WebAbilityStage onCreate`（≈8.3s）→ 16:20:08.5 `loadURL index.html` → 16:20:14.8 首页 preload 首报（≈6.2s）→ 16:20:20.8 首页 video 就绪；**主人观察安装新包后这次启动约 5s（仍不算快，但比 8.3s 快）→ 冷启动时长波动大，不能归因为"首次安装"**；优化专题里做分段打点与缓存/预热评估（先记录，不在功能期动）
-- [ ] P3-0b **优化专题：首个播放页黑屏十余秒**——2026-12-23 日志：16:20:15.7 预热播放窗（Upstream "Player window created!"）加载 player.html（renderer 启动）→ 16:20:25.4 点首个视频 `createWindow(browser4)`、窗口 25.9s 可见但黑屏 → 16:20:38.4 播放窗 preload 才首次上报、16:20:40.4 视频元素出现；**不一定是安装后首次**（主人：新版安装后启动约 5s，较上次快；需记录首次点视频耗时与复现条件）——可能首启渲染/预热窗挂接或 V8 缓存冷；待打点确认；旧壳 `fix(player-nav v1)`（复用预热窗先导航）可参考
-- [ ] P3-2 新项目重写/精简 asar 工具链（patch_asar / verify_patches / verify_hap）
-- [ ] P3-3 回归清单实机跑通；定位并修复冷启动“界面出来到能用”慢、播放加载慢/卡死、守卫重载白屏等（优先根因）
-- [ ] P3-4 建立可重复的构建/校验/日志收集流程
+- [~] P3-0b **优化专题：首个播放页黑屏十余秒**（已被后续优化覆盖：player-show 立即 show、E7 预热窗延后、live-show v2、E6 compile cache；r33–r36 日志未见复现，未专项复验，转维护期观察）——2026-12-23 日志：16:20:15.7 预热播放窗（Upstream "Player window created!"）加载 player.html（renderer 启动）→ 16:20:25.4 点首个视频 `createWindow(browser4)`、窗口 25.9s 可见但黑屏 → 16:20:38.4 播放窗 preload 才首次上报、16:20:40.4 视频元素出现；**不一定是安装后首次**（主人：新版安装后启动约 5s，较上次快；需记录首次点视频耗时与复现条件）——可能首启渲染/预热窗挂接或 V8 缓存冷；待打点确认；旧壳 `fix(player-nav v1)`（复用预热窗先导航）可参考
+- [~] P3-2 工具链：现有 `patch_asar.py` / `apply_patch.py` / `verify_asar.py` / `read_asar.py` / `build-signed.py` / `perf-report.py` / `gather-logs.sh` 已够用（r30–r38 实测）；进一步精简/重写暂缓。
+- [~] P3-3 回归清单实机跑通：核心链路已多轮真机验收（见 STATUS / sessions / LOGBOOK）；`ARCHITECTURE.md` §六清单未逐项勾选，维护期按需使用。
+- [x] P3-4 可重复的构建/校验/日志收集流程：`scripts/build-signed.py`（带签名构建）+ `scripts/verify_asar.py`（asar 校验）+ `tools/gather-logs.sh` + `tools/perf-report.py` 已就位，r30–r38 实测可用。
 - **验收**：补丁集小且断言全绿；回归清单通过。
 
 ## 七、Phase 4 · 内核掌控（按需，2026-12-26 收尾暂缓）
@@ -129,7 +129,7 @@
 - [x] O3 preload 降频：miniMode 每秒重探（MutationObserver+5s 兜底）、theme 文件先 stat 再读、checkUnread 2s、injectWinBtnHideCss 1s、diagnoseNow 60s、ensureHook 未挂钩 5s —— r29 已做
 - [x] O4 本地静态服务器缓存/异步化（P2，~1s）：r29 做 → r30 修正为 v2：ETag=size+构建号、HTML no-store、immutable 仅限带 hash 的 assets、无 hash no-cache、If-None-Match 兼容 W//列表、isFile 兼容、首请求日志（perf-report marker）
 - [x] O5 启动期清理：bili-helper fork 跳过、watchAppLog（OHOS）—— r29 已做；backgroundThrottling 仍未实测、gamepad 见 D2
-- [ ] E1 直播页加载打点定位；E2–E5 按测量结果
+- [x] E1 直播页加载：r27（live-show v2/`[perf]` 打点/SharedMeta 预热延后）、r28/r29 完成；E2（splashReady 100ms）/E3（预热窗延后 1200ms）随 r29/r30 完成；E4 `bilibili-flags.conf` 黑盒实验暂缓；E5 无单独改动。
 - [x] **E0 验证（2026-12-25 12:4x）**：冷启动 6.06/6.19/6.38s（原 10.9~12.3s），tailms 7~9ms，`share/2026-12-25-perf-e0-data-lead.md`
 - [x] **tray-state v4（待验收）**：预载播放页（player.html 无 query）不再算「有播放窗」；onPageReport 诊断快照修复；HAP 310,539,744 B（asar 7fda65b6 不变）
 - [x] **E1 直播加载**：D1（400→250ms + promise 重试 + 看门狗）、`[perf]` nav/res/video 打点与修正、ShareMeta 直播预热延后 2.5s、E6 compile cache 均已完成并随 r28 验收（主人 2026-12-25 19:2x）；D2 gamepad view 延后移到下一行
@@ -166,3 +166,11 @@
 - S-M11 decor 轮询隐藏态暂停/事件驱动；E4 `bilibili-flags.conf` 实验；M2 player 窗单独性能打点；single 模式 createLiveRoomViews eager；P-M9 splash 100ms 观感。
 - 观察项：`startWindowMoving fail 1300001`（r33+ 不可复现）、`RunningLock` 权限拒绝、`FeatureManager get config failed`（Ace 系统日志噪音）、`Failed to obtain the main window`（CPF 既有）。
 - 待主人安装 **r38** 验收；后续若要动权限/性能优化，先看本节与 `docs/sessions/2026-12-26-r38.md`。
+
+## 十二、维护期（2026-12-26 r39 起）
+
+- 项目已由开发期转入维护期（DECISIONS D-015）：**只做 bug 修复 / 安全 / 上游跟进**（CPF v40→46/48 按 `UPSTREAM.md` §四；bilibili-linux 新版走 `fetch-asar.sh` → `replay_order` 重放 → `verify_asar.py` → 真机回归）。
+- 新功能 / 可选优化默认不做（§十一 backlog）；如要动先在 TASKS/DECISIONS 登记。
+- 每次改动：`docs/sessions/` 一轮记录 + STATUS/TASKS/LOGBOOK 同步；构建 `python3 scripts/build-signed.py`；产物哈希记 STATUS 当前构建行。
+- **r39 终审记录**：`docs/sessions/2026-12-26-r39.md`（修 `PLAYBACK_STATE_BUFFERING` 401 回退；文档核对；HAP 310,538,781 B / sha256 `8cc06341…`；asar 不变 `6c4253d7…`）。
+

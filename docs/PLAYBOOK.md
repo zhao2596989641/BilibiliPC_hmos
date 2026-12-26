@@ -20,7 +20,7 @@ unset NODE_OPTIONS                            # 沙箱 node shim 会污染 hvigo
 - **旧仓库不删**：`../bilibili-electron-HarmonyOS` 保留；新项目不往旧仓里缝补丁。
 - **不照搬旧壳 430 处 fix/feat 补丁**；功能按新架构重写（见 ARCHITECTURE §二）。
 - **so / 大文件不进 Git LFS**：用 manifest（来源/sha256/大小）+ 下载脚本；旧仓 LFS 配额已 1.6/2.0 GiB。
-- **asar 只通过工具改**：不用手算数据区偏移（= 16 + header_size）；沿用 `patch_asar.py` 思路；改完用断言校验。
+- **asar 只通过工具改**：不要手算数据区偏移——正确公式是 `8 + header_buf_len`（= `16 + json_len` 再按 4 字节对齐补齐；旧写法「= 16 + header_size」少算对齐，r30 已改正）；沿用 `patch_asar.py` 思路；改完用断言校验。
 - **构建源目录禁止 `.bak`**：会整目录进 HAP（曾多带几十 MB）。
 - 改 asar 前备份、改完核对 HAP 内 asar 与构建源一致（`verify_hap.py` 思路）。
 - 不动主人的旧仓历史/旧包；迁移类操作前先核对路径与冲突。

@@ -2,7 +2,7 @@
 
 本仓库（`bilibili_PC`）是**非官方**的哔哩哔哩鸿蒙 PC 客户端重建工程，与哔哩哔哩官方无关。
 本项目为**基本重写**：一切基于 linux 上游 [`msojocs/bilibili-linux`](https://github.com/msojocs/bilibili-linux) 构建，不涉及 5-Super-Rookie-5 项目的内容。
-当前阶段（2026-12-21）尚未导入上游代码或二进制；后续导入时按本文件保留全部版权与许可声明。
+截至 r38（2026-12-26）已导入 CPF Electron v40 官方 `ohos_hap` 壳与上游 `msojocs/bilibili-linux` v1.21.2-1 的 `app.asar`（大文件不入库，由 `vendor/` 下 manifest 记录来源与哈希）；本文件所列版权与许可声明适用于已导入部分。
 
 ## 一、依赖 / 参考的上游
 

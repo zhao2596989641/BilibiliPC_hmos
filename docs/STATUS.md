@@ -1,9 +1,9 @@
 # STATUS · bilibili_PC 当前状态（唯一真相源）
 
-> 最后更新：**2026-12-26 21:3x**（r38 收尾 + 文档状态核对：当前 HAP **310,539,737 B** / asar `6c4253d7…`/79,203,059 B；r38 改动=签名配置外置（本地 build-profile.signing.json5 + scripts/build-signed.py）+ module.json5 权限声明修正（FormAbility→真实 abilities、补 usedScene、删无效 definePermissions）+ KVStore 死路径清理；主人 21:34 决定「先改到这里」，后续可选项暂缓，r37/r38 待主人安装验收）
+> 最后更新：**2026-12-26 22:1x**（**维护期终审 r39**：全篇代码+文档复核——修 `MediaSessionAdapter` 的 `PLAYBACK_STATE_BUFFERING` 401 回退（设备拒绝 BUFFERING 状态，改「首次试一次→401 后按 PLAY/PAUSE 上报」）；文档核对（PLAYBOOK asar 公式、tools/README、NOTICE、TASKS 旧项、UPSTREAM、STATUS/README 维护期）；signed HAP **310,538,781 B**（sha256 `8cc06341…`）；asar 不变 `6c4253d7…`/79,203,059 B（30 补丁）。项目**由开发期转入维护期**——当前状态见下方「收尾状态」与 `TASKS.md` §十二）
 > 历史：**2026-12-23 17:4x**（P2-1 第三轮验收：窗口 id 映射生效前 preload 在预热窗拿不到 `getWindowId()` 而回退到 Electron id=2，`bpcTargetWindow=browser2` 不存在 → 系统新建 Ability 并弹出残留实例键 `browser4` → 重复窗口 id → **最小化点卡片闪退**。第四轮修复：wid 未解析保持 0（不再用 eid 顶替）+ 视频挂钩/可见/聚焦时重查 + ArkTS 与 onAcceptWant 双重校验目标窗口必须存在/活跃；新包 **待验收**）
 > 修改规则：动过工程/版本/决策后立即更新本文件；过程细节放 `sessions/`。
-> **收尾状态（2026-12-26 21:34）**：主人决定「先改到这里」。当前构建 **r38**（HAP **310,539,737 B**；asar `6c4253d7…` / 79,203,059 B，30 补丁）；r30–r38 交付物见各轮 `sessions/`；r34–r36 相关修复主人反馈「看起来没啥问题了」（未逐项复验）；r37/r38 待主人安装验收；后续可选优化已暂缓（清单见 `TASKS.md` 文末「后续（暂缓）」）。
+> **收尾状态（2026-12-26 21:34）**：主人决定「先改到这里」。当前构建 **r38**（HAP **310,539,737 B**；asar `6c4253d7…` / 79,203,059 B，30 补丁）；r30–r38 交付物见各轮 `sessions/`；r34–r36 相关修复主人反馈「看起来没啥问题了」（未逐项复验）；r37/r38 待主人安装验收；后续可选优化已暂缓（清单见 `TASKS.md` 文末「后续（暂缓）」）。 **2026-12-26 22:1x r39 终审完成 → 项目转入维护期**（只做 bug 修复/安全/上游跟进；可选 backlog 见 TASKS §十一）。
 
 ## 一、当前阶段
 
@@ -27,9 +27,9 @@
 | 发布包校验 | `v40.0.1.20261028.2-release.zip` 385,446,137 B；sha256 `5268fe3c994ec2ce48a999fd6b5029d9cb0e409b07c0395e2a6072e50cb3e1ac` |
 | 构建（signed，Phase 1，历史） | `devecocli build --product default --build-mode debug` 成功（55.7s）；`electron-default-signed.hap` **310,008,674 B**（sha256 待记）；HAP 内 `resources/resfile/resources/app.asar` sha256 = `33e69726…`；`hap-sign-tool verify-app` 通过 |
 | 签名 | 主人 2026-12-22 在 DevEco 自动签名；**r38 起 signingConfigs 不入库**（仓库 `build-profile.json5` 无签名；本机 `build-profile.signing.json5` 被 gitignore，`python3 scripts/build-signed.py` 临时合并构建后恢复；材料在 `~/.ohos/config/default_bilibili_PC*.{p12,p7b,cer}`，不入库；见 PLAYBOOK §五） |
-| 签名构建 | `electron-default-signed.hap` 220,399,091 B（sha256 `6685aae3…`）；`hap-sign-tool verify-app` → `hap verify successed!`；profile: debug / bundle-name `com.lyldeer.bilibiliPC` |
+| 签名构建（历史，Phase 0 默认 app 包；当前见「当前构建」行） | `electron-default-signed.hap` 220,399,091 B（sha256 `6685aae3…`）；`hap-sign-tool verify-app` → `hap verify successed!`；profile: debug / bundle-name `com.lyldeer.bilibiliPC` |
 | 设备验证 | Phase 0：✅ 默认 app 启动/加载网页正常。Phase 1（v1.21.2-1 asar）：✅ 启动/登录（修复后立即刷新）/首页/播放/全屏/小窗。Phase 2：P2-0 `feat(is-ohos v1)` 回归通过（2026-12-23）；P2-1 第一轮：标题/进度/控制/hover/回归通过；第二轮：封面通过，最小化点卡片拉主窗、关播放窗未释放播控；第三轮：最小化点卡片**闪退**；第四轮：修复后**主人验收通过**（最小化点卡片唤起播放窗、关播放窗释放播控均 OK）✅；P2-4 主题/开屏第一轮：启动页深色 ✅、跟随系统 ❌、视频页启动页 logo ❌（第二轮已修待验收）；P2-4 主题/开屏第二轮：系统深浅色跟随 ✅；视频页启动页 logo 仍在 ❌（第三轮改为 OPTIONAL_SHOW 待验收）；P2-4 主题/开屏第三轮：系统深浅色跟随 ✅；播放页应用图标启动页仍在 ❌；开屏序列怪/偶发 30s 冷启动 → 第四轮修复待验收；P2-4 主题/开屏第四轮：✅ 主人 12-24 12:48 验收通过；P2-4b/c/d 第五轮已验收通过；2026-12-24~26 后续轮次（托盘/直播/性能/审查/播控/托盘三项/预览卡片等）见 sessions 与 LOGBOOK；主人 2026-12-26 21:1x 反馈 r34–r36 包「看起来没啥问题了」（未逐项复验） |
-| 当前构建（r38：签名配置外置 + 权限声明修正 + KVStore 清理，2026-12-26） | resfile `app.asar` = 上游 v1.21.2-1 + 30 个补丁（`local_build.replay_order`）；**md5 `6c4253d77a3d52c50633ed3347285a9b` / sha256 `3cfe64f7d498b89e641a065458925207a634c6756f5c91d9d92dfe7fd0cf7fc9` / 79,203,059 B**（asar 同 r36）；index.js 3,146,189 / main/app.js 971,311 / preload 143,928；signed HAP **310,539,737 B**（sha256 `14b10b3b404392e72660b2e654b71fb504306fae145dc4eeef6c68ec00985ff7`）；构建用 `python3 scripts/build-signed.py`（签名配置在本地 `build-profile.signing.json5`，不入库）；见 `docs/sessions/2026-12-26-r38.md` |
+| 当前构建（r39：维护期终审，2026-12-26 22:0x） | resfile `app.asar` = 上游 v1.21.2-1 + 30 个补丁（`local_build.replay_order`，asar 与 r36–r38 相同）；**md5 `6c4253d77a3d52c50633ed3347285a9b` / sha256 `3cfe64f7d498b89e641a065458925207a634c6756f5c91d9d92dfe7fd0cf7fc9` / 79,203,059 B**；r39 仅改壳（`MediaSessionAdapter.ets`：`PLAYBACK_STATE_BUFFERING` 401 回退）+ 文档；signed HAP **310,538,781 B**（sha256 `8cc06341e07bcf8eb20957111218b7f895404647f061e6ad3735dbec29932489`）；构建 `python3 scripts/build-signed.py`（82.6s）；见 `docs/sessions/2026-12-26-r39.md` |
 | git | 本地 `main` 已推送远端 `gitcode`：`git@gitcode.com:zhao2596989641/BilibiliPC_hmos.git` |
 | 旧仓库 | `../bilibili-electron-HarmonyOS`（根迁移提交 `c3b0b5a`，已推 gitcode；旧内容完整保留） |
 

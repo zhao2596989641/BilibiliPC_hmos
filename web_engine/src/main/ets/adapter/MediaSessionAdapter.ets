@@ -213,6 +213,9 @@ export class MediaSessionAdapter extends BaseAdapter {
   private lastSentElapsedMs: number = 0;       // 上次下发的 elapsedTime(ms)
   private lastSentUpdateTimeMs: number = 0;    // 上次下发的 updateTime(ms)
   private lastSentSpeed: number = 1;           // 上次下发的倍速
+  // fix(avsession-buffering v1, 2026-12-26): 设备拒绝 setAVPlaybackState(state=PLAYBACK_STATE_BUFFERING)（401 state not valid）
+  // → 首次遇到后置位，之后缓冲按 PLAY/PAUSE 上报（详见 handleMediaStatus 注释）。
+  private bufferingStateBlocked: boolean = false;
   private encoder: util.TextEncoder = new util.TextEncoder();
   // keep-alive 连接表 + 长轮询等待表 + 自增连接号
   private conns: Map<number, ConnState> = new Map<number, ConnState>();
@@ -1017,13 +1020,18 @@ export class MediaSessionAdapter extends BaseAdapter {
       //   · 应用内/播控中心 seek 完成（ev='seeked'）→ 立即投「调节完毕」的状态与进度。
       const nowMs: number = Date.now();
       const posMs: number = Math.round(positionSec * 1000);
+      // fix(avsession-buffering v1, 2026-12-26): 本机 AVSession 服务拒绝 setAVPlaybackState(state=PLAYBACK_STATE_BUFFERING)：
+      // 20:41 日志 `[SetAVPlaybackState]state not valid` + 401（8 次，全部紧跟 state=buffering 的上报；BUFFERING 从未成功）。
+      // 文档（AVSession FAQ）确实推荐 BUFFERING + speed 0，但设备实现不认 → 首次 401 后置 bufferingStateBlocked，
+      // 之后缓冲按「PLAY（播放中）/PAUSE」上报（进度条随时长外推，退回 r33 语义），不再每缓冲一次刷一条 401。
+      const wantBuffering: boolean = isBuffering && !this.bufferingStateBlocked;
       let avState: AVSessionManager.PlaybackState = AVSessionManager.PlaybackState.PLAYBACK_STATE_PLAY;
-      if (isBuffering) {
+      if (wantBuffering) {
         avState = AVSessionManager.PlaybackState.PLAYBACK_STATE_BUFFERING;
       } else if (!playing) {
         avState = AVSessionManager.PlaybackState.PLAYBACK_STATE_PAUSE;
       }
-      const speedToSend: number = isBuffering ? 0 : rateRaw;
+      const speedToSend: number = wantBuffering ? 0 : rateRaw;
       const stateOrSpeedChanged: boolean = (this.lastSentState !== avState) || (this.lastSentSpeed !== speedToSend);
       let needSend: boolean = stateOrSpeedChanged || this.lastSentState === undefined;
       let reason: string = stateOrSpeedChanged ? 'state/speed' : 'init';
@@ -1060,10 +1068,17 @@ export class MediaSessionAdapter extends BaseAdapter {
               updateTime: nowMs
             }
           });
-          LogUtil.info(TAG, `setAVPlaybackState ok: state=${isBuffering ? 'BUFFERING' : (playing ? 'PLAY' : 'PAUSE')}, ` +
+          const avStateName: string = avState === AVSessionManager.PlaybackState.PLAYBACK_STATE_BUFFERING ? 'BUFFERING' :
+            (avState === AVSessionManager.PlaybackState.PLAYBACK_STATE_PLAY ? 'PLAY' : 'PAUSE');
+          LogUtil.info(TAG, `setAVPlaybackState ok: state=${avStateName}, ` +
             `speed=${speedToSend}, pos=${Math.round(positionSec)}s, ev=${evStr}, why=${reason}`);
         } catch (stateErr) {
           LogUtil.error(TAG, 'setAVPlaybackState failed: ' + JSON.stringify(stateErr));
+          if (avState === AVSessionManager.PlaybackState.PLAYBACK_STATE_BUFFERING) {
+            // 设备不支持 BUFFERING 状态 → 记住，之后缓冲改用 PLAY/PAUSE 上报（避免每次缓冲刷 401）
+            this.bufferingStateBlocked = true;
+            LogUtil.warn(TAG, 'PLAYBACK_STATE_BUFFERING rejected by device; fallback to PLAY/PAUSE reporting');
+          }
         }
       }
     } catch (err) {

@@ -24,6 +24,8 @@
 3. 涉及方案/边界的改动先看 [DECISIONS.md](DECISIONS.md) 与 [ARCHITECTURE.md](ARCHITECTURE.md)；
 4. 动手前后更新 STATUS / TASKS / LOGBOOK，并在 `sessions/` 留一轮记录。
 
-## 当前状态（2026-12-26，r38 收尾）
+## 当前状态（2026-12-26，r39 · 维护期）
+
+Phase 0/1 通过；Phase 2 壳功能重建、Phase 3 稳定化、Phase 4 主要性能优化（r29/r30）以及 r30–r38 的审查/播控/托盘/清理/签名与权限收口均已完成；r39 为维护期终审（全篇代码+文档复核：修 `MediaSessionAdapter` 的 `PLAYBACK_STATE_BUFFERING` 401 回退 + 文档核对）。**项目由开发期转入维护期**。当前构建 **r39**（HAP 310,538,781 B；asar `6c4253d7…` / 79,203,059 B，30 补丁）。之后只做 bug 修复 / 安全 / 上游跟进；可选 backlog 见 TASKS §十一；当前真相以 STATUS.md 为准。
 
 Phase 0/1 通过；Phase 2 壳功能重建、Phase 3 稳定化、Phase 4 主要性能优化（r29/r30）以及 r30–r38 的全篇审查/播控/托盘/清理/签名与权限收口均已完成。当前构建 **r38**（HAP 310,539,737 B；asar `6c4253d7…` / 79,203,059 B，30 补丁）。主人 2026-12-26 21:34 决定「先改到这里」，后续可选优化暂缓，清单见 TASKS 文末；当前真相以 STATUS.md 为准。

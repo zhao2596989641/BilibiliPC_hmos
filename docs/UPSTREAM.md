@@ -1,6 +1,6 @@
 # UPSTREAM · 上游版本与跟进
 
-> 最后核对：2026-12-22（已下载 v40 发布包并导入官方壳；sha256/二进制版本实测）。
+> 最后核对：2026-12-22（已下载 v40 发布包并导入官方壳；sha256/二进制版本实测）；2026-12-26 r38 复核（当前 asar 30 补丁 / 79,203,059 B / md5 `6c4253d7…`，见 STATUS 当前构建行）。
 > 旧仓库的 `UPSTREAM.md`（完整历史）在 `../../bilibili-electron-HarmonyOS/docs/UPSTREAM.md`。
 
 ## 一、CPF Electron（鸿蒙化 Electron 运行时 + 官方壳）
