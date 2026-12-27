@@ -1,3 +1,5 @@
+> **实施进度（22:35 更新）**：r54（1.21.2.3114）已做 **P1 手势 v1 + P2 壳层能力**——① 启用 B 站自带触屏模式（core.js 补丁 `localStorage.__bpc_touch_mode` → onlyTouchMode：单指点显隐 UI、双击播放暂停、横滑进度、双指倍速；原来双击全屏在触屏模式下变播放暂停）；② 视频区单指竖滑左半屏亮度（`/touch?type=brightness` → `AppWindowAdapter.setWindowBrightness`，退出恢复 -1）、右半屏系统音量（`/touch?type=volume` → `AppStorage.bpcTouchVolLevel` → 页面常驻 `AVVolumePanel` position(-1,-1) 隐藏系统条 + 网页 HUD）；③ 仅 tablet+`pointerType=touch/pen`；`localStorage.__bili_touchgesture_off='1'` 开关；④ 通路复用现有本地 TCP 媒体桥 `/touch`（非文件桥）。待做：P3 easy_go、P4 横滑/长按等扩展与触屏 UI 细节、**待办：点击后光标停留可能触发 hover**（主人 22:11 指定后续处理）。详见 `docs/sessions/2026-12-27-r54-touch-gestures.md`。
+
 # 触屏适配规划（r49+）· 视频页触摸手势 + 触屏 UI
 
 > 2026-12-27 起稿。基线：r48（1.21.2.3108，deviceTypes = 2in1 + tablet；release 构建）。

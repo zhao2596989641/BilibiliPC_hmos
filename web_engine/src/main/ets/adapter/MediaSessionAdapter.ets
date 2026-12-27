@@ -21,6 +21,7 @@ import { BaseAdapter } from '../common/BaseAdapter';
 import LogUtil from '../utils/LogUtil';
 import common from '@ohos.app.ability.common';
 import { avSession as AVSessionManager } from '@kit.AVSessionKit';
+import { audio } from '@kit.AudioKit';
 import { image } from '@kit.ImageKit';
 import { fileIo } from '@kit.CoreFileKit';
 import { http } from '@kit.NetworkKit';
@@ -34,6 +35,8 @@ import Inject from '../common/InjectModule';
 import { AbilityManager } from '../common/AbilityManager';
 import { ConfigData } from '../common/Constants';
 import lazy { AppWindowAdapter } from './AppWindowAdapter';
+import { ContextAdapter } from './ContextAdapter';
+import { WebProxy } from '../interface/WebProxy';
 import { QuickBarProgress } from './QuickBarProgress';
 import { ContinuationShareAdapter } from './ContinuationShareAdapter';
 import { ShareMetaService, PageReport } from '../utils/ShareMetaService';
@@ -263,6 +266,14 @@ export class MediaSessionAdapter extends BaseAdapter {
   private dlTemplateSupported: boolean = false;
   private dlNotifAuthTried: boolean = false;
 
+  // ===== feat(touch-gestures v1, 2026-12-27 / r54): 平板播放页触屏手势桥 =====
+  // preload 播放页在垂直滑动时 GET /touch/cmd?type=brightness|volume&value=0..1&wid=<系统窗口id>；
+  // 亮度 → AppWindowAdapter.setWindowBrightness（窗口级）；音量 → AppStorage.bpcTouchVolLevel，由各页面
+  // 常驻 AVVolumePanel（position=-1,-1 隐藏系统面板，自定义 HUD 在网页层）调节系统媒体音量。
+  private touchVolumeMgr: audio.AudioVolumeManager | undefined = undefined;
+  private touchBrightness: Map<number, number> = new Map<number, number>();
+  private touchVolListener: ((ev: audio.VolumeEvent) => void) | undefined = undefined;
+
   // 启动入口: WebAbility.onWindowStageCreate 调用一次（start 内幂等）
   start(context: common.Context): void {
     if (this.context !== undefined) {
@@ -284,6 +295,8 @@ export class MediaSessionAdapter extends BaseAdapter {
       LogUtil.warn(TAG, 'ShareMetaService init failed: ' + JSON.stringify(eSm0));
     }
     this.startHttpServer();
+    // feat(touch-gestures v1, 2026-12-27 / r54): 音量面板状态/监听初始化
+    this.initTouchBridge();
     // feat(dlnotify-v6): 启动下载通知回收器（取消/删除任务后客户端不再上报，只能靠超时回收）
     this.startDlNotifyReaper();
     // feat(quickbar): Dock 图标观看进度（Desktop Extension Kit quickBarManager，能力不支持则静默降级）
@@ -1842,6 +1855,14 @@ export class MediaSessionAdapter extends BaseAdapter {
       // fix(tray-state v5): 统一走 refreshTrayPlayerState（预载空白页由 isRealPlayerUrl 剔除）
       this.refreshTrayPlayerState();
       this.respond(cid, st.client, 200, '{"ok":true}', closeRequested);
+    } else if (method === 'GET' && path.startsWith('/touch')) {
+      // feat(touch-gestures v1, 2026-12-27 / r54): 触屏手势命令（亮度/系统音量/状态），见 handleTouchQuery。
+      try {
+        this.handleTouchQuery(cid, st.client, path, closeRequested);
+      } catch (eTouch) {
+        LogUtil.warn(TAG, '[touch] handler failed: ' + JSON.stringify(eTouch));
+        this.respond(cid, st.client, 200, '{"ok":false}', closeRequested);
+      }
     } else if (method === 'GET' && path.startsWith('/probe')) {
       // 诊断探针：只记日志，不参与任何业务（hello/hooked/found/diag/exec/httperr/bridgeport）
       const qIdxP = path.indexOf('?');
@@ -1919,6 +1940,18 @@ export class MediaSessionAdapter extends BaseAdapter {
             if (swid <= 0 || curSw === swid) {
               AppStorage.setOrCreate('biliSingleSurfaceWid', 0);
               AppStorage.setOrCreate('biliSingleSurface', '');
+            }
+          }
+          // feat(touch-gestures v1): 单窗口视频 surface 关闭 → 恢复窗口亮度跟随系统（如果本次视频里调过）。
+          if (coveredVal === 0 && swid > 0) {
+            try {
+              const restoreKey: number = this.resolveWindowKey(swid);
+              if (restoreKey > 0 && this.touchBrightness.has(restoreKey)) {
+                this.touchBrightness.delete(restoreKey);
+                Inject.getOrCreate(AppWindowAdapter).setWindowBrightness(restoreKey, -1);
+                LogUtil.info(TAG, '[touch] brightness restore on surface close window=' + restoreKey);
+              }
+            } catch (eRestore) {
             }
           }
           LogUtil.info(TAG, 'singleSurface <- covered=' + coveredVal + ' surface=' + surfaceVal + ' wid=' + swid);
@@ -2177,6 +2210,191 @@ export class MediaSessionAdapter extends BaseAdapter {
     return merged.buffer as ArrayBuffer;
   }
 
+
+  // ==================== feat(touch-gestures v1, 2026-12-27 / r54) ====================
+  private initTouchBridge(): void {
+    try {
+      const mgr: audio.AudioVolumeManager = audio.getAudioManager().getVolumeManager();
+      this.touchVolumeMgr = mgr;
+      let level: number = 0;
+      try {
+        level = mgr.getVolumeByStream(audio.StreamUsage.STREAM_USAGE_MUSIC);
+      } catch (eLv) {
+      }
+      // 页面 AVVolumePanel 初始值与当前系统媒体音量一致，避免挂载时把音量改掉；
+      // ready 之前页面不渲染 AVVolumePanel（防止默认值被系统当成音量设置）。
+      AppStorage.setOrCreate('bpcTouchVolLevel', level);
+      AppStorage.setOrCreate('bpcTouchVolReady', true);
+      try {
+        const cb = (ev: audio.VolumeEvent): void => {
+          LogUtil.info(TAG, '[touch] volumeChange volume=' + ev.volume);
+        };
+        this.touchVolListener = cb;
+        mgr.on('volumeChange', cb);
+      } catch (eOn) {
+      }
+      LogUtil.info(TAG, '[touch] bridge ready level=' + level + ' min=' + this.touchVolMin() + ' max=' + this.touchVolMax());
+    } catch (e) {
+      LogUtil.warn(TAG, '[touch] init audio failed: ' + JSON.stringify(e));
+    }
+  }
+
+  private touchVolMin(): number {
+    try {
+      if (this.touchVolumeMgr !== undefined) {
+        return this.touchVolumeMgr.getMinVolumeByStream(audio.StreamUsage.STREAM_USAGE_MUSIC);
+      }
+    } catch (e) {
+    }
+    return 0;
+  }
+
+  private touchVolMax(): number {
+    try {
+      if (this.touchVolumeMgr !== undefined) {
+        return this.touchVolumeMgr.getMaxVolumeByStream(audio.StreamUsage.STREAM_USAGE_MUSIC);
+      }
+    } catch (e) {
+    }
+    return 15;
+  }
+
+  private touchVolCurrent(): number {
+    try {
+      if (this.touchVolumeMgr !== undefined) {
+        return this.touchVolumeMgr.getVolumeByStream(audio.StreamUsage.STREAM_USAGE_MUSIC);
+      }
+    } catch (e) {
+    }
+    return 0;
+  }
+
+  private touchVolPercent(): number {
+    const min: number = this.touchVolMin();
+    const max: number = this.touchVolMax();
+    const cur: number = this.touchVolCurrent();
+    if (max > min) {
+      return Math.min(1, Math.max(0, (cur - min) / (max - min)));
+    }
+    return 0.5;
+  }
+
+  // 把 preload 上报的系统窗口 id 解析成 CPF 窗口键（main=1 / browserN）。解析不到时退回当前活跃播放窗/活跃窗口。
+  private resolveTouchWindowKey(wid: number): number {
+    if (wid > 0) {
+      const k: number = this.resolveWindowKey(wid);
+      if (k > 0) {
+        return k;
+      }
+    }
+    if (this.activePlayerWindowId > 0) {
+      const k2: number = this.resolveWindowKey(this.activePlayerWindowId);
+      if (k2 > 0) {
+        return k2;
+      }
+    }
+    try {
+      const active: WebProxy = Inject.getOrCreate(ContextAdapter).getActiveProxy();
+      const idStr: string = active.getWindowId();
+      const m: RegExpExecArray | null = /(\d+)$/.exec(idStr);
+      if (m !== null) {
+        const n: number = parseInt(m[1]);
+        if (n > 0) {
+          return n;
+        }
+      }
+    } catch (e) {
+    }
+    return 0;
+  }
+
+  private clamp01(v: number): number {
+    if (Number.isNaN(v)) {
+      return 0;
+    }
+    return Math.min(1, Math.max(0, v));
+  }
+
+  // GET /touch/state?wid=... | /touch/cmd?type=brightness|volume|brightnessRestore&value=0..1&wid=...
+  private handleTouchQuery(cid: number, client: socket.TCPSocketConnection, path: string, closeAfter: boolean): void {
+    const qIndex: number = path.indexOf('?');
+    const query: string = qIndex >= 0 ? path.substring(qIndex + 1) : '';
+    let type: string = '';
+    let valueRaw: string = '';
+    let widRaw: string = '';
+    const parts: string[] = query.split('&');
+    for (let i = 0; i < parts.length; i++) {
+      const part: string = parts[i];
+      const eq: number = part.indexOf('=');
+      if (eq < 0) {
+        continue;
+      }
+      const k: string = part.substring(0, eq);
+      const v: string = part.substring(eq + 1);
+      if (k === 'type') {
+        type = v;
+      } else if (k === 'value') {
+        valueRaw = v;
+      } else if (k === 'wid') {
+        widRaw = v;
+      }
+    }
+    const widNum: number = parseInt(widRaw);
+    const wid: number = Number.isNaN(widNum) ? 0 : widNum;
+    const winKey: number = this.resolveTouchWindowKey(wid);
+    if (type === 'state') {
+      let b: number = 0.5;
+      if (winKey > 0 && this.touchBrightness.has(winKey)) {
+        const bv: number | undefined = this.touchBrightness.get(winKey);
+        if (bv !== undefined) {
+          b = bv;
+        }
+      }
+      const reply: string = '{"ok":true,"volume":' + this.touchVolPercent().toFixed(4) +
+        ',"brightness":' + b.toFixed(4) + ',"windowKey":' + winKey +
+        ',"volumeLevel":' + this.touchVolCurrent() + ',"volumeMin":' + this.touchVolMin() +
+        ',"volumeMax":' + this.touchVolMax() + '}';
+      this.respond(cid, client, 200, reply, closeAfter);
+      return;
+    }
+    if (type === 'brightnessRestore') {
+      if (winKey > 0) {
+        this.touchBrightness.delete(winKey);
+        Inject.getOrCreate(AppWindowAdapter).setWindowBrightness(winKey, -1);
+        LogUtil.info(TAG, '[touch] brightness restore window=' + winKey);
+      }
+      this.respond(cid, client, 200, '{"ok":true}', closeAfter);
+      return;
+    }
+    const value: number = this.clamp01(Number(valueRaw));
+    if (winKey <= 0) {
+      LogUtil.warn(TAG, '[touch] ' + type + ' ignored: no window (wid=' + wid + ')');
+      this.respond(cid, client, 200, '{"ok":false,"error":"no-window"}', closeAfter);
+      return;
+    }
+    if (type === 'brightness') {
+      this.touchBrightness.set(winKey, value);
+      Inject.getOrCreate(AppWindowAdapter).setWindowBrightness(winKey, value);
+      LogUtil.info(TAG, '[touch] brightness window=' + winKey + ' value=' + value.toFixed(3) + ' (wid=' + wid + ')');
+      this.respond(cid, client, 200, '{"ok":true,"kind":"brightness","value":' + value.toFixed(4) + '}', closeAfter);
+      return;
+    }
+    if (type === 'volume') {
+      const min: number = this.touchVolMin();
+      const max: number = this.touchVolMax();
+      const level: number = Math.round(min + value * (max - min));
+      // 页面常驻 AVVolumePanel 绑定该 AppStorage：系统媒体音量随 volumeLevel 变化；
+      // AVVolumePanel position 设为屏幕外，系统音量条不显示，由网页 HUD 反馈。
+      AppStorage.setOrCreate('bpcTouchVolLevel', level);
+      LogUtil.info(TAG, '[touch] volume window=' + winKey + ' value=' + value.toFixed(3) + ' level=' + level +
+        ' (min=' + min + ',max=' + max + ',wid=' + wid + ')');
+      this.respond(cid, client, 200, '{"ok":true,"kind":"volume","level":' + level + '}', closeAfter);
+      return;
+    }
+    LogUtil.warn(TAG, '[touch] unknown type=' + type);
+    this.respond(cid, client, 200, '{"ok":false,"error":"bad-type"}', closeAfter);
+  }
+
   stop(): void {
     // fix(session-race v1, 2026-12-25): 原 stop() 漏清 dlReaperTimer（3s setInterval 常驻）。
     if (this.dlReaperTimer !== -1) {
@@ -2194,6 +2412,14 @@ export class MediaSessionAdapter extends BaseAdapter {
     if (this.tcpServer !== undefined) {
       this.tcpServer.close();
       this.tcpServer = undefined;
+    }
+    // feat(touch-gestures v1, 2026-12-27 / r54): 退订系统音量监听
+    try {
+      if (this.touchVolListener !== undefined && this.touchVolumeMgr !== undefined) {
+        this.touchVolumeMgr.off('volumeChange', this.touchVolListener);
+        this.touchVolListener = undefined;
+      }
+    } catch (eTouchOff) {
     }
     for (let i = 0; i < this.waiters.length; i++) {
       try {

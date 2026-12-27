@@ -1,0 +1,1 @@
+(a.X.iPad.alike||a.X.tesla.alike)&&this.pointingDevice.set(d.ao.Touch)

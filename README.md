@@ -5,7 +5,7 @@
 
 ⚠️ **非官方项目**，与哔哩哔哩官方无关。客户端本体版权归上海宽娱数码科技有限公司所有；许可与第三方声明见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
 
-> 📌 **当前阶段（2026-12-27，r53 · 触屏适配/系统返回修复，已构建 1.21.2.3113 · release 构建）**：**版本 1.21.2.3113 / versionCode 102103113**；r53 **系统返回一次只触发一次 + 页内浮层优先关闭**——只轮询应用级 cache 一个触发源（修 r52 双写双轮询导致返回两次）；主窗先注入 JS 关闭消息侧栏（含二级页）/确认框/搜索面板/菜单浮层，再 goBack，仍无历史才 minimize 回桌面；signed HAP **309,041,728 B**（sha256 `3a3b64d7…`）、unsigned **307,412,355 B**（`ee8e458d…`），在 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3113-{signed,unsigned}.hap`；asar `77fa74d5…` / 79,215,665 B / 42 补丁；**未上传发行版（待主人平板验）**；详见 [docs/STATUS.md](docs/STATUS.md)、[docs/sessions/2026-12-27-r53-back-once-overlay.md](docs/sessions/2026-12-27-r53-back-once-overlay.md)、[docs/HANDOVER-2026-12-27.md](docs/HANDOVER-2026-12-27.md)。
+> 📌 **当前阶段（2026-12-27，r54 · 触屏适配：视频播放页触屏手势，已构建 1.21.2.3114 · release 构建）**：**版本 1.21.2.3114 / versionCode 102103114**；r54 **视频播放页触屏手势 v1**——平板播放页启用 B 站自带触屏模式（轻点显隐播放器 UI / 双击播放暂停 / 横滑进度 / 双指倍速），并接管视频区单指竖滑：左半屏窗口亮度（`setWindowBrightness`）、右半屏系统媒体音量（隐藏 `AVVolumePanel` + 网页 HUD 竖条）；仅 tablet+触屏生效；signed HAP **309,064,321 B**（sha256 `03c7f813…`）、unsigned **307,438,915 B**（`aff87769…`），在 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3114-{signed,unsigned}.hap`；asar `a2eecff8…` / 79,230,545 B / 44 补丁；**未上传发行版（待主人平板验）**；详见 [docs/STATUS.md](docs/STATUS.md)、[docs/sessions/2026-12-27-r54-touch-gestures.md](docs/sessions/2026-12-27-r54-touch-gestures.md)、[docs/TOUCH_ADAPTATION_PLAN.md](docs/TOUCH_ADAPTATION_PLAN.md)。
 > 旧项目保留在同级 [`../bilibili-electron-HarmonyOS`](../bilibili-electron-HarmonyOS)（已独立为旧仓库根），只作参考与回退，不再在新项目里继续缝补。
 
 ---

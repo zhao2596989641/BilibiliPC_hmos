@@ -3,13 +3,13 @@
     "bundleName": "com.lyldeer.bilibiliPC",
     // vendor：开发厂商名称（≤255 字节，用于“关于”等页面展示开发商信息；可缺省，缺省为空）
     "vendor": "lyldeer",
-    // 2026-12-26（r40）按旧项目规则定版本号；2026-12-27（r42）维护期 bugfix 小版本 +1 → 3102；r43 再 +1 → 3103（单窗口系统三键位置对齐）；r44 再 +1 → 3104（登录窗三键/网页三键源头隐藏/开机自启动只读）；r45 再 +1 → 3105（deviceTypes 加 tablet）；r46 再 +1 → 3106（改用 release 构建模式出包，供日用）；r47 再 +1 → 3107（修平板全屏视频抽搐：showWindow 仅在 Electron hideAbility 隐藏时调 showAbility）；r48 再 +1 → 3108（修搜索页广告卡 5s 抽搐：verifyDoc 骨架态不还原）；r49 再 +1 → 3109（触屏适配起步：系统返回兜底 onBackPressed）；r50 再 +1 → 3110（系统返回尝试 --bpc-back → kSecondInstance 走不通）；r51 再 +1 → 3111（系统返回改文件桥 .bpc-back-req → app.js 轮询 → webContents 历史后退）；r52 再 +1 → 3112（系统返回文件桥修路径 + 单窗口 surface 返回/无历史回桌面）；r53 再 +1 → 3113（返回只触发一次 + 消息侧栏等页内浮层优先关闭）。
+    // 2026-12-26（r40）按旧项目规则定版本号；2026-12-27（r42）维护期 bugfix 小版本 +1 → 3102；r43 再 +1 → 3103（单窗口系统三键位置对齐）；r44 再 +1 → 3104（登录窗三键/网页三键源头隐藏/开机自启动只读）；r45 再 +1 → 3105（deviceTypes 加 tablet）；r46 再 +1 → 3106（改用 release 构建模式出包，供日用）；r47 再 +1 → 3107（修平板全屏视频抽搐：showWindow 仅在 Electron hideAbility 隐藏时调 showAbility）；r48 再 +1 → 3108（修搜索页广告卡 5s 抽搐：verifyDoc 骨架态不还原）；r49 再 +1 → 3109（触屏适配起步：系统返回兜底 onBackPressed）；r50 再 +1 → 3110（系统返回尝试 --bpc-back → kSecondInstance 走不通）；r51 再 +1 → 3111（系统返回改文件桥 .bpc-back-req → app.js 轮询 → webContents 历史后退）；r52 再 +1 → 3112（系统返回文件桥修路径 + 单窗口 surface 返回/无历史回桌面）；r53 再 +1 → 3113（返回只触发一次 + 消息侧栏等页内浮层优先关闭）；r54 再 +1 → 3114（触屏适配：视频页触屏手势——点按显隐 UI / 双击播放暂停 / 左右竖滑亮度音量）。
     //   versionName = 上游前三段 . 自编译段4位；自编译段 = [第几个大版本][中版本][小版本2位]。
-    //   本工程为全新重建（旧项目止于 1.21.1.2104，第 2 个大版本）→ 第 3 个大版本、中版本 1、小版本 13 → 3113；
-    //   前三段跟上游 bilibili-linux v1.21.2-1（1.21.2）→ 1.21.2.3113。
-    //   versionCode = 1 | 021(补零 minor) | 0 | 3113 = 102103113（旧规则：1|02|00| + 2101 = 102002101）。
-    "versionCode": 102103113,
-    "versionName": "1.21.2.3113",
+    //   本工程为全新重建（旧项目止于 1.21.1.2104，第 2 个大版本）→ 第 3 个大版本、中版本 1、小版本 14 → 3114；
+    //   前三段跟上游 bilibili-linux v1.21.2-1（1.21.2）→ 1.21.2.3114。
+    //   versionCode = 1 | 021(补零 minor) | 0 | 3114 = 102103114（旧规则：1|02|00| + 2101 = 102002101）。
+    "versionCode": 102103114,
+    "versionName": "1.21.2.3114",
     "icon": "$media:app_layered_image",
     "label": "$string:app_name",
     "configuration": "$profile:configuration",

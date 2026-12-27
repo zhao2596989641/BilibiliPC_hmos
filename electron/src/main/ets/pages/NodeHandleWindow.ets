@@ -35,6 +35,7 @@ import { NativeContext } from 'web_engine/src/main/ets/interface/CommonInterface
 import JsBindingUtils from 'web_engine/src/main/ets/utils/JsBindingUtils';
 import { CommandType, ContextType } from 'web_engine/src/main/ets/common/Constants';
 import { common } from '@kit.AbilityKit';
+import { AVVolumePanel } from '@kit.AudioKit';
 import { BackRequestFile } from 'web_engine/src/main/ets/utils/BackRequestFile';
 
 
@@ -67,6 +68,10 @@ struct NodeHandleWindow {
   // 通过媒体桥 /probe?event=splashReady 置 AppStorage.bpcSplashReady=true，本层随之隐藏。
   @LocalStorageProp('showSplashOverlay') showSplashOverlay: boolean = false;
   @StorageProp('bpcSplashReady') splashReady: boolean = false;
+  // feat(touch-gestures v1, 2026-12-27 / r54): 系统媒体音量（AVVolumePanel）；position=-1,-1 隐藏系统面板，
+  // 视觉反馈由网页 HUD 提供；MediaSessionAdapter 收到 preload /touch?type=volume 时更新该 AppStorage。
+  @StorageProp('bpcTouchVolLevel') touchVolLevel: number = 50;
+  @StorageProp('bpcTouchVolReady') touchVolReady: boolean = false;
   @State private splashFallbackDone: boolean = false;
   private splashFallbackTimer: number = -1;
   @State density: number = 0;
@@ -164,6 +169,16 @@ struct NodeHandleWindow {
         .alignItems(HorizontalAlign.Center)
         .hitTestBehavior(HitTestMode.None)
         .zIndex(10)
+      }
+      // feat(touch-gestures v1, 2026-12-27 / r54): 常驻系统音量面板（隐藏系统 UI，仅借 volumeLevel 调系统媒体音量）。
+      if (this.touchVolReady) {
+        AVVolumePanel({
+          volumeLevel: this.touchVolLevel,
+          volumeParameter: { position: { x: -1, y: -1 } }
+        })
+          .width(1)
+          .height(1)
+          .hitTestBehavior(HitTestMode.None)
       }
     }
     .width('100%')

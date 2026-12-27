@@ -603,6 +603,28 @@ export class AppWindowAdapter extends BaseAdapter {
       });
   }
 
+  // feat(touch-gestures v1, 2026-12-27 / r54): 视频页左侧竖滑调窗口亮度（0~1；-1 恢复跟随系统）。
+  // 窗口级窗口亮度，不改系统亮度；按窗口键定位（main=1，多窗口播放窗为对应 browserN）。
+  setWindowBrightness(id: number, value: number): boolean {
+    let windowClass = this.getWindow(id);
+    if (!windowClass) {
+      LogUtil.warn(TAG, '[touch] setWindowBrightness window not found id=' + id + ' value=' + value);
+      return false;
+    }
+    const v: number = Math.min(1, Math.max(-1, value));
+    try {
+      windowClass.setWindowBrightness(v).then(() => {
+        LogUtil.info(TAG, '[touch] setWindowBrightness ok id=' + id + ' value=' + v);
+      }).catch((err: BusinessError) => {
+        LogUtil.warn(TAG, '[touch] setWindowBrightness failed id=' + id + ' value=' + v + ' ' + JSON.stringify(err));
+      });
+      return true;
+    } catch (e) {
+      LogUtil.warn(TAG, '[touch] setWindowBrightness threw id=' + id + ' value=' + v + ' ' + JSON.stringify(e));
+      return false;
+    }
+  }
+
   @LogMethod
   setTitle(title:string, id: number) {
     let proxy = this.abilityManager.getProxy(id);

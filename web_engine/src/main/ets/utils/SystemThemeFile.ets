@@ -6,6 +6,7 @@
 import fs from '@ohos.file.fs';
 import common from '@ohos.app.ability.common';
 import { ConfigurationConstant } from '@kit.AbilityKit';
+import { deviceInfo } from '@kit.BasicServicesKit';
 import LogUtil from './LogUtil';
 
 const TAG: string = 'SystemThemeFile';
@@ -31,7 +32,14 @@ export class SystemThemeFile {
   }
 
   static writeTheme(ctx: common.Context, theme: string, colorMode: number): void {
-    const content: string = JSON.stringify({ system: theme, colorMode: Number(colorMode) });
+    // fix(touch-gestures v1, 2026-12-27 / r54): 主题文件附带 deviceType，供 preload 判定是否平板
+    // （只给 tablet 开启播放页触摸模式/手势；2in1 键鼠保持桌面行为）。
+    let devType: string = '';
+    try {
+      devType = deviceInfo.deviceType;
+    } catch (eDev) {
+    }
+    const content: string = JSON.stringify({ system: theme, colorMode: Number(colorMode), deviceType: devType });
     if (content === SystemThemeFile.lastWritten) {
       return;
     }
@@ -69,7 +77,7 @@ export class SystemThemeFile {
     }
     if (ok > 0) {
       SystemThemeFile.lastWritten = content;
-      LogUtil.info(TAG, 'system theme written: ' + theme + ' (' + ok + ' paths)');
+      LogUtil.info(TAG, 'system theme written: ' + theme + ' device=' + devType + ' (' + ok + ' paths)');
     } else {
       LogUtil.warn(TAG, 'system theme write failed: ' + theme);
     }

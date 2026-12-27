@@ -10,6 +10,7 @@ import { NativeContext } from 'web_engine/src/main/ets/interface/CommonInterface
 import JsBindingUtils from 'web_engine/src/main/ets/utils/JsBindingUtils';
 import { CommandType, ContextType } from 'web_engine/src/main/ets/common/Constants';
 import { common } from '@kit.AbilityKit';
+import { AVVolumePanel } from '@kit.AudioKit';
 import { BackRequestFile } from 'web_engine/src/main/ets/utils/BackRequestFile';
  
 
@@ -20,6 +21,9 @@ let storage = LocalStorage.getShared();
 struct Index {
   @LocalStorageLink('xcomponentId') xComponentId: string = '';
   @LocalStorageProp('statusBarHeight') statusBarHeight: number = 0;
+  // feat(touch-gestures v1, 2026-12-27 / r54): 系统媒体音量（隐藏系统音量条，网页 HUD 反馈）。
+  @StorageProp('bpcTouchVolLevel') touchVolLevel: number = 50;
+  @StorageProp('bpcTouchVolReady') touchVolReady: boolean = false;
   @State density: number = 0;
   private nativeContext: NativeContext =
     JsBindingUtils.getNativeContext(ContextType.kMainProcess);
@@ -50,20 +54,33 @@ struct Index {
   }
   
   build() {
-    Row() {
-      WebWindow()
-    }.onKeyEvent((event?: KeyEvent) => {
-      if (event) {
-        if (event.type == KeyType.Down && event.keyCode == KeyCode.KEYCODE_ESCAPE) {
-          event.stopPropagation();
+    Stack() {
+      Row() {
+        WebWindow()
+      }.onKeyEvent((event?: KeyEvent) => {
+        if (event) {
+          if (event.type == KeyType.Down && event.keyCode == KeyCode.KEYCODE_ESCAPE) {
+            event.stopPropagation();
+          }
         }
+      })
+      .width('100%')
+      .height('100%')
+      .padding({
+        top: this.getStatusBarHeight(),
+      })
+      if (this.touchVolReady) {
+        AVVolumePanel({
+          volumeLevel: this.touchVolLevel,
+          volumeParameter: { position: { x: -1, y: -1 } }
+        })
+          .width(1)
+          .height(1)
+          .hitTestBehavior(HitTestMode.None)
       }
-    })
+    }
     .width('100%')
     .height('100%')
-    .padding({
-      top: this.getStatusBarHeight(),
-    })
   }
   getStatusBarHeight(): number {
     return this.getUIContext().px2vp(this.statusBarHeight);
