@@ -44,3 +44,11 @@
 - 附件：`哔哩哔哩-1.21.2.3108-signed.hap`（asset **499753**，309,027,332 B）、`哔哩哔哩-1.21.2.3108-unsigned.hap`（asset **499755**，307,402,176 B）；digest 与本地 sha256 一致。
 - 匿名 Range：signed `206 bytes 0-0/309027332`；unsigned `206 bytes 0-0/307402176`。
 
+## 5. 2026-12-27 20:3x 补：发行版「最新版」标记
+
+- 主人指出：推发行版要带「最新版」字段，否则 GitCode 页面不会自动呈现最新版。
+- 查 API：创建/更新 Release 的 `release_status` 字段：`pre`（预发布）/ `latest`（最新版本）（[创建 Release](https://docs.gitcode.com/docs/apis/post-api-v-5-repos-owner-repo-releases/)、[更新 Release PATCH /releases/:tag](https://docs.gitcode.com/docs/apis/patch-api-v-5-repos-owner-repo-releases-tag/)）。
+- 现状：`v1.21.2.3105` 之前是 `latest`，新建的 `v1.21.2.3108` 是 `none`。
+- 处理：`PATCH /api/v5/repos/zhao2596989641/BilibiliPC_hmos/releases/v1.21.2.3108`（name/body 原样 + `release_status:"latest"`）→ 200；复检列表：**3108 = latest，3105 变 none**；`GET /releases/latest?type=latest` → `v1.21.2.3108`。
+- **以后创建发行版要带 `"release_status":"latest"`**（D-025）。
+

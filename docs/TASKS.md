@@ -197,3 +197,4 @@
 - [x] **r48 修搜索页广告卡 5s 抽搐（2026-12-27）**：adblock `verifyDoc`（search）把骨架态 `.bili-video-card__skeleton:not(.hide)` 视为仍是广告卡不还原（隐藏→IO 卸载内容→只剩骨架→5s 还原→闪现→再藏）；新 asar 补丁 `patches/fixes/2026-12-27-search-ad-skeleton`；asar 25a25448…/79,207,798 B/38 补丁；版本 1.21.2.3108/102103108 release 构建 48.7s；signed 309,027,332 B（`ab843128…`）/unsigned 307,402,176 B（`2120e58e…`）→ Download/Bilibili-PC
 - [ ] 待：主人本机装 r48 验搜索页（空格子消失、不再 5s 抽）+ 平板装 r48 验 r47 全屏修复；通过后上传发行版 v1.21.2.3108
 - [x] GitCode 发行版 `v1.21.2.3108`（`1.21.2.3108（r48）`）已上传：signed 309,027,332 B（asset 499753）/ unsigned 307,402,176 B（asset 499755），匿名 Range 206 一致；tag `v1.21.2.3108` 已 push（20:2x）
+- [x] 发行版 latest 标记：`v1.21.2.3108` → `release_status: latest`（PATCH）；以后创建发行版带 `"release_status":"latest"`（D-025）
