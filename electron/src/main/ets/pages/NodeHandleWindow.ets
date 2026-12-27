@@ -61,11 +61,6 @@ struct NodeHandleWindow {
   };
   @LocalStorageLink('xcomponentId') xComponentId: string = '';
   @LocalStorageProp('statusBarHeight') statusBarHeight: number = 0;
-  // feat(pad-safe v1, 2026-12-28 / r58): 窗口沉浸式布局（背景铺满状态栏/底部导航条区域）+ 页面 padding 避让。
-  // WebAbility 平板初始化把避让高度（px）写入 AppStorage；视频全屏时 bpcFsActive=true → padding 归 0 铺满。
-  @StorageProp('bpcSafeTopPx') safeTopPx: number = 0;
-  @StorageProp('bpcSafeBottomPx') safeBottomPx: number = 0;
-  @StorageProp('bpcFsActive') fsActive: boolean = false;
   // feat(theme-system): 深色开屏第一帧的 ArkUI 底色（由 WebAbility 按系统/应用主题传入，默认白）。
   @LocalStorageProp('initialBackgroundColor') initialBackgroundColor: string = '#FFFFFF';
   // feat(splash-overlay, 2026-12-23): 主窗在网页内容就绪前盖一层与 startWindow 同款的 logo，
@@ -156,11 +151,10 @@ struct NodeHandleWindow {
       .opacity(this.opacity_)
       .width('100%')
       .height('100%')
-      // feat(pad-safe v1, 2026-12-28 / r58): 窗口沉浸式布局下 Row 铺满整窗（背景色铺满状态栏/导航条区域，与 B 站 --bg1 同色）；
-      // 上下 padding = 避让高度（WebAbility 写入 AppStorage）→ Electron 内容在安全区；视频全屏时归 0。
+      // fix(pad-ui v1, 2026-12-28 / r59): 回到 r55 的做法——ArkUI 页不做避让（padding 仅沿用 statusBarHeight，本机为 0），
+      // 窗口沉浸式铺满整屏；上下避让改由 preload 给 B 站页面注入 padding（.bpc-pad-safe，平板普通模式）。
       .padding({
-        top: this.getPadTop(),
-        bottom: this.getPadBottom(),
+        top: this.getStatusBarHeight(),
       })
 
       if (this.showSplashOverlay && !this.splashReady && !this.splashFallbackDone) {
@@ -197,11 +191,4 @@ struct NodeHandleWindow {
     return this.getUIContext().px2vp(this.statusBarHeight);
   }
 
-  getPadTop(): number {
-    return this.getUIContext().px2vp(this.fsActive ? 0 : this.safeTopPx);
-  }
-
-  getPadBottom(): number {
-    return this.getUIContext().px2vp(this.fsActive ? 0 : this.safeBottomPx);
-  }
 }

@@ -2350,19 +2350,42 @@ export class MediaSessionAdapter extends BaseAdapter {
           b = bv;
         }
       }
-      // feat(touch-input v2, 2026-12-27 / r55): bottom = 底部导航条避让高度(px)，preload 换算成 CSS px 做非全屏控制条避让。
+      // fix(pad-ui v1, 2026-12-28 / r59): top/bottom = 状态栏/底部导航条避让高度(px)；pad = 平板普通模式标志（1/0）。
+      // preload（pad-insets snippet）据此给 B 站页面注入 #app 上下 padding（平板普通模式 & 非 HTML 全屏时）。
       let bottomPx: number = 0;
       try {
-        const bv: number | undefined = AppStorage.get<number>('bpcBottomAvoidPx');
+        const bv: number | undefined = AppStorage.get<number>('bpcSafeBottomPx');
         if (bv !== undefined && bv > 0) {
           bottomPx = Math.round(bv);
+        } else {
+          const bv2: number | undefined = AppStorage.get<number>('bpcBottomAvoidPx');
+          if (bv2 !== undefined && bv2 > 0) {
+            bottomPx = Math.round(bv2);
+          }
         }
       } catch (eBt0) {
+      }
+      let topPx: number = 0;
+      try {
+        const tv: number | undefined = AppStorage.get<number>('bpcSafeTopPx');
+        if (tv !== undefined && tv > 0) {
+          topPx = Math.round(tv);
+        }
+      } catch (eTp0) {
+      }
+      let padFlag: number = 0;
+      try {
+        const pv: number | undefined = AppStorage.get<number>('bpcPadNormal');
+        if (pv === 1) {
+          padFlag = 1;
+        }
+      } catch (ePd0) {
       }
       const reply: string = '{"ok":true,"volume":' + this.touchVolPercent().toFixed(4) +
         ',"brightness":' + b.toFixed(4) + ',"windowKey":' + winKey +
         ',"volumeLevel":' + this.touchVolCurrent() + ',"volumeMin":' + this.touchVolMin() +
-        ',"volumeMax":' + this.touchVolMax() + ',"bottom":' + bottomPx + '}';
+        ',"volumeMax":' + this.touchVolMax() + ',"bottom":' + bottomPx +
+        ',"top":' + topPx + ',"pad":' + padFlag + '}';
       this.respond(cid, client, 200, reply, closeAfter);
       return;
     }

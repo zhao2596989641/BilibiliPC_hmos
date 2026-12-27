@@ -414,7 +414,16 @@ export class WebAbility extends WebBaseAbility {
             .catch((err: BusinessError) => {
               LogUtil.error(TAG, 'Failed to set the system bar properties. Cause: ' + JSON.stringify(err));
             });
-          // 避让高度（px）→ AppStorage，页面 Row 用 padding 避让；视频全屏时 bpcFsActive=true 忽略更新、padding 归 0。
+          // fix(pad-ui v1, 2026-12-28 / r59): 避让改由 preload 给 B 站页面注入 padding（#app padding-top/bottom）；
+          // 这里把「平板且普通（非 PC 模式）」标志 + 避让高度（px）写 AppStorage，MediaSessionAdapter /touch?type=state 下发。
+          try {
+            const padNormal: number = this.contextAdapter?.isPadNormalModel() === true ? 1 : 0;
+            AppStorage.setOrCreate('bpcPadNormal', padNormal);
+            LogUtil.info(TAG, '[pad-ui] padNormal=' + padNormal);
+          } catch (ePadN) {
+            LogUtil.warn(TAG, '[pad-ui] set padNormal failed: ' + JSON.stringify(ePadN));
+          }
+          // 避让高度（px）→ AppStorage；视频全屏时 bpcFsActive=true 期间忽略更新。
           try {
             const readPadInsets = (): void => {
               try {
