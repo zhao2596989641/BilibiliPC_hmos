@@ -207,3 +207,5 @@
 - [ ] P2 壳层：`setWindowBrightness` 桥（退出恢复）；音量（应用音量或 AVVolumePanel）
 - [ ] P3 easy_go：`module.json5` `easyGo` + `easy_go.json`（tablet `xcomponentAndWebOnly`，2in1 `disabled`）；inputDevice 热插拔（可选）
 - [ ] P4 扩展：横滑 seek / 长按倍速 / 触屏 UI（hover-only 按钮、进度条拖动等）
+- [x] **r49（触屏适配起步）**：P0 调研 + `WebAbility.onBackPressed()` 兜底（OnBackToLastPage+return true）；版本 1.21.2.3109/102103109；release 构建 3m20.9s；signed 309,035,161 B（`5d216049…`）/unsigned 307,402,540 B（`d1c60499…`）→ Download/Bilibili-PC；未上传
+- [ ] 待：主人平板验「系统返回 = 返回上一级（非退出）」，hilog 看 `[back] WebAbility.onBackPressed`

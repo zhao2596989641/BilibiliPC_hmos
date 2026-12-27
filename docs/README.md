@@ -25,6 +25,6 @@
 3. 涉及方案/边界的改动先看 [DECISIONS.md](DECISIONS.md) 与 [ARCHITECTURE.md](ARCHITECTURE.md)；
 4. 动手前后更新 STATUS / TASKS / LOGBOOK，并在 `sessions/` 留一轮记录。
 
-## 当前状态（2026-12-27，r48 · 维护期，已构建 1.21.2.3108 · release 构建）
+## 当前状态（2026-12-27，r49 · 维护期+触屏适配起步，已构建 1.21.2.3109 · release 构建）
 
-Phase 0–4 与 r30–r47 已完成；r39 终审后**由开发期转入维护期**。当前构建 **r48**：versionName `1.21.2.3108` / versionCode `102103108`；设备类型 `2in1` + `tablet`；release 构建模式；含 r47 平板全屏修复 + r48 搜索页广告卡 5s 抽搐修复（adblock verifyDoc 骨架态不还原）；signed HAP 309,027,332 B（sha256 `ab843128…`）、unsigned HAP 307,402,176 B（sha256 `2120e58e…`），在 `Download/com.lyldeer.dshdesktop/Bilibili-PC/`；asar md5 `25a25448…` / 79,207,798 B / 38 补丁。**发行版 v1.21.2.3108 待主人验收通过后再上传。** 当前真相以 [STATUS.md](STATUS.md) 为准；逐轮记录见 [sessions/](sessions/)（最新 `2026-12-27-r48-search-ad-twitch.md`）。
+Phase 0–4 与 r30–r48 已完成；r39 终审后由开发期转入维护期；r49 起开始**触屏适配**（规划 `TOUCH_ADAPTATION_PLAN.md`）。当前构建 **r49**：1.21.2.3109 / 102103109（release）；P0 调研 + 系统返回兜底 `onBackPressed`；signed HAP 309,035,161 B（`5d216049…`）、unsigned 307,402,540 B（`d1c60499…`），在 `Download/com.lyldeer.dshdesktop/Bilibili-PC/`；asar 不变（25a25448… / 38 补丁）。当前真相以 [STATUS.md](STATUS.md) 为准；逐轮记录见 [sessions/](sessions/)（最新 `2026-12-27-r49-touch-p0-back.md`）。
