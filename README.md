@@ -5,7 +5,7 @@
 
 ⚠️ **非官方项目**，与哔哩哔哩官方无关。客户端本体版权归上海宽娱数码科技有限公司所有；许可与第三方声明见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
 
-> 📌 **当前阶段（2026-12-27，r48 · 维护期，已构建 1.21.2.3108 · release 构建）**：项目处于维护期。**版本 1.21.2.3108 / versionCode 102103108**；**设备类型 `2in1` + `tablet`**；**release 构建模式**；r47 修**平板全屏视频抽搐**；r48 修**搜索页广告卡 5s 抽搐**（adblock verifyDoc 骨架态不还原）；signed HAP **309,027,332 B**（sha256 `ab843128…`）、unsigned HAP **307,402,176 B**（sha256 `2120e58e…`），在 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3108-{signed,unsigned}.hap`；asar `25a25448…` / 79,207,798 B（38 补丁）；**发行版 v1.21.2.3108 待主人验收后再上传**；详见 [docs/STATUS.md](docs/STATUS.md)、[docs/sessions/2026-12-27-r48-search-ad-twitch.md](docs/sessions/2026-12-27-r48-search-ad-twitch.md)。
+> 📌 **当前阶段（2026-12-27，r48 · 维护期，已构建 1.21.2.3108 · release 构建）**：项目处于维护期。**版本 1.21.2.3108 / versionCode 102103108**；**设备类型 `2in1` + `tablet`**；**release 构建模式**；r47 修**平板全屏视频抽搐**；r48 修**搜索页广告卡 5s 抽搐**（adblock verifyDoc 骨架态不还原）；signed HAP **309,027,332 B**（sha256 `ab843128…`）、unsigned HAP **307,402,176 B**（sha256 `2120e58e…`），在 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3108-{signed,unsigned}.hap`；asar `25a25448…` / 79,207,798 B（38 补丁）；GitCode 发行版 [1.21.2.3108（r48）](https://gitcode.com/zhao2596989641/BilibiliPC_hmos/releases/tag/v1.21.2.3108)（附件同包，已上传）；详见 [docs/STATUS.md](docs/STATUS.md)、[docs/sessions/2026-12-27-r48-search-ad-twitch.md](docs/sessions/2026-12-27-r48-search-ad-twitch.md)。
 > 旧项目保留在同级 [`../bilibili-electron-HarmonyOS`](../bilibili-electron-HarmonyOS)（已独立为旧仓库根），只作参考与回退，不再在新项目里继续缝补。
 
 ---
