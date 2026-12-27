@@ -1,0 +1,2 @@
+                var ch = arguments[0];
+                if (ch === 'app/getTheme') {

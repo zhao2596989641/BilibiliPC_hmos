@@ -1,0 +1,6 @@
+{
+  "inner": "main/assets/bili-preload.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(autostart-readonly v1, 2026-12-27 / r44): preload 对 config/setIsAppOpenAtLogin 直接 Promise.resolve() 吞掉（只读检测，写开关请去系统设置）"
+}

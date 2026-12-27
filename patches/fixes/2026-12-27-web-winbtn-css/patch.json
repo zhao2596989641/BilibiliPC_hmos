@@ -1,0 +1,6 @@
+{
+  "mode": "append",
+  "inner": "render/assets/index.8e510a75.css",
+  "new": "new.txt",
+  "desc": "fix(web-winbtn-hide v1, 2026-12-27 / r44): 网页自绘三键在源头隐藏——index.8e510a75.css 末尾追加 visibility:hidden!important（主窗 .app_header--right-btns / 播放窗 .right-window-btns / 小窗拖条 .ico_close / universal 的 min/max/close-window-btn；主窗/播放窗/universal 共用该 CSS，首帧生效不再闪；元素保留占位）"
+}

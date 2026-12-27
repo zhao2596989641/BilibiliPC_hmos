@@ -25,6 +25,6 @@
 3. 涉及方案/边界的改动先看 [DECISIONS.md](DECISIONS.md) 与 [ARCHITECTURE.md](ARCHITECTURE.md)；
 4. 动手前后更新 STATUS / TASKS / LOGBOOK，并在 `sessions/` 留一轮记录。
 
-## 当前状态（2026-12-27，r43 · 维护期，已发布 1.21.2.3103）
+## 当前状态（2026-12-27，r44 · 维护期，已构建 1.21.2.3104）
 
-Phase 0–4 与 r30–r43 的审查/播控/托盘/清理/版本/发布均已完成；r39 终审后**由开发期转入维护期**（只做 bug 修复/安全/上游跟进；可选 backlog 见 TASKS §十一）。当前构建 **r43**：versionName `1.21.2.3103` / versionCode `102103103`；asar `aad30f63…` / 79,204,060 B（上游 v1.21.2-1 + 31 补丁）；signed HAP 310,566,772 B（sha256 `6a639b75…`）、unsigned HAP 308,930,786 B（sha256 `f5debf74…`），已发布到 `Download/com.lyldeer.dshdesktop/Bilibili-PC/` 与 GitCode 发行版 `v1.21.2.3103`。当前真相以 [STATUS.md](STATUS.md) 为准；逐轮记录见 [sessions/](sessions/)（最新 `2026-12-27-r43-single-decor.md`）。
+Phase 0–4 与 r30–r43 已完成；r39 终审后**由开发期转入维护期**（只做 bug 修复/安全/上游跟进；可选 backlog 见 TASKS §十一）。当前构建 **r44**：versionName `1.21.2.3104` / versionCode `102103104`；asar `f6192e9f…` / 79,206,817 B（上游 v1.21.2-1 + **37 补丁**）；signed HAP 310,569,797 B（sha256 `af11251a…`）、unsigned HAP 308,944,148 B（sha256 `31fdc3cd…`），复制到 `Download/com.lyldeer.dshdesktop/Bilibili-PC/`；本版：登录窗系统三键只留关闭 + 网页三键源头 CSS 隐藏 + 设置页开机自动启动置灰只读（autoStartupManager，事件驱动不轮询）。当前真相以 [STATUS.md](STATUS.md) 为准；逐轮记录见 [sessions/](sessions/)（最新 `2026-12-27-r44-login-winbtn-autostart.md`）。

@@ -31,6 +31,7 @@ import { ContinuationShareAdapter } from '../adapter/ContinuationShareAdapter';
 import { QuickBarTasks } from '../adapter/QuickBarTasks';
 // feat(theme-system v3): 系统深浅色落盘给 Electron preload
 import { SystemThemeFile } from '../utils/SystemThemeFile';
+import { AutoStartFile } from '../utils/AutoStartFile';
 
 const TAG: string = 'WebAbility';
 
@@ -154,6 +155,16 @@ export class WebAbility extends WebBaseAbility {
     } catch (eBg2) {
     }
     return dark ? '#17181A' : '#FFFFFF';
+  }
+
+  // feat(autostart-detect v1, 2026-12-27): 回到前台时重新查询系统「开机自启动」开关（事件驱动，不轮询）——
+  // 用户从系统设置改完开关切回应用即可更新，无需重启软件。
+  onForeground(): void {
+    super.onForeground();
+    try {
+      AutoStartFile.refresh(this.context);
+    } catch (eAutoFg) {
+    }
   }
 
   // Cross-device continuation restores the window stage via onWindowStageRestore
@@ -813,6 +824,25 @@ export class WebAbility extends WebBaseAbility {
     }
   }
 
+  // feat(login-winbtn v1, 2026-12-27): 登录窗识别——render/login.html 的 HTML 标题固定「登录-哔哩哔哩」，
+  // Electron 主进程更新标题时经 AppWindowAdapter.setTitle → WebBaseAbility.setWindowTitle → this.windowTitle 记下。
+  // 只精确匹配（避免视频标题含「登录」字样时误伤播放窗）。
+  private isLoginWindow(): boolean {
+    return this.windowTitle === '登录-哔哩哔哩';
+  }
+
+  // 标题到达（如登录窗页面 <title> 解析后）立即重算系统三键，不等 decorTimer。
+  protected onWindowTitleChanged(title: string): void {
+    try {
+      if (this.windowStage === undefined || title.length === 0) {
+        return;
+      }
+      const win: window.Window = this.windowStage.getMainWindowSync();
+      this.applySystemButtons(win, this.xcomponentId ? this.xcomponentId : ConfigData.DEFAULT_WINDOW_ID);
+    } catch (eTitleHook) {
+    }
+  }
+
   // fix(single-decor v1, 2026-12-27 / r43): 单窗口模式下主窗被视频/直播/universal surface 覆盖时，
   // preload 监听 Electron 主进程 window/mainCoveredChange → /probe?event=singleSurface 写入
   // AppStorage.biliSingleSurfaceWid/biliSingleSurface；仅当 wid 匹配本窗系统 id 时生效（主窗 browser1）。
@@ -857,6 +887,7 @@ export class WebAbility extends WebBaseAbility {
         return;
       }
       const mini: boolean = this.isMiniWindow(winId);
+      const loginWin: boolean = this.isLoginWindow();
       let ctrlVisible: boolean = true;
       if (mini) {
         try {
@@ -884,15 +915,17 @@ export class WebAbility extends WebBaseAbility {
           LogUtil.warn(TAG, 'winbtn: setWindowDecorHeight failed: ' + JSON.stringify(eH));
         }
       }
-      const wantMax: boolean = !mini;
-      const wantMin: boolean = !mini;
+      // feat(login-winbtn v1, 2026-12-27): 登录窗只保留系统关闭 ×（最大/最小对固定尺寸的登录对话框无意义）。
+      const wantMax: boolean = !mini && !loginWin;
+      const wantMin: boolean = !mini && !loginWin;
       const wantClose: boolean = mini ? ctrlVisible : true;
       const stateKey: string = (wantMax ? '1' : '0') + (wantMin ? '1' : '0') + (wantClose ? '1' : '0');
       if (stateKey !== this.decorBtnState) {
         win.setWindowTitleButtonVisible(wantMax, wantMin, wantClose);
         this.decorBtnState = stateKey;
         LogUtil.info(TAG, 'winbtn: max/min/close=' + stateKey + ' (win=' + winId +
-          ', mini=' + mini + ', ctrl=' + ctrlVisible + ', sysId=' + this.windowSystemId + ')');
+          ', mini=' + mini + ', ctrl=' + ctrlVisible + ', login=' + loginWin +
+          ', sysId=' + this.windowSystemId + ')');
       }
     } catch (exception) {
       LogUtil.warn(TAG, 'winbtn: setWindowTitleButtonVisible failed: ' + JSON.stringify(exception));

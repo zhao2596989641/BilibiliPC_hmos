@@ -17,6 +17,7 @@ import AbilityIdController from '../utils/AbilityIdController';
 import LogMethod from '../common/LogDecorator';
 // feat(theme-system v3): 系统深浅色落盘给 Electron preload（preload 首帧读取）
 import { SystemThemeFile } from '../utils/SystemThemeFile';
+import { AutoStartFile } from '../utils/AutoStartFile';
 import { MediaSessionAdapter } from '../adapter/MediaSessionAdapter';
 import { ContinuationShareAdapter } from '../adapter/ContinuationShareAdapter';
 
@@ -38,6 +39,12 @@ export class WebAbilityStage extends AbilityStage {
       LogUtil.info(TAG, 'startup system colorMode (stage): ' + JSON.stringify(stageMode));
     } catch (eStageTheme) {
       LogUtil.warn(TAG, 'write system theme file failed (stage): ' + JSON.stringify(eStageTheme));
+    }
+    // feat(autostart-detect v1, 2026-12-27): 启动即查一次系统「开机自启动」开关 → 落盘给 preload（设置页只读勾选）
+    try {
+      AutoStartFile.refresh(this.context);
+    } catch (eAutoStart) {
+      LogUtil.warn(TAG, 'auto startup refresh failed (stage): ' + JSON.stringify(eAutoStart));
     }
     this.runTaskAsync();
   }

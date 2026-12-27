@@ -1,0 +1,1 @@
+B=(()=>{const __bpcAS=ref(getIsAppOpenAtLogin());try{var __bpcASR=function(){try{__bpcAS.value=getIsAppOpenAtLogin()}catch(e){}};useIpcListener("window/focusChange",function(ev){try{if(ev&&ev.data){setTimeout(__bpcASR,400)}}catch(e){}});onActivated(__bpcASR)}catch(e){}return __bpcAS})(),{isForceRestart:C}

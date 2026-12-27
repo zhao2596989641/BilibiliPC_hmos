@@ -1,0 +1,6 @@
+
+
+/* fix(web-winbtn-hide v1, 2026-12-27 / r44): 网页自绘三键在源头隐藏（主窗/播放窗/universal 共用本 CSS，首帧生效；
+   元素仍在 DOM 保留占位；系统三键由壳层显示）。原 preload 注入在解析早期可能慢一拍 → 偶尔闪出。 */
+.app_header--right-btns,.right-window-btns,.min-window-btn,.max-window-btn,.close-window-btn{visibility:hidden!important}
+.app_video--dragbar-right .ico_close{visibility:hidden!important}

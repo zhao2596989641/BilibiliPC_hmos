@@ -1,7 +1,7 @@
 # ARCHITECTURE · 架构、壳策略与 so 管控
 
 > 配套文档：[PLAN.md](PLAN.md)（路线）、[DECISIONS.md](DECISIONS.md)（决策）、[TASKS.md](TASKS.md)（待办）。
-> **实施进度（2026-12-27 r43）**：Phase 0–4 已完成，项目处于维护期；实际代码落点为 `electron`（entry）+ `web_engine`（HAR）+ `account_quick_login`（HAR），功能直接落在 `web_engine/src/main/ets/adapter/`、`ability/`、`application/` 等目录（未另拆 `features/*`）；app.asar 当前 v1.21.2-1 + 31 个可重放补丁（`aad30f63…` / 79,204,060 B）；壳层部分特性移植/参考自旧壳（旧壳工程壳源自 5-Super-Rookie-5，见 README §六 鸣谢）。本文是架构基线，历史计划与最终实现的差异以 STATUS/sessions 为准。
+> **实施进度（2026-12-27 r44）**：Phase 0–4 已完成，项目处于维护期；实际代码落点为 `electron`（entry）+ `web_engine`（HAR）+ `account_quick_login`（HAR），功能直接落在 `web_engine/src/main/ets/adapter/`、`ability/`、`application/` 等目录（未另拆 `features/*`）；app.asar 当前 v1.21.2-1 + 37 个可重放补丁（`f6192e9f…` / 79,206,817 B）；壳层部分特性移植/参考自旧壳（旧壳工程壳源自 5-Super-Rookie-5，见 README §六 鸣谢）。本文是架构基线，历史计划与最终实现的差异以 STATUS/sessions 为准。
 
 ## 一、分层
 
@@ -28,7 +28,7 @@
 
 ## 三、应用层（app.asar）策略
 
-- **上游优先**：跟随 `msojocs/bilibili-linux` 最新 release 的 asar；当前 v1.21.2-1（上游原包 `33e69726…`；已叠 31 个补丁 `aad30f63…` / 79,204,060 B，截至 r43，见 manifest）。
+- **上游优先**：跟随 `msojocs/bilibili-linux` 最新 release 的 asar；当前 v1.21.2-1（上游原包 `33e69726…`；已叠 37 个补丁 `f6192e9f…` / 79,206,817 B，截至 r44，见 manifest）。
 - **少 patch**：能在 preload / 壳 / Electron main 外部实现的，不改混淆的 `main/app.js`；必须改的用小而明确的补丁集。
 - **工具与验证**：实际工具：`patches/apply_patch.py`（按 patch.json 重放）、`tools/patch_asar.py`、`tools/read_asar.py`、`scripts/verify_asar.py`（文件/哈希/补丁断言）、`scripts/fetch-asar.sh`；未沿用旧名 `verify_patches.py`/`verify_hap.py`。
 - **旧 asar 补丁取舍**：先盘点旧 asar 的 7 个补丁文件与 `fix(...)` 标记，列出“必须保留 / 可外移 / 可丢弃”清单，Phase 3 收敛。

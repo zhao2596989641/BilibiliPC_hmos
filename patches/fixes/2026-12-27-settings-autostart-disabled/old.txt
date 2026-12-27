@@ -1,0 +1,1 @@
+theme:"pink",label:"\u5F00\u673A\u81EA\u52A8\u542F\u52A8",onChange:unref(setIsAppOpenAtLogin)

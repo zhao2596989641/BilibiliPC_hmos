@@ -1,0 +1,6 @@
+{
+  "inner": "render/assets/Settings.b61bdda0.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(autostart-readonly v1, 2026-12-27 / r44): 设置页「开机自动启动」只读刷新——初始 B=ref(getIsAppOpenAtLogin()) 改为 IIFE：注册 window/focusChange（窗口重新获得焦点时延迟 400ms 重读，覆盖「去系统设置改完开关切回应用」）+ onActivated 重读（每次进入设置页）"
+}

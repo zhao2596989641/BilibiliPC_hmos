@@ -1,0 +1,21 @@
+                var ch = arguments[0];
+                // feat(autostart-detect v1, 2026-12-27 / r44): 设置页「开机自动启动」只读状态 → 壳层 AutoStartFile.ets 落盘
+                // .bpc-autostart.json（autoStartupManager.getAutoStartupStatusForSelf() 查询结果），读不到则回退原 IPC。
+                if (ch === 'config/getIsAppOpenAtLogin') {
+                  try {
+                    var __asCands = [];
+                    try { if (os && pathMod) { __asCands.push(pathMod.join(os.homedir(), '.bpc-autostart.json')); __asCands.push(pathMod.join(os.tmpdir(), '.bpc-autostart.json')); } } catch (eAs0) {}
+                    try { if (typeof process !== 'undefined' && process && process.env && process.env.HOME && pathMod) { __asCands.push(pathMod.join(process.env.HOME, '.bpc-autostart.json')); } } catch (eAs1) {}
+                    __asCands.push('/data/storage/el2/base/cache/.bpc-autostart.json');
+                    __asCands.push('/data/storage/el2/base/files/.bpc-autostart.json');
+                    for (var __asI = 0; __asI < __asCands.length; __asI++) {
+                      try {
+                        if (fs && fs.existsSync(__asCands[__asI])) {
+                          var __asObj = JSON.parse(fs.readFileSync(__asCands[__asI], 'utf8'));
+                          if (__asObj && typeof __asObj.autoStartup === 'boolean') { return __asObj.autoStartup; }
+                        }
+                      } catch (eAs2) {}
+                    }
+                  } catch (eAs3) {}
+                }
+                if (ch === 'app/getTheme') {

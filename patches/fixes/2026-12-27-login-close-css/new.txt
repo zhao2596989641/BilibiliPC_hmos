@@ -1,0 +1,5 @@
+
+
+/* fix(login-close-hide v1, 2026-12-27 / r44): 隐藏登录页自带关闭按钮 .close-button（登录窗系统三键只留关闭 ×，
+   避免网页 × 与系统 × 重叠；元素仍在 DOM 占位） */
+.close-button{visibility:hidden!important}

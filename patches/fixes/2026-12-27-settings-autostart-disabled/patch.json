@@ -1,0 +1,6 @@
+{
+  "inner": "render/assets/Settings.b61bdda0.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(autostart-readonly v1, 2026-12-27 / r44): 设置页「开机自动启动」v-checkbox 加 disabled:!0 置灰（只读检测，不再可点；勾选态由壳层 autoStartupManager 查询结果驱动）"
+}

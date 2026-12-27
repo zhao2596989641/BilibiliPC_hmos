@@ -1,0 +1,6 @@
+{
+  "mode": "append",
+  "inner": "render/assets/login.db7a533c.css",
+  "new": "new.txt",
+  "desc": "fix(login-close-hide v1, 2026-12-27 / r44): 登录窗隐藏网页自带关闭按钮——login.db7a533c.css 末尾追加 .close-button{visibility:hidden!important}（配合壳层登录窗系统三键只留关闭 ×；元素仍在 DOM 占位）"
+}

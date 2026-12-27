@@ -1,0 +1,6 @@
+{
+  "inner": "main/assets/bili-preload.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "feat(autostart-detect v1, 2026-12-27 / r44): preload 拦截 config/getIsAppOpenAtLogin → 读壳层落盘的 .bpc-autostart.json（autoStartup 布尔）返回；读不到回退原主进程 getLoginItemSettings"
+}

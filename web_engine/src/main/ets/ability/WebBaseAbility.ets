@@ -62,6 +62,8 @@ export class WebBaseAbility extends UIAbility implements WebProxy {
   protected isPanel: boolean = false;
   protected electronManagedWindow: boolean = false;
   protected hidingByApi: boolean = false;
+  // feat(login-winbtn v1, 2026-12-27): 窗口标题（Electron AppWindowAdapter.setTitle → setWindowTitle 记录；登录窗识别用）
+  protected windowTitle: string = '';
   private continueAbility: ContinueAbility | undefined = undefined;
 
   private initParameters(want: Want) {
@@ -214,10 +216,17 @@ export class WebBaseAbility extends UIAbility implements WebProxy {
   }
 
   setWindowTitle(title:string) {
+    this.windowTitle = title;
+    this.onWindowTitleChanged(title);
     this.context.setMissionLabel(title)
       .catch((err: BusinessError) => {
         LogUtil.error(TAG, 'Failed to set title: ' + JSON.stringify(err));
       });
+  }
+
+  // feat(login-winbtn v1, 2026-12-27): 窗口标题变化钩子（Electron AppWindowAdapter.setTitle 一路传进来）。
+  // 子类（WebAbility）用它识别登录窗并立即重算系统三键。
+  protected onWindowTitleChanged(title: string): void {
   }
 
   createSubWindow(name: string, decorEnabled: boolean = true): Promise<window.Window> {
