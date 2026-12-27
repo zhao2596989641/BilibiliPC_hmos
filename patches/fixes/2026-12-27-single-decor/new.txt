@@ -1,0 +1,16 @@
+      if (_eHP && _eHP.ipcRenderer && typeof _eHP.ipcRenderer.on === 'function') {
+        // fix(single-decor v1, 2026-12-27 / r43): 单窗口模式主窗被视频/直播/universal surface 覆盖/恢复时，
+        // Electron 主进程通过 window/mainCoveredChange 通知主窗网页；转发给 ArkTS 调整系统三键的
+        // decorHeight（首页 75 / 被 surface 覆盖 48）与右边距（首页 22 / surface 17）——原实现主窗固定 75，
+        // 视频页/直播页标题栏（48px）偏上而系统三键仍停在首页位置。
+        try {
+          _eHP.ipcRenderer.on('window/mainCoveredChange', function (ev, payload) {
+            try {
+              var sc = (payload && payload.data !== undefined) ? payload.data : payload;
+              var covered = (sc && sc.covered) ? 1 : 0;
+              var surface = (sc && sc.surface) ? String(sc.surface) : '';
+              probe('singleSurface', 'covered=' + covered + '&surface=' + encodeURIComponent(surface) + '&wid=' + HWID);
+            } catch (eSC) {}
+          });
+        } catch (eSC0) {}
+        _eHP.ipcRenderer.on('window/willClose', function () {

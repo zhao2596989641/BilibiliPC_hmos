@@ -1,0 +1,2 @@
+      if (_eHP && _eHP.ipcRenderer && typeof _eHP.ipcRenderer.on === 'function') {
+        _eHP.ipcRenderer.on('window/willClose', function () {

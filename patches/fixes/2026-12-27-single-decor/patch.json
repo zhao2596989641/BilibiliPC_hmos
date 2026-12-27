@@ -1,0 +1,6 @@
+{
+  "inner": "main/assets/bili-preload.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(single-decor v1, 2026-12-27 / r43): 单窗口模式主窗被 surface 覆盖/恢复时，preload 监听 Electron 主进程 window/mainCoveredChange → probe singleSurface(covered/surface/wid)，供 WebAbility 调整系统三键 decorHeight（首页 75 / 视频·直播 48）与右边距（22 / 17）"
+}

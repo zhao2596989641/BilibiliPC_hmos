@@ -1885,6 +1885,47 @@ export class MediaSessionAdapter extends BaseAdapter {
           LogUtil.warn(TAG, 'decor theme apply failed: ' + JSON.stringify(eDecor));
         }
       }
+      // fix(single-decor v1, 2026-12-27 / r43): 单窗口模式主窗被视频/直播/universal surface 覆盖或恢复。
+      // 主窗 preload 监听 Electron 主进程 window/mainCoveredChange 后上报；WebAbility 轮询 AppStorage
+      // 调整主窗系统三键：首页 decorHeight 75/右边距 22，视频·直播 surface 48/17（与独立播放窗/直播窗对齐）。
+      if (qText.indexOf('event=singleSurface') >= 0) {
+        let coveredVal: number = 0;
+        let surfaceVal: string = '';
+        let swid: number = 0;
+        const sparts: string[] = qText.split('&');
+        for (let si = 0; si < sparts.length; si++) {
+          const skv: string = sparts[si];
+          const seq: number = skv.indexOf('=');
+          if (seq < 0) {
+            continue;
+          }
+          const sk: string = skv.substring(0, seq);
+          const sv: string = skv.substring(seq + 1);
+          if (sk === 'covered') {
+            coveredVal = (sv === '1') ? 1 : 0;
+          } else if (sk === 'surface') {
+            surfaceVal = sv;
+          } else if (sk === 'wid') {
+            const n: number = parseInt(sv);
+            swid = Number.isNaN(n) ? 0 : n;
+          }
+        }
+        try {
+          if (coveredVal === 1 && surfaceVal.length > 0 && swid > 0) {
+            AppStorage.setOrCreate('biliSingleSurfaceWid', swid);
+            AppStorage.setOrCreate('biliSingleSurface', surfaceVal);
+          } else {
+            const curSw: number | undefined = AppStorage.get<number>('biliSingleSurfaceWid');
+            if (swid <= 0 || curSw === swid) {
+              AppStorage.setOrCreate('biliSingleSurfaceWid', 0);
+              AppStorage.setOrCreate('biliSingleSurface', '');
+            }
+          }
+          LogUtil.info(TAG, 'singleSurface <- covered=' + coveredVal + ' surface=' + surfaceVal + ' wid=' + swid);
+        } catch (eSingle) {
+          LogUtil.warn(TAG, 'singleSurface apply failed: ' + JSON.stringify(eSingle));
+        }
+      }
       // feat(quickbar): 播放窗页面心跳（preload 每 5s 一条 /probe?event=pageTick）→ Dock 进度续期。
       if (qText.indexOf('event=pageTick') >= 0) {
         try {

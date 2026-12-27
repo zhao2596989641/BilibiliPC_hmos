@@ -70,3 +70,5 @@ python3 scripts/build-signed.py
 - 产物命名（主人约定）：`哔哩哔哩-<versionName>-signed.hap` / `哔哩哔哩-<versionName>-unsigned.hap`，与 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/` 同名。
 - 发行版页：`https://gitcode.com/{owner}/{repo}/releases/tag/{tag}`；附件下载直链 `https://gitcode.com/{owner}/{repo}/releases/download/{tag}/{name}`（URL 编码中文），匿名 GET 302 到 file-cdn，Range 206。
 - `POST /releases` 在 tag 已存在时直接挂到该 tag；若 tag 不存在则用 `target_commitish` 代建。上传后附件在 API `assets` 中 `type` 为 `attach`（源码包为 `source`）。
+
+- **单窗口模式（r43 起）**：视频/直播/universal 不是新窗口，而是主窗（browser1/系统 id 固定）内的 BrowserView，preload 上报 `wid`=主窗系统 id；系统三键 `setWindowDecorHeight` 必须跟随当前 surface：首页 75 / 视频·直播·universal 48 / 小窗 55，右边距 22 / 17 / 12。主窗 preload 监听 `window/mainCoveredChange`（app.js `emitMainCoveredChange`）→ `/probe?event=singleSurface`；`WebAbility.decorHeightSig` 单独追踪高度（按钮可见性 111 不变时也要改）。

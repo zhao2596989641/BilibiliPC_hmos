@@ -55,6 +55,7 @@ export class WebAbility extends WebBaseAbility {
   // windowSystemId = 本窗口 OHOS 系统窗口 id（与 preload 上报的小窗 wid 对账）。
   private decorStyleSig: string = '';
   private decorBtnState: string = '';
+  private decorHeightSig: string = '';
   private windowSystemId: number = 0;
   // perf(o2, 2026-12-25): setDecorButtonStyle 失败记忆（同一 sig 最多试 3 次，之后放弃直到 sig 变化）。
   private decorFailSig: string = '';
@@ -448,6 +449,7 @@ export class WebAbility extends WebBaseAbility {
         const targetDecorH: number = (decorWinId === ConfigData.DEFAULT_WINDOW_ID) ? 75 : 48;
         const hBefore: number = window.getWindowDecorHeight();
         window.setWindowDecorHeight(targetDecorH);
+        this.decorHeightSig = String(targetDecorH);
         LogUtil.info(TAG, 'winbtn: decorHeight ' + hBefore + ' -> ' + targetDecorH + ' (win=' + decorWinId + ')');
       } catch (eDecorH) {
         LogUtil.warn(TAG, 'winbtn: setWindowDecorHeight failed: ' + JSON.stringify(eDecorH));
@@ -811,16 +813,38 @@ export class WebAbility extends WebBaseAbility {
     }
   }
 
+  // fix(single-decor v1, 2026-12-27 / r43): 单窗口模式下主窗被视频/直播/universal surface 覆盖时，
+  // preload 监听 Electron 主进程 window/mainCoveredChange → /probe?event=singleSurface 写入
+  // AppStorage.biliSingleSurfaceWid/biliSingleSurface；仅当 wid 匹配本窗系统 id 时生效（主窗 browser1）。
+  private singleMainSurface(winId: string): string {
+    try {
+      if (winId !== ConfigData.DEFAULT_WINDOW_ID || this.windowSystemId <= 0) {
+        return '';
+      }
+      const sw: number | undefined = AppStorage.get<number>('biliSingleSurfaceWid');
+      const sv: string | undefined = AppStorage.get<string>('biliSingleSurface');
+      if (sw === this.windowSystemId && sv !== undefined && sv.length > 0) {
+        return sv;
+      }
+    } catch (eSS) {
+    }
+    return '';
+  }
+
   // 三键关闭按钮距窗口右边：对齐当前网页三键的位置（主窗 40 内边距-8 负边距=32；
   // 播放窗 12 内边距+5 mr_xs=17；小窗拖条 margin-right 12）。
   // fix(decor-margin-range v1, 2026-12-25): SDK `DecorButtonStyle.closeButtonRightMargin` 只允许
   // 6~22vp（默认 20）——主窗原值 32 越界 → setDecorButtonStyle 同步抛 401（out of range params），
   // 主窗三键配色从未生效（日志实证：成功行全是 margin=17，无 margin=32）。网页 32 无法达到，取上限 22。
+  // fix(single-decor v1, 2026-12-27 / r43): 单窗口 surface（视频/直播）主窗用 17；小窗（含单窗口小窗主窗）12。
   private decorRightMargin(winId: string, mini: boolean): number {
-    if (winId === ConfigData.DEFAULT_WINDOW_ID) {
-      return 22;
+    if (mini) {
+      return 12;
     }
-    return mini ? 12 : 17;
+    if (winId === ConfigData.DEFAULT_WINDOW_ID) {
+      return this.singleMainSurface(winId).length > 0 ? 17 : 22;
+    }
+    return 17;
   }
 
   // feat(syswinbtn v2, 2026-12-24): 系统三键可见性（普通窗口 max/min/close 三键；小窗只留关闭 ×，
@@ -843,6 +867,23 @@ export class WebAbility extends WebBaseAbility {
         } catch (eCv) {
         }
       }
+      const surf: string = this.singleMainSurface(winId);
+      // fix(single-decor v1, 2026-12-27 / r43): 单窗口主窗被视频/直播覆盖时按 48 对齐（首页 75），
+      // 小窗 55；decorHeight 单独签名，避免按钮可见性状态不变时高度不更新。
+      const targetH: number = mini ? 55 :
+        ((winId === ConfigData.DEFAULT_WINDOW_ID && surf.length === 0) ? 75 : 48);
+      const hSig: string = String(targetH);
+      if (hSig !== this.decorHeightSig) {
+        try {
+          const hBefore: number = win.getWindowDecorHeight();
+          win.setWindowDecorHeight(targetH);
+          this.decorHeightSig = hSig;
+          LogUtil.info(TAG, 'winbtn: decorHeight ' + hBefore + ' -> ' + targetH +
+            ' (win=' + winId + ', mini=' + mini + ', single=' + surf + ')');
+        } catch (eH) {
+          LogUtil.warn(TAG, 'winbtn: setWindowDecorHeight failed: ' + JSON.stringify(eH));
+        }
+      }
       const wantMax: boolean = !mini;
       const wantMin: boolean = !mini;
       const wantClose: boolean = mini ? ctrlVisible : true;
@@ -852,14 +893,6 @@ export class WebAbility extends WebBaseAbility {
         this.decorBtnState = stateKey;
         LogUtil.info(TAG, 'winbtn: max/min/close=' + stateKey + ' (win=' + winId +
           ', mini=' + mini + ', ctrl=' + ctrlVisible + ', sysId=' + this.windowSystemId + ')');
-        try {
-          const targetH: number = (winId === ConfigData.DEFAULT_WINDOW_ID) ? 75 : (mini ? 55 : 48);
-          const hBefore: number = win.getWindowDecorHeight();
-          win.setWindowDecorHeight(targetH);
-          LogUtil.info(TAG, 'winbtn: decorHeight ' + hBefore + ' -> ' + targetH + ' (win=' + winId + ')');
-        } catch (eH) {
-          LogUtil.warn(TAG, 'winbtn: setWindowDecorHeight failed: ' + JSON.stringify(eH));
-        }
       }
     } catch (exception) {
       LogUtil.warn(TAG, 'winbtn: setWindowTitleButtonVisible failed: ' + JSON.stringify(exception));
