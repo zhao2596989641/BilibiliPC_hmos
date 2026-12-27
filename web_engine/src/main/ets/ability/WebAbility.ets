@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 import LogUtil from '../utils/LogUtil';
+import fs from '@ohos.file.fs';
 import window from '@ohos.window';
 import Want from '@ohos.app.ability.Want';
 import AbilityConstant from '@ohos.app.ability.AbilityConstant';
@@ -704,14 +705,20 @@ export class WebAbility extends WebBaseAbility {
   onBackPressed(): boolean {
     LogUtil.info(TAG, '[back] WebAbility.onBackPressed xcomponentId=' + this.xcomponentId);
     try {
-      // r50: 不用 OnBackToLastPage（CPF OhosToplevelWindow::OnBackToLastPage → delegate 的 IDC_BACK 在
-      // Electron 里不处理 → 返回 false → 直接 Minimize() 回桌面）；改发 kSecondInstance --bpc-back，
-      // 由 Electron 主进程 app.js 对当前聚焦窗口做 webContents 历史后退（canGoBack 才退）。
-      this.nativeContext.ExecuteCommand(CommandType.kSecondInstance, {
-        user_data: JSON.stringify({ argv: ['electron', '--bpc-back'], workingDirectory: '' })
-      });
+      // r51: 写 .bpc-back-req 标记文件（app.js 轮询 → 聚焦窗口 webContents 历史后退）。
+      // 不走 OnBackToLastPage（→ Minimize 回桌面）；也不走 kSecondInstance（execute_command_singleton 只 restore window）。
+      const dirs: string[] = [this.context.cacheDir, this.context.filesDir];
+      for (let i = 0; i < dirs.length; i++) {
+        try {
+          const reqPath = dirs[i] + '/.bpc-back-req';
+          const f = fs.openSync(reqPath, fs.OpenMode.CREATE | fs.OpenMode.TRUNC | fs.OpenMode.WRITE_ONLY);
+          fs.writeSync(f.fd, 'back');
+          fs.closeSync(f);
+        } catch (eW) {
+        }
+      }
     } catch (eBack) {
-      LogUtil.warn(TAG, '[back] send --bpc-back failed: ' + JSON.stringify(eBack));
+      LogUtil.warn(TAG, '[back] write .bpc-back-req failed: ' + JSON.stringify(eBack));
     }
     return true;
   }

@@ -5,7 +5,7 @@
 
 ⚠️ **非官方项目**，与哔哩哔哩官方无关。客户端本体版权归上海宽娱数码科技有限公司所有；许可与第三方声明见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
 
-> 📌 **当前阶段（2026-12-27，r50 · 触屏适配起步，已构建 1.21.2.3110 · release 构建）**：**版本 1.21.2.3110 / versionCode 102103110**；r50 **系统返回=返回上一级**（--bpc-back → webContents 历史后退；不再走 OnBackToLastPage→Minimize）；signed HAP **309,034,153 B**（sha256 `b7c9215e…`）、unsigned **307,403,548 B**（`b48dbbdf…`），在 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3110-{signed,unsigned}.hap`；asar `dffc213e…` / 79,208,418 B / 39 补丁；详见 [docs/STATUS.md](docs/STATUS.md)、[docs/sessions/2026-12-27-r50-back-tolastpage-fix.md](docs/sessions/2026-12-27-r50-back-tolastpage-fix.md)。
+> 📌 **当前阶段（2026-12-27，r51 · 触屏适配起步，已构建 1.21.2.3111 · release 构建）**：**版本 1.21.2.3111 / versionCode 102103111**；r51 **系统返回改文件桥**（`.bpc-back-req` → app.js 轮询 → webContents 历史后退）；signed HAP **309,032,728 B**（sha256 `3cdac738…`）、unsigned **307,404,971 B**（`0c265e41…`），在 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3111-{signed,unsigned}.hap`；asar `2892047b…` / 79,209,397 B / 40 补丁；**交接文档 [docs/HANDOVER-2026-12-27.md](docs/HANDOVER-2026-12-27.md)**；详见 [docs/STATUS.md](docs/STATUS.md)、[docs/sessions/2026-12-27-r51-back-file-bridge.md](docs/sessions/2026-12-27-r51-back-file-bridge.md)。
 > 旧项目保留在同级 [`../bilibili-electron-HarmonyOS`](../bilibili-electron-HarmonyOS)（已独立为旧仓库根），只作参考与回退，不再在新项目里继续缝补。
 
 ---
@@ -26,11 +26,11 @@
 | 应用显示名 | `哔哩哔哩` |
 | 设备类型 | **`2in1` + `tablet`**（2026-12-27 r45 由「仅 2in1」改为 2in1 + tablet；四个 module.json5 同步） |
 | SDK（沿用旧工程） | compile 26.0.1 / target 26.0.0 / compatible 6.0.0(20) |
-| 版本 | **`1.21.2.3110`** / versionCode `102103110`（… → r48 3108 → r49 3109 → r50 3110；规则见 D-016） |
+| 版本 | **`1.21.2.3111`** / versionCode `102103111`（… → r50 3110 → r51 3111；规则见 D-016） |
 | 签名 | 主人已在 DevEco 自动签名；r38 起 signingConfigs 不入库（本地 `build-profile.signing.json5` + `python3 scripts/build-signed.py`，见 PLAYBOOK §五） |
 | 目标内核 | CPF Electron **v40**（`v40.1.0-openharmony` / 发布包 `v40.0.1`） |
 | 回退内核候选 | CPF Electron **v37**（`v37.2.0-openharmony`，官方 README 标注维护中） |
-| 应用层 | `msojocs/bilibili-linux` **v1.21.2-1** `app.asar`（原包 79,069,690 B / sha256 `33e69726…`）+ **37 个**本地补丁（`f6192e9f…` / 79,206,817 B，截至 r50；见 manifest 与 STATUS 当前构建行） |
+| 应用层 | `msojocs/bilibili-linux` **v1.21.2-1** `app.asar`（原包 79,069,690 B / sha256 `33e69726…`）+ **37 个**本地补丁（`f6192e9f…` / 79,206,817 B，截至 r51；见 manifest 与 STATUS 当前构建行） |
 | 旧仓库 | `../bilibili-electron-HarmonyOS`（根迁移提交 `c3b0b5a`） |
 
 > 真机安装/启动由主人执行（DSH 沙箱内 hdc 不可用）；命令见 [docs/STATUS.md](docs/STATUS.md) §四。

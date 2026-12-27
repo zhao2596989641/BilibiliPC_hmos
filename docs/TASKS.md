@@ -212,3 +212,6 @@
 - [x] **r50 系统返回=返回上一级**：OnBackToLastPage→Minimize 根因（Chromium ohos_toplevel_window.cc）；改 --bpc-back → app.js webContents 历史后退；asar dffc213e…/79,208,418 B/39 补丁；版本 1.21.2.3110/102103110 release 构建 54.7s；signed 309,034,153 B（`b7c9215e…`）/unsigned 307,403,548 B（`b48dbbdf…`）→ Download
 - [ ] 待：主人平板验 r50 返回（设置/动态/首页 → 回上一页）；首页根返回行为（现=聚焦主窗）待定
 - 说明：平板全屏抽搐 r47 已确认修好（主人 20:58）
+- [x] **r51 系统返回文件桥**：r50 kSecondInstance 无效（execute_command_singleton 只 restore window）；改写 .bpc-back-req → app.js 80ms 轮询 → webContents navigationHistory.goBack；asar 2892047b…/79,209,397 B/40 补丁；1.21.2.3111/102103111 release 44.0s；signed 309,032,728 B（`3cdac738…`）/unsigned 307,404,971 B（`0c265e41…`）→ Download
+- [ ] 待：主人平板验 r51 返回；OK 后上传发行版 v1.21.2.3111（latest）
+- [x] 交接文档 → `docs/HANDOVER-2026-12-27.md`（r51 时点）

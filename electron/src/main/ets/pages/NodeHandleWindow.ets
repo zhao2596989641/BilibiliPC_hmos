@@ -34,6 +34,8 @@ import { uiObserver } from '@kit.ArkUI';
 import { NativeContext } from 'web_engine/src/main/ets/interface/CommonInterface';
 import JsBindingUtils from 'web_engine/src/main/ets/utils/JsBindingUtils';
 import { CommandType, ContextType } from 'web_engine/src/main/ets/common/Constants';
+import fs from '@ohos.file.fs';
+import { common } from '@kit.AbilityKit';
 
 
 interface IStyleData {
@@ -115,16 +117,23 @@ struct NodeHandleWindow {
   }
 
   onBackPress(): boolean {
-    // fix(back-key v2, 2026-12-27 / r50): 系统返回 → 交给 Electron 做网页历史后退（webContents.goBack）。
-    // 不再调 nativeContext.OnBackToLastPage：CPF 的 OhosToplevelWindow::OnBackToLastPage() 走
-    // delegate()->OnBackToLastPage() → widget ExecuteCommand(IDC_BACK)，Electron 不处理 → 返回 false →
-    // 直接 Minimize()（回桌面）。改走 kSecondInstance 自定义参数 --bpc-back，主进程 app.js 拦截 → 当前
-    // 聚焦窗口 webContents 历史后退（canGoBack 才退）。
+    // fix(back-key v3, 2026-12-27 / r51): 系统返回 → 写「返回请求」标记文件给 Electron 主进程（app.js 每 80ms 轮询），
+    // 由主进程对聚焦窗口做 webContents 历史后退（canGoBack 才退）。
+    // 不用 nativeContext.OnBackToLastPage（CPF OhosToplevelWindow::OnBackToLastPage → IDC_BACK 未处理 → Minimize 回桌面）；
+    // 也不用 kSecondInstance（CPF execute_command_singleton 只 restore window，不会给 app.js 传 argv/second-instance）。
     try {
-      this.nativeContext.ExecuteCommand(CommandType.kSecondInstance, {
-        user_data: JSON.stringify({ argv: ['electron', '--bpc-back'], workingDirectory: '' })
-      });
-    } catch (eBack) {
+      const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      const dirs: string[] = [ctx.cacheDir, ctx.filesDir];
+      for (let i = 0; i < dirs.length; i++) {
+        try {
+          const reqPath = dirs[i] + '/.bpc-back-req';
+          const f = fs.openSync(reqPath, fs.OpenMode.CREATE | fs.OpenMode.TRUNC | fs.OpenMode.WRITE_ONLY);
+          fs.writeSync(f.fd, 'back');
+          fs.closeSync(f);
+        } catch (eW) {
+        }
+      }
+    } catch (eB) {
     }
     return true;
   }

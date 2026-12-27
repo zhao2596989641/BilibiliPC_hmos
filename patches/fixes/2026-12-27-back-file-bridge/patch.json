@@ -1,0 +1,6 @@
+{
+  "inner": "main/app.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(back-key v3, 2026-12-27 / r51): app.js 加入 80ms 轮询 /data/storage/el2/base/{cache,files}/.bpc-back-req 标记文件 → 存在则删除并对聚焦窗口 webContents 做 navigationHistory.canGoBack→goBack（ArkTS onBackPress/onBackPressed 写该文件）。kSecondInstance 在 CPF execute_command_singleton 里只 restore window，拿不到 second-instance/argv，故弃用"
+}

@@ -1,0 +1,1 @@
+(F["app"]["on"]("second-instance", (__bpcEv, __bpcArgv) => {

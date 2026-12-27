@@ -25,6 +25,6 @@
 3. 涉及方案/边界的改动先看 [DECISIONS.md](DECISIONS.md) 与 [ARCHITECTURE.md](ARCHITECTURE.md)；
 4. 动手前后更新 STATUS / TASKS / LOGBOOK，并在 `sessions/` 留一轮记录。
 
-## 当前状态（2026-12-27，r50 · 触屏适配起步，已构建 1.21.2.3110 · release 构建）
+## 当前状态（2026-12-27，r51 · 触屏适配起步，已构建 1.21.2.3111 · release 构建）
 
-当前构建 **r50**：1.21.2.3110 / 102103110（release）；**系统返回=返回上一级**（--bpc-back → webContents 历史后退；不再走 OnBackToLastPage→Minimize）；signed HAP 309,034,153 B（`b7c9215e…`）、unsigned 307,403,548 B（`b48dbbdf…`），在 `Download/com.lyldeer.dshdesktop/Bilibili-PC/`；asar `dffc213e…` / 79,208,418 B / 39 补丁。当前真相以 [STATUS.md](STATUS.md) 为准；逐轮记录见 [sessions/](sessions/)（最新 `2026-12-27-r50-back-tolastpage-fix.md`）。
+当前构建 **r51**：1.21.2.3111 / 102103111（release）；系统返回改**文件桥**（.bpc-back-req → app.js 轮询 → webContents 历史后退）；signed HAP 309,032,728 B（`3cdac738…`）、unsigned 307,404,971 B（`0c265e41…`）；asar `2892047b…` / 79,209,397 B / 40 补丁。**交接文档见 [HANDOVER-2026-12-27.md](HANDOVER-2026-12-27.md)**；当前真相以 [STATUS.md](STATUS.md) 为准。
