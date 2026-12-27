@@ -25,6 +25,6 @@
 3. 涉及方案/边界的改动先看 [DECISIONS.md](DECISIONS.md) 与 [ARCHITECTURE.md](ARCHITECTURE.md)；
 4. 动手前后更新 STATUS / TASKS / LOGBOOK，并在 `sessions/` 留一轮记录。
 
-## 当前状态（2026-12-27，r49 · 维护期+触屏适配起步，已构建 1.21.2.3109 · release 构建）
+## 当前状态（2026-12-27，r50 · 触屏适配起步，已构建 1.21.2.3110 · release 构建）
 
-Phase 0–4 与 r30–r48 已完成；r39 终审后由开发期转入维护期；r49 起开始**触屏适配**（规划 `TOUCH_ADAPTATION_PLAN.md`）。当前构建 **r49**：1.21.2.3109 / 102103109（release）；P0 调研 + 系统返回兜底 `onBackPressed`；signed HAP 309,035,161 B（`5d216049…`）、unsigned 307,402,540 B（`d1c60499…`），在 `Download/com.lyldeer.dshdesktop/Bilibili-PC/`；asar 不变（25a25448… / 38 补丁）。当前真相以 [STATUS.md](STATUS.md) 为准；逐轮记录见 [sessions/](sessions/)（最新 `2026-12-27-r49-touch-p0-back.md`）。
+当前构建 **r50**：1.21.2.3110 / 102103110（release）；**系统返回=返回上一级**（--bpc-back → webContents 历史后退；不再走 OnBackToLastPage→Minimize）；signed HAP 309,034,153 B（`b7c9215e…`）、unsigned 307,403,548 B（`b48dbbdf…`），在 `Download/com.lyldeer.dshdesktop/Bilibili-PC/`；asar `dffc213e…` / 79,208,418 B / 39 补丁。当前真相以 [STATUS.md](STATUS.md) 为准；逐轮记录见 [sessions/](sessions/)（最新 `2026-12-27-r50-back-tolastpage-fix.md`）。

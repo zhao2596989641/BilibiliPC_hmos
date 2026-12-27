@@ -1,0 +1,6 @@
+{
+  "inner": "main/app.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(back-key v2, 2026-12-27 / r50): second-instance 事件接收 argv，含 --bpc-back 时对聚焦窗口 webContents 做导航历史后退（canGoBack 才 goBack）——配合 ArkTS onBackPress/onBackPressed 改发 kSecondInstance --bpc-back，绕开 CPF OnBackToLastPage→IDC_BACK 未处理→Minimize 回桌面"
+}

@@ -209,3 +209,6 @@
 - [ ] P4 扩展：横滑 seek / 长按倍速 / 触屏 UI（hover-only 按钮、进度条拖动等）
 - [x] **r49（触屏适配起步）**：P0 调研 + `WebAbility.onBackPressed()` 兜底（OnBackToLastPage+return true）；版本 1.21.2.3109/102103109；release 构建 3m20.9s；signed 309,035,161 B（`5d216049…`）/unsigned 307,402,540 B（`d1c60499…`）→ Download/Bilibili-PC；未上传
 - [ ] 待：主人平板验「系统返回 = 返回上一级（非退出）」，hilog 看 `[back] WebAbility.onBackPressed`
+- [x] **r50 系统返回=返回上一级**：OnBackToLastPage→Minimize 根因（Chromium ohos_toplevel_window.cc）；改 --bpc-back → app.js webContents 历史后退；asar dffc213e…/79,208,418 B/39 补丁；版本 1.21.2.3110/102103110 release 构建 54.7s；signed 309,034,153 B（`b7c9215e…`）/unsigned 307,403,548 B（`b48dbbdf…`）→ Download
+- [ ] 待：主人平板验 r50 返回（设置/动态/首页 → 回上一页）；首页根返回行为（现=聚焦主窗）待定
+- 说明：平板全屏抽搐 r47 已确认修好（主人 20:58）

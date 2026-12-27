@@ -704,9 +704,14 @@ export class WebAbility extends WebBaseAbility {
   onBackPressed(): boolean {
     LogUtil.info(TAG, '[back] WebAbility.onBackPressed xcomponentId=' + this.xcomponentId);
     try {
-      this.nativeContext.OnBackToLastPage(this.xcomponentId);
+      // r50: 不用 OnBackToLastPage（CPF OhosToplevelWindow::OnBackToLastPage → delegate 的 IDC_BACK 在
+      // Electron 里不处理 → 返回 false → 直接 Minimize() 回桌面）；改发 kSecondInstance --bpc-back，
+      // 由 Electron 主进程 app.js 对当前聚焦窗口做 webContents 历史后退（canGoBack 才退）。
+      this.nativeContext.ExecuteCommand(CommandType.kSecondInstance, {
+        user_data: JSON.stringify({ argv: ['electron', '--bpc-back'], workingDirectory: '' })
+      });
     } catch (eBack) {
-      LogUtil.warn(TAG, '[back] OnBackToLastPage failed: ' + JSON.stringify(eBack));
+      LogUtil.warn(TAG, '[back] send --bpc-back failed: ' + JSON.stringify(eBack));
     }
     return true;
   }

@@ -33,7 +33,7 @@ import { KeyCode } from '@kit.InputKit';
 import { uiObserver } from '@kit.ArkUI';
 import { NativeContext } from 'web_engine/src/main/ets/interface/CommonInterface';
 import JsBindingUtils from 'web_engine/src/main/ets/utils/JsBindingUtils';
-import { ContextType } from 'web_engine/src/main/ets/common/Constants';
+import { CommandType, ContextType } from 'web_engine/src/main/ets/common/Constants';
 
 
 interface IStyleData {
@@ -115,7 +115,17 @@ struct NodeHandleWindow {
   }
 
   onBackPress(): boolean {
-    this.nativeContext.OnBackToLastPage(this.xComponentId);
+    // fix(back-key v2, 2026-12-27 / r50): 系统返回 → 交给 Electron 做网页历史后退（webContents.goBack）。
+    // 不再调 nativeContext.OnBackToLastPage：CPF 的 OhosToplevelWindow::OnBackToLastPage() 走
+    // delegate()->OnBackToLastPage() → widget ExecuteCommand(IDC_BACK)，Electron 不处理 → 返回 false →
+    // 直接 Minimize()（回桌面）。改走 kSecondInstance 自定义参数 --bpc-back，主进程 app.js 拦截 → 当前
+    // 聚焦窗口 webContents 历史后退（canGoBack 才退）。
+    try {
+      this.nativeContext.ExecuteCommand(CommandType.kSecondInstance, {
+        user_data: JSON.stringify({ argv: ['electron', '--bpc-back'], workingDirectory: '' })
+      });
+    } catch (eBack) {
+    }
     return true;
   }
 
