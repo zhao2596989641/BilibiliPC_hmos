@@ -11,7 +11,7 @@
 - [x] **版本号**：2026-12-21 定 `0.0.1` / `1000000`（Phase 0 占位）→ 2026-12-26 r40 按旧项目规则定 `1.21.2.3101` / `102103101`（上游前三段 1.21.2 + 自编译段 3101；见 DECISIONS D-016）→ **2026-12-27 r42 升 `1.21.2.3102` / `102103102`**（维护期 bugfix 小版本 +1，含 r41 min-close fix）
 - [x] **应用分身**：保留 `multiAppMode: appClone / maxCount 5`
 - [x] **签名**：由主人在 DevEco 中使用自动签名（新包名需新签名材料）
-- [x] **许可证**：上游 msojocs/bilibili-linux 为 MIT（Copyright (c) 2022 msojocs）；**2026-12-27 更正**：旧壳工程壳源自 5-Super-Rookie-5/bilibili-electron-HarmonyOS（MIT，Copyright (c) 2025 5superrookie5），新壳部分特性移植自旧壳 → README §六 鸣谢 + NOTICE + LICENSES/5superrookie5-…MIT（D-018）；仓库自有内容 2026-12-27 起为 MITNC-1.0（D-017）
+- [x] **许可证**：上游 msojocs/bilibili-linux 为 MIT（Copyright (c) 2022 msojocs）；**2026-12-27 更正**：旧壳工程壳源自 5-Super-Rookie-5/bilibili-electron-HarmonyOS（MIT，Copyright (c) 2025 5superrookie5），仅旧壳工程壳框架源自该仓库（旧壳鸿蒙特性为本项目作者开发）→ README §六 鸣谢 + NOTICE + LICENSES/5superrookie5-…MIT（D-018、D-020）；仓库自有内容 2026-12-27 起为 MITNC-1.0（D-017）
 - [x] **新 git 远端**：已添加 gitcode remote 并推送 `main`（`git@gitcode.com:zhao2596989641/BilibiliPC_hmos.git`）
 
 ## 二、已完成（2026-12-21）

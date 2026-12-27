@@ -29,3 +29,8 @@
 
 - `docs/sessions/2026-12-21-project-init.md`、`DECISIONS.md` D-009/D-011、`LOGBOOK` 早期行里的「不涉及 5-Super-Rookie-5」为**历史记录**，不改写；以 D-018 + STATUS 更正 + README 鸣谢为准。
 - 未改 `LICENSE`（仍 MITNC-1.0 自有内容；上游/第三方各自原许可 + LICENSES 文本）。
+
+## 附注（2026-12-27 17:3x 更正，DECISIONS D-020）
+
+上文「移植旧壳」的功能清单（`ContinuationShareAdapter`/`ShareMetaService`/`QuickBarTasks`/托盘/图标/preload 片段）是**本项目作者（zhao2596989641）在旧壳时期自己开发的**，不是 5-Super-Rookie-5 原作者的内容；super 只提供了早期工程壳框架。README §六 鸣谢段已按主人原文改为「新项目中部分鸿蒙特性壳层代码/资源参考自旧壳」（去掉具体特性清单）；NOTICE/STATUS/TASKS/UPSTREAM/ARCHITECTURE 同步更正。上文的「移植项」仅用于说明代码来源链路，不代表原作者著作。
+

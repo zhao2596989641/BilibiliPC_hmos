@@ -42,7 +42,7 @@
 2. **不照搬旧壳 430 处 `fix/feat` 补丁**：按“业务必需 / 平台适配 / 历史绕过（丢弃）”分类后，只在新壳上重写必需功能。
 3. **app.asar 尽量少 patch**：优先外移到 preload / 壳；必须 patch 的走补丁工具 + 断言验证。
 4. **so 管控**：锁定版本 + manifest（来源/大小/sha256）；默认用 CPF 预编译 so，需要改内核时才从 CPF 源码构建；**so 不进 Git LFS**（旧仓配额已 1.6/2.0 GiB）。
-5. **许可与上游**：仓库自有内容按根 `LICENSE` 的 **MIT + NO CLAUDE License（MITNC-1.0，SPDX `LicenseRef-MITNC-1.0`）** 授权（2026-12-27 由 MIT 改；对 Anthropic, PBC 及其关联方/代表/相关自动化系统不授予任何权利）；上游 `msojocs/bilibili-linux`（MIT）、`5-Super-Rookie-5/bilibili-electron-HarmonyOS`（MIT，旧壳工程壳来源；部分壳层功能移植自旧壳）与 CPF/Electron/Chromium 等第三方仍保留各自原许可，MIT 文本见 `LICENSES/`（msojocs、5superrookie5 两份）、`NOTICE.md`；应用层一切以 `msojocs/bilibili-linux` 为上游，壳层以 CPF 官方 v40 为基线 + 旧壳/新写特性，详见 README §六 鸣谢（2026-12-27 更正：此前「不涉及 5-Super-Rookie-5」表述有误）。
+5. **许可与上游**：仓库自有内容按根 `LICENSE` 的 **MIT + NO CLAUDE License（MITNC-1.0，SPDX `LicenseRef-MITNC-1.0`）** 授权（2026-12-27 由 MIT 改；对 Anthropic, PBC 及其关联方/代表/相关自动化系统不授予任何权利）；上游 `msojocs/bilibili-linux`（MIT）、`5-Super-Rookie-5/bilibili-electron-HarmonyOS`（MIT，旧壳工程壳来源——仅工程壳；鸿蒙特性功能为本项目作者开发）与 CPF/Electron/Chromium 等第三方仍保留各自原许可，MIT 文本见 `LICENSES/`（msojocs、5superrookie5 两份）、`NOTICE.md`；应用层一切以 `msojocs/bilibili-linux` 为上游，壳层以 CPF 官方 v40 为基线 + 旧壳/新写特性，详见 README §六 鸣谢（2026-12-27 更正：此前「不涉及 5-Super-Rookie-5」表述有误）。
 6. **签名**：由主人在 DevEco 中用自动签名完成（新包名需新签名，旧证书不通用）。
 7. **平台限制显式处理**：OHOS `window.hide()/minimize()` 不通知 Chromium、`--disable-renderer-backgrounding` 不支持；后台/前台状态在壳与主进程里显式同步，不靠 preload guard 兜底。
 
@@ -78,7 +78,7 @@
   ```
   验证后如异常，导出 hilog 到 `codes/bilibili_PC/logs/`，并告知现象与时间点。
 
-已确认（2026-12-21）：应用显示名 `哔哩哔哩`；vendor `lyldeer`；版本 `0.0.1` / versionCode `1000000`；应用分身保留（appClone / maxCount 5）；签名用 DevEco 自动签名；（2026-12-27 更正：曾写「不涉及 5-Super-Rookie-5 项目内容」，实为旧壳工程壳源自该仓库、部分壳层功能移植自旧壳 → 已改在 README §六 鸣谢与 NOTICE 承认并附 MIT 原文）。（许可证：2026-12-21 曾与 linux 上游一致为 MIT；**2026-12-27 起仓库自有内容改为 MITNC-1.0**，见 `LICENSE`、DECISIONS D-017；上游仍为 MIT。）
+已确认（2026-12-21）：应用显示名 `哔哩哔哩`；vendor `lyldeer`；版本 `0.0.1` / versionCode `1000000`；应用分身保留（appClone / maxCount 5）；签名用 DevEco 自动签名；（2026-12-27 更正：曾写「不涉及 5-Super-Rookie-5 项目内容」，实为旧壳工程壳源自该仓库（仅工程壳；旧壳鸿蒙特性为本项目作者开发）→ 已改在 README §六 鸣谢与 NOTICE 承认并附 MIT 原文）。（许可证：2026-12-21 曾与 linux 上游一致为 MIT；**2026-12-27 起仓库自有内容改为 MITNC-1.0**，见 `LICENSE`、DECISIONS D-017；上游仍为 MIT。）
 
 ## 五、Phase 0（✅ 完成）与 Phase 1（✅ Go）
 

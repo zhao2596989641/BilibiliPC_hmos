@@ -89,7 +89,7 @@ bilibili_PC/
 本项目建立在以下开源工作之上，特此致谢：
 
 - **[msojocs/bilibili-linux](https://github.com/msojocs/bilibili-linux)**（MIT，Copyright (c) 2022 msojocs）—— 哔哩哔哩 PC 客户端 Electron 上游。本项目直接使用其 `app.asar`（v1.21.2-1）与注入层工具，在其上做薄壳与少量可重放补丁（`patches/`）。感谢 msojocs 的长期维护。
-- **[5-Super-Rookie-5/bilibili-electron-HarmonyOS](https://github.com/5-Super-Rookie-5/bilibili-electron-HarmonyOS)**（MIT，Copyright (c) 2025 5superrookie5，作者 sunshuyu）—— 早期的「哔哩哔哩 Electron 鸿蒙版」工程壳（停更于 `27dd60f`）。本项目的旧壳工程（`../bilibili-electron-HarmonyOS`）即源自它的工程壳；新项目中部分鸿蒙特性壳层代码/资源（碰一碰/分享/接续 `ContinuationShareAdapter` + `ShareMetaService`、快捷栏 `QuickBarTasks`、托盘菜单与托盘图标、preload 注入片段等）移植或参考自旧壳。感谢原作者的早期拓荒。
+- **[5-Super-Rookie-5/bilibili-electron-HarmonyOS](https://github.com/5-Super-Rookie-5/bilibili-electron-HarmonyOS)**（MIT，Copyright (c) 2025 5superrookie5，作者 sunshuyu）—— 早期的「哔哩哔哩 Electron 鸿蒙版」工程壳（停更于 `27dd60f`）。本项目的旧壳工程（`../bilibili-electron-HarmonyOS`）即源自它的工程壳；新项目中部分鸿蒙特性壳层代码/资源参考自旧壳。感谢原作者的早期拓荒。
 - **[CPF-Electron/Electron](https://gitcode.com/CPF-Electron/Electron)**、**[CPF-Chromium/chromium](https://gitcode.com/CPF-Chromium/chromium)**（MIT / BSD-3-Clause 等）—— 鸿蒙化 Electron 运行时（`libelectron.so` 等）与官方 `ohos_hap` 壳基线。
 - **[Electron](https://github.com/electron/electron)** / **[Chromium](https://www.chromium.org/)** / **[Node.js](https://nodejs.org/)**、**OpenHarmony / HarmonyOS SDK / ArkTS / DevEco Studio** —— 运行时内核与工具链。
 - **哔哩哔哩（bilibili）官方 PC 客户端** —— 本项目是非官方移植，界面与交互以官方客户端为参照。
