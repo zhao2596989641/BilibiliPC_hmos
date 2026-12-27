@@ -154,6 +154,11 @@ struct NodeHandleWindow {
       .padding({
         top: this.getStatusBarHeight(),
       })
+      // feat(pad-immersive-bg, 2026-12-27 / r57): 组件安全区方案（MCP《窗口沉浸式》方案三 /《开发应用沉浸式效果》组件安全区方案）：
+      // 默认非沉浸式布局下，UI 元素（Electron 内容）在安全区内——避让状态栏与底部导航条；本属性只把 Row 的**绘制**（背景色）扩展到
+      // 状态栏与导航条区域，不改动子组件布局。背景色=Electron 主题底色（深色 #17181A / 浅色 #FFFFFF，与 B 站 --bg1 一致），
+      // 于是状态栏区域与页面背景同色（无白线/色差不沉浸）、底部小横条区域也有延伸背景（扩展显示区域）。
+      .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
 
       if (this.showSplashOverlay && !this.splashReady && !this.splashFallbackDone) {
         Column() {
@@ -183,6 +188,8 @@ struct NodeHandleWindow {
     }
     .width('100%')
     .height('100%')
+    // 允许 Row 的 expandSafeArea 绘制超出父 Stack 安全区边界（父组件不可裁剪）
+    .clip(false)
   }
 
   getStatusBarHeight(): number {

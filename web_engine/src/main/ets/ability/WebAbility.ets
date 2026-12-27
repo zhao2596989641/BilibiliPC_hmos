@@ -401,6 +401,15 @@ export class WebAbility extends WebBaseAbility {
             LogUtil.error(TAG,
               `Failed to set the system bar to be visible. Cause code: ${err.code}, message: ${err.message}`);
           });
+          // feat(pad-immersive-bg, 2026-12-27 / r57): 默认非沉浸式布局 + 组件 expandSafeArea 背景扩展；
+          // 同时把窗口背景色设为应用主题底色（MCP 组件安全区方案：状态栏/导航区域透传窗口背景色），
+          // 深色 #17181A / 浅色 #FFFFFF 与 B 站 --bg1 一致 → 状态栏区域与页面无缝同色。
+          try {
+            data.setWindowBackgroundColor(this.startupBackgroundColor());
+            LogUtil.info(TAG, '[pad-bg] window background color=' + this.startupBackgroundColor());
+          } catch (eBg0) {
+            LogUtil.warn(TAG, '[pad-bg] setWindowBackgroundColor threw: ' + JSON.stringify(eBg0));
+          }
           let sysBarProps: window.SystemBarProperties = {
             statusBarColor: '#0000FF00',
             navigationBarColor: '#0000FF00',

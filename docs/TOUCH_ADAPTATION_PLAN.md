@@ -1,4 +1,4 @@
-> **实施进度（23:5x 更新）**：r56（1.21.2.3116）修 r55 平板实测 3 项：平板普通态改回**非沉浸式布局**（`setWindowLayoutFullScreen(false)`，系统自动避让顶部状态栏与底部小横条；全屏视频临时 true、退出全屏 `restorePadNonImmersive` 还原；2in1 不动）——不再用 CSS/`--bpc-bottom-avoid` 位移；preload 手势 v3：竖滑锁轴（>12px 主轴）后捕获阶段拦 touchmove（Hammer 看不到后续移动），上下滑同时左右滑不再带动进度条；横滑拖进度/双指倍速保留。r55 已验通过项：按输入源（pointerType）严格分流、单击延迟 320ms 判双击、全屏返回先退全屏、全屏 HUD。待做：触屏 UI hover-only 控件/进度条 touch 拖动、长按倍速、点击后光标 hover 等按实测再排；详见 `docs/sessions/2026-12-27-r56-pad-safearea-touchmove.md`。
+> **实施进度（00:0x 更新）**：r57（1.21.2.3117）按 MCP《窗口沉浸式》组件安全区方案补背景沉浸：非沉浸式布局（内容避让状态栏/小横条）保持不变，Row 加 `expandSafeArea([SYSTEM],[TOP,BOTTOM])` 让背景延伸到状态栏与底部导航条区域（与 B 站 --bg1 同色），`setWindowBackgroundColor` 兜底。r56 已修：竖滑锁轴后拦 touchmove（同时左右滑不带动进度条）、非沉浸式整窗避让、全屏返回退全屏、全屏 HUD；r55 已验：按输入源严格分流、单击延迟 320ms 判双击。待做：触屏 UI hover-only 控件/进度条 touch 拖动、长按倍速、点击后光标 hover 等按实测再排；详见 `docs/sessions/2026-12-28-r57-pad-bg-immersive.md`。
 
 # 触屏适配规划（r49+）· 视频页触摸手势 + 触屏 UI
 

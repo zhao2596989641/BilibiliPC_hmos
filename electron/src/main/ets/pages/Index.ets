@@ -21,6 +21,8 @@ let storage = LocalStorage.getShared();
 struct Index {
   @LocalStorageLink('xcomponentId') xComponentId: string = '';
   @LocalStorageProp('statusBarHeight') statusBarHeight: number = 0;
+  // feat(pad-immersive-bg, 2026-12-27 / r57): 主题底色（WebAbility startupBackgroundColor 写入，深色 #17181A / 浅色 #FFFFFF）
+  @LocalStorageProp('initialBackgroundColor') initialBackgroundColor: string = '#FFFFFF';
   // feat(touch-gestures v1, 2026-12-27 / r54): 系统媒体音量（隐藏系统音量条，网页 HUD 反馈）。
   @StorageProp('bpcTouchVolLevel') touchVolLevel: number = 50;
   @StorageProp('bpcTouchVolReady') touchVolReady: boolean = false;
@@ -64,11 +66,14 @@ struct Index {
           }
         }
       })
+      .backgroundColor(this.initialBackgroundColor)
       .width('100%')
       .height('100%')
       .padding({
         top: this.getStatusBarHeight(),
       })
+      // feat(pad-immersive-bg, 2026-12-27 / r57): 背景绘制扩展到状态栏/底部导航条区域（组件安全区方案），子组件仍在安全区内
+      .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
       if (this.touchVolReady) {
         AVVolumePanel({
           volumeLevel: this.touchVolLevel,
@@ -81,6 +86,7 @@ struct Index {
     }
     .width('100%')
     .height('100%')
+    .clip(false)
   }
   getStatusBarHeight(): number {
     return this.getUIContext().px2vp(this.statusBarHeight);
