@@ -1,4 +1,4 @@
-> **实施进度（23:3x 更新）**：r55（1.21.2.3115）按 r54 平板实测修正并**放弃「按设备类型启用 B 站 onlyTouchMode」**（主人：平板可接键鼠、电脑能触屏，不能一刀切；用输入源严格区分）。现方案：**按事件 `pointerType`（touch/pen vs mouse）逐事件分流**——core.js 补丁让 Hammer 仅 `TouchInput` + 桌面 click/dblclick 永远并存（忽略 `firesTouchEvents`），preload 仅 touch/pen 手势（单击延迟 320ms 判双击、竖滑亮度/系统音量 + HUD 挂 `fullscreenElement`、横滑/双指仍走 Hammer、触摸兼容鼠标事件拦截），鼠标/键盘走完整桌面逻辑；全屏返回先 `exitFullscreen`；非全屏控制条用 `TYPE_NAVIGATION_INDICATOR` 避让小横条；平板状态栏恢复显示。**easy_go `mouse2TouchEventMode` 不再采用**（会把鼠标当触摸，与「严格区分」冲突）。待做：触屏 UI hover-only 控件/进度条 touch 拖动、长按倍速等（按实测再排）、点击后光标停留 hover 待办；详见 `docs/sessions/2026-12-27-r55-touch-input-v2.md`。
+> **实施进度（23:5x 更新）**：r56（1.21.2.3116）修 r55 平板实测 3 项：平板普通态改回**非沉浸式布局**（`setWindowLayoutFullScreen(false)`，系统自动避让顶部状态栏与底部小横条；全屏视频临时 true、退出全屏 `restorePadNonImmersive` 还原；2in1 不动）——不再用 CSS/`--bpc-bottom-avoid` 位移；preload 手势 v3：竖滑锁轴（>12px 主轴）后捕获阶段拦 touchmove（Hammer 看不到后续移动），上下滑同时左右滑不再带动进度条；横滑拖进度/双指倍速保留。r55 已验通过项：按输入源（pointerType）严格分流、单击延迟 320ms 判双击、全屏返回先退全屏、全屏 HUD。待做：触屏 UI hover-only 控件/进度条 touch 拖动、长按倍速、点击后光标 hover 等按实测再排；详见 `docs/sessions/2026-12-27-r56-pad-safearea-touchmove.md`。
 
 # 触屏适配规划（r49+）· 视频页触摸手势 + 触屏 UI
 

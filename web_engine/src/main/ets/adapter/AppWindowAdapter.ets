@@ -362,12 +362,68 @@ export class AppWindowAdapter extends BaseAdapter {
     // 改为 ENTER_IMMERSIVE：全屏时鼠标悬停热区显示标题栏和 Dock 栏（旧壳 setFullScreen 同款）。
     // 官方 window-faqs：FULL_SCREEN 自由窗口铺满屏幕默认无标题栏/dock，可用 maximize() 与
     // setTitleAndDockHoverShown() 配置 hover 热区是否显示；两者都调时以最后调用为准。
+    // fix(pad-layout v1, 2026-12-27 / r56): 平板普通态平时是非沉浸式布局（系统自动避让状态栏/导航条）；
+    // 进视频全屏时临时允许内容铺满整屏（沉浸式最大化由 WMS 隐藏系统栏）。退出全屏由 restorePadNonImmersive 还原。
+    if (this.ctxAdapter.isPadNormalModel()) {
+      try {
+        windowClass.setWindowLayoutFullScreen(true).then(() => {
+          LogUtil.info(TAG, '[pad-layout] fullscreen enter: layoutFullScreen=true id=' + id);
+        }).catch((err: BusinessError) => {
+          LogUtil.warn(TAG, '[pad-layout] fullscreen enter layoutFullScreen=true failed id=' + id + ': ' +
+            JSON.stringify(err));
+        });
+      } catch (eFl) {
+        LogUtil.warn(TAG, '[pad-layout] fullscreen enter layoutFullScreen threw id=' + id + ': ' + JSON.stringify(eFl));
+      }
+    }
+
     windowClass.maximize(window.MaximizePresentation.ENTER_IMMERSIVE)
       .then(() => {
         LogUtil.info(TAG, 'Succeeded in maximizing the window (immersive, hover shows title/dock).');
       }).catch((err: BusinessError) => {
         LogUtil.error(TAG, 'Failed to maximize the window. Cause:' + JSON.stringify(err));
       });
+  }
+
+  // fix(pad-layout v1, 2026-12-27 / r56): 平板普通态（非沉浸式布局）与视频全屏（沉浸式铺满整屏）切换。
+  // WebAbility 平板初始化把 layoutFullScreen 设为 false → 系统自动避让状态栏/导航条（上方状态栏 / 下方小横条都不压内容，
+  // Electron 窗口内容与 BrowserView surface 随之缩进安全区）。进入视频全屏时 setFullscreen 设 true 铺满；退出全屏
+  // （Electron 走 unMaximize / restore / setBounds recover / maximize）后由本方法还原 false + 状态栏/导航条可见。
+  private restorePadNonImmersive(id: number): void {
+    if (!this.ctxAdapter.isPadNormalModel()) {
+      return;
+    }
+    const windowClass = this.getWindow(id);
+    if (!windowClass) {
+      return;
+    }
+    try {
+      windowClass.setWindowLayoutFullScreen(false).then(() => {
+        LogUtil.info(TAG, '[pad-layout] non-immersive restored id=' + id);
+      }).catch((err: BusinessError) => {
+        LogUtil.warn(TAG, '[pad-layout] restore layoutFullScreen=false failed id=' + id + ': ' + JSON.stringify(err));
+      });
+    } catch (eL) {
+      LogUtil.warn(TAG, '[pad-layout] restore layoutFullScreen threw id=' + id + ': ' + JSON.stringify(eL));
+    }
+    try {
+      windowClass.setSpecificSystemBarEnabled('status', true).then(() => {
+        LogUtil.info(TAG, '[pad-layout] status bar visible id=' + id);
+      }).catch((err: BusinessError) => {
+        LogUtil.warn(TAG, '[pad-layout] status bar visible failed id=' + id + ': ' + JSON.stringify(err));
+      });
+    } catch (eS) {
+      LogUtil.warn(TAG, '[pad-layout] status bar visible threw id=' + id + ': ' + JSON.stringify(eS));
+    }
+    try {
+      windowClass.setSpecificSystemBarEnabled('navigationIndicator', true).then(() => {
+        LogUtil.info(TAG, '[pad-layout] nav indicator visible id=' + id);
+      }).catch((err: BusinessError) => {
+        LogUtil.warn(TAG, '[pad-layout] nav indicator visible failed id=' + id + ': ' + JSON.stringify(err));
+      });
+    } catch (eN) {
+      LogUtil.warn(TAG, '[pad-layout] nav indicator visible threw id=' + id + ': ' + JSON.stringify(eN));
+    }
   }
 
   @LogMethod
@@ -405,6 +461,7 @@ export class AppWindowAdapter extends BaseAdapter {
           LogUtil.info(TAG, 'setBounds in FULL_SCREEN: smaller rect -> recover first, id=' + id +
             ' target=' + bounds.width + 'x' + bounds.height + ' cur=' + curW + 'x' + curH);
           windowClass.recover().then(() => {
+            this.restorePadNonImmersive(id);
             try {
               setTimeout(() => {
                 try {
@@ -535,6 +592,8 @@ export class AppWindowAdapter extends BaseAdapter {
     try {
       windowClass.maximize(window.MaximizePresentation.EXIT_IMMERSIVE).then(() => {
         LogUtil.info(TAG, 'Succeeded in maximizing the window.');
+        // fix(pad-layout v1, 2026-12-27 / r56): 平板普通态非沉浸式布局（系统避让状态栏/导航条）；最大化(非全屏)后还原该状态
+        this.restorePadNonImmersive(id);
       }).catch((err: BusinessError) => {
         LogUtil.error(TAG, 'Failed to maximize the window. Cause:' + JSON.stringify(err));
       });
@@ -565,6 +624,7 @@ export class AppWindowAdapter extends BaseAdapter {
     try {
       win.recover().then(() => {
         LogUtil.info(TAG, 'Succeeded in setting the system bar to be invisible.');
+        this.restorePadNonImmersive(id);
         try {
           setTimeout(() => {
             try {
@@ -573,6 +633,7 @@ export class AppWindowAdapter extends BaseAdapter {
                 LogUtil.warn(TAG, 'fs-exit-retry: still FULL_SCREEN after recover, id=' + id);
                 win.recover().then(() => {
                   LogUtil.info(TAG, 'fs-exit-retry-ok: id=' + id);
+                  this.restorePadNonImmersive(id);
                 }).catch((e2: BusinessError) => {
                   LogUtil.warn(TAG, 'fs-exit-retry-fail: id=' + id + ' ' + JSON.stringify(e2));
                 });
@@ -839,6 +900,7 @@ export class AppWindowAdapter extends BaseAdapter {
     }
     windowClass.restore().then(() => {
       LogUtil.info(TAG, 'Succeeded in restoring the window.');
+      this.restorePadNonImmersive(id);
     }).catch((err: BusinessError) => {
       LogUtil.error(TAG, 'Failed to restore the window. Cause: ' + JSON.stringify(err));
     });

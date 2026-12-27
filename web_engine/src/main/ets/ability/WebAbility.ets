@@ -381,13 +381,16 @@ export class WebAbility extends WebBaseAbility {
 
       if (deviceInfo.deviceType === "tablet") {
         try {
-          let isLayoutFullScreen = true;
+          // fix(pad-layout v1, 2026-12-27 / r56): 平板普通态改回「非沉浸式布局」——MCP《多窗口控制条适配/沉浸式窗口》：
+          // layoutFullScreen=false 时布局自动避让状态栏与导航条（上方状态栏、下方小横条都不再压内容；Electron 窗口内容
+          // 与 surface 随安全区缩进）。进视频全屏时 AppWindowAdapter.setFullscreen 会临时设 true 铺满，退出全屏还原 false。
+          let isLayoutFullScreen = false;
           data.setWindowLayoutFullScreen(isLayoutFullScreen)
             .then(() => {
-              LogUtil.info(TAG, 'Succeeded in setting the window layout to full-screen mode.');
+              LogUtil.info(TAG, 'Succeeded in setting the window layout to non-immersive (full-screen layout=false).');
             })
             .catch((err: BusinessError) => {
-              LogUtil.error(TAG, 'Failed to set the window layout to full-screen mode. Cause:' + JSON.stringify(err));
+              LogUtil.error(TAG, 'Failed to set the window layout to non-immersive mode. Cause:' + JSON.stringify(err));
             });
           // fix(tablet-statusbar, 2026-12-27 / r55): 主人要求平板顶部状态栏不隐藏（原 r45 起 false 隐藏导致平板无状态栏）。
           // 仅改可见性，窗口仍 layout full-screen；顶部避让由 statusBarHeight（TYPE_SYSTEM 区域）padding 完成。
