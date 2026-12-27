@@ -1,0 +1,13 @@
+              } else if (kind === 'search') {
+                stillAd = !!h.querySelector(AD_SEL_SEARCH) || !!h.querySelector(PINK_SEL);
+                // fix(search-ad-twitch v1, 2026-12-27 / r48): 搜索页视频广告卡（BiliVideoCard）的内容是按
+                // isCardVisible（IntersectionObserver）条件渲染的：整项被 display:none 后 IO 变不可见 → Vue 把
+                // 广告标记卸载、只剩骨架屏（.bili-video-card__skeleton，不再带 hide 类）→ 5s 后 verifyDoc 看不到
+                // 广告标记就误判「已还原成正常卡」把 display 去掉 → 骨架屏闪一下 → IO 可见 → 内容回来又命中隐藏
+                // → 每 5s 抽搐一次。骨架态视为仍是广告卡，不还原（正常已渲染的卡骨架带 hide 类，不受影响）。
+                if (!stillAd) {
+                  var skel = null;
+                  try { skel = h.querySelector('.bili-video-card__skeleton'); } catch (eSk0) {}
+                  if (skel && skel.classList && !skel.classList.contains('hide')) { stillAd = true; }
+                }
+              }

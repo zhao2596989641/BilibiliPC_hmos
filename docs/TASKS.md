@@ -194,4 +194,6 @@
 - [x] **r47 修平板全屏视频抽搐（2026-12-27）**：`AppWindowAdapter.showWindow` 仅 `hiddenByElectron`（Electron hideWindow→hideAbility）时才 `showAbility()`，否则 skip；根因 hilog（`/tmp/pad-hilog.txt`）：FULL_SCREEN 下 showAbility→SceneBoard minimize→桌面图标重唤→恢复全屏→再 showAbility，24s 20 轮 2↔4；版本 1.21.2.3107/102103107 release 构建（1m7.3s）；signed 309,020,120 B（`7a8167c2…`）/unsigned 307,401,195 B（`d9a6e758…`）→ Download/Bilibili-PC
 - [ ] 待：主人平板安装 r47（1.21.2.3107）验收全屏视频抽搐 + 2in1 回归（托盘/播控/全屏）；通过后上传发行版 v1.21.2.3107
 - [ ] 搜索页固定时间抽搐（疑 adblock 5s verifyDoc 还原→再藏）：主人 gather-logs 导出失败（多目标无 -t）→ 待用 `hdc -t <target> shell hilog > /tmp/x.txt` 重抓日志（哪个设备抽抓哪个）
+- [x] **r48 修搜索页广告卡 5s 抽搐（2026-12-27）**：adblock `verifyDoc`（search）把骨架态 `.bili-video-card__skeleton:not(.hide)` 视为仍是广告卡不还原（隐藏→IO 卸载内容→只剩骨架→5s 还原→闪现→再藏）；新 asar 补丁 `patches/fixes/2026-12-27-search-ad-skeleton`；asar 25a25448…/79,207,798 B/38 补丁；版本 1.21.2.3108/102103108 release 构建 48.7s；signed 309,027,332 B（`ab843128…`）/unsigned 307,402,176 B（`2120e58e…`）→ Download/Bilibili-PC
+- [ ] 待：主人本机装 r48 验搜索页（空格子消失、不再 5s 抽）+ 平板装 r48 验 r47 全屏修复；通过后上传发行版 v1.21.2.3108
 

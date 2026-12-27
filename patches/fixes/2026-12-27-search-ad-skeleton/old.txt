@@ -1,0 +1,3 @@
+              } else if (kind === 'search') {
+                stillAd = !!h.querySelector(AD_SEL_SEARCH) || !!h.querySelector(PINK_SEL);
+              }

@@ -1,0 +1,6 @@
+{
+  "inner": "main/assets/bili-preload.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(search-ad-twitch v1, 2026-12-27 / r48): 搜索页广告卡抽搐——verifyDoc 把骨架态的 BiliVideoCard 广告项（被隐藏后 IO 卸载内容只剩 .bili-video-card__skeleton 无 hide 类）当「已无广告标记」还原→5s 后又被藏；改判骨架态=仍是广告卡，不还原"
+}
