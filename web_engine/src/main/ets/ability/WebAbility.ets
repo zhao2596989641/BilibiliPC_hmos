@@ -389,12 +389,14 @@ export class WebAbility extends WebBaseAbility {
             .catch((err: BusinessError) => {
               LogUtil.error(TAG, 'Failed to set the window layout to full-screen mode. Cause:' + JSON.stringify(err));
             });
-          let promise = data.setSpecificSystemBarEnabled('status', false);
+          // fix(tablet-statusbar, 2026-12-27 / r55): 主人要求平板顶部状态栏不隐藏（原 r45 起 false 隐藏导致平板无状态栏）。
+          // 仅改可见性，窗口仍 layout full-screen；顶部避让由 statusBarHeight（TYPE_SYSTEM 区域）padding 完成。
+          let promise = data.setSpecificSystemBarEnabled('status', true);
           promise.then(() => {
-            LogUtil.info(TAG, 'Succeeded in setting the system bar to be invisible.');
+            LogUtil.info(TAG, 'Succeeded in setting the system bar to be visible.');
           }).catch((err: BusinessError) => {
             LogUtil.error(TAG,
-              `Failed to set the system bar to be invisible. Cause code: ${err.code}, message: ${err.message}`);
+              `Failed to set the system bar to be visible. Cause code: ${err.code}, message: ${err.message}`);
           });
           let sysBarProps: window.SystemBarProperties = {
             statusBarColor: '#0000FF00',
@@ -761,7 +763,30 @@ export class WebAbility extends WebBaseAbility {
     storage.setOrCreate('statusBarHeight', statusBarHeight);
     this.displayAdapter?.setStatusBarHeight(statusBarHeight);
 
+    // feat(touch-input v2, 2026-12-27 / r55): 底部导航条（小横条）避让高度 → AppStorage.bpcBottomAvoidPx（px），
+    // 由 MediaSessionAdapter /touch?type=state 下发给 preload，非全屏播放器控制条整体上移避让。
+    try {
+      let navArea = windowClass.getWindowAvoidArea(window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR);
+      let navBottom = navArea.bottomRect.height;
+      if (navBottom < 0) {
+        navBottom = 0;
+      }
+      AppStorage.setOrCreate('bpcBottomAvoidPx', navBottom);
+      LogUtil.info(TAG, '[touch] navAvoid bottom=' + navBottom);
+    } catch (eNav0) {
+      LogUtil.warn(TAG, '[touch] navAvoid read failed: ' + JSON.stringify(eNav0));
+    }
+
     windowClass.on('avoidAreaChange', (data) => {
+      if (data.type === window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR) {
+        let navBottom = data.area.bottomRect.height;
+        if (navBottom < 0) {
+          navBottom = 0;
+        }
+        AppStorage.setOrCreate('bpcBottomAvoidPx', navBottom);
+        LogUtil.info(TAG, '[touch] navAvoid change bottom=' + navBottom);
+        return;
+      }
       if (data.type !== window.AvoidAreaType.TYPE_SYSTEM) {
         return;
       }

@@ -1,6 +1,0 @@
-{
-  "inner": "render/assets/lib/core.js",
-  "old": "old.txt",
-  "new": "new.txt",
-  "desc": "feat(touch-gestures v1, 2026-12-27 / r54): 播放器 ConfigStore 触屏模式判定——除 iPad/Tesla UA 外，localStorage.__bpc_touch_mode==='1'（preload 在 tablet 上设置）也把 pointingDevice 设为 Touch → onlyTouchMode：videoPerch dock Hammer（singletap 显隐播放器 UI / doubletap 播放暂停 / 横滑进度 / 双指倍速 / 竖滑播放器音量）、移除 mousemove hover 逻辑；启用后写 data-bpc-touch-on=1 供日志验收"
-}

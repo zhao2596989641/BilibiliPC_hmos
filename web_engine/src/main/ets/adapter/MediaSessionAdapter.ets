@@ -2350,10 +2350,19 @@ export class MediaSessionAdapter extends BaseAdapter {
           b = bv;
         }
       }
+      // feat(touch-input v2, 2026-12-27 / r55): bottom = 底部导航条避让高度(px)，preload 换算成 CSS px 做非全屏控制条避让。
+      let bottomPx: number = 0;
+      try {
+        const bv: number | undefined = AppStorage.get<number>('bpcBottomAvoidPx');
+        if (bv !== undefined && bv > 0) {
+          bottomPx = Math.round(bv);
+        }
+      } catch (eBt0) {
+      }
       const reply: string = '{"ok":true,"volume":' + this.touchVolPercent().toFixed(4) +
         ',"brightness":' + b.toFixed(4) + ',"windowKey":' + winKey +
         ',"volumeLevel":' + this.touchVolCurrent() + ',"volumeMin":' + this.touchVolMin() +
-        ',"volumeMax":' + this.touchVolMax() + '}';
+        ',"volumeMax":' + this.touchVolMax() + ',"bottom":' + bottomPx + '}';
       this.respond(cid, client, 200, reply, closeAfter);
       return;
     }

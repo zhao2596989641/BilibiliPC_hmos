@@ -1,6 +1,0 @@
-{
-  "mode": "prepend",
-  "inner": "main/assets/bili-preload.js",
-  "new": "touch-snippet.js",
-  "desc": "feat(touch-gestures v1, 2026-12-27 / r54): 平板播放页触屏手势——preload 判定 deviceType=tablet 后置 localStorage.__bpc_touch_mode=1（core.js 补丁启用 B 站触屏模式）；只接管视频区单指竖滑：左半屏亮度（媒体桥 /touch?type=brightness → ArkTS setWindowBrightness）、右半屏系统音量（/touch?type=volume → AVVolumePanel 系统媒体音量）；网页 HUD 竖条；仅 pointerType touch/pen；localStorage.__bili_touchgesture_off='1' 可关"
-}

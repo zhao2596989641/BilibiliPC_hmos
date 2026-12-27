@@ -1,0 +1,6 @@
+{
+  "inner": "main/app.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(back-key v6, 2026-12-27 / r55): 系统返回先退全屏——单窗口 surface / 多窗口非主窗在关闭/后退前先向页面注入 document.fullscreenElement 探测：处于 HTML 全屏则调用 exitFullscreen 并消费本次返回（日志 [back] exit fullscreen surface=…），不再直接关视频页；非全屏才走原 closeBySurface / goBack / close 逻辑"
+}

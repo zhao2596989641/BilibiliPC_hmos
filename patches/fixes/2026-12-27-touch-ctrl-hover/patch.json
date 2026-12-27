@@ -1,0 +1,6 @@
+{
+  "inner": "render/assets/lib/core.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "feat(touch-input v2, 2026-12-27 / r55): CtrlStore.onMouseMoveMedia 忽略触摸兼容 mousemove；真实鼠标移动时把 ctrl 从 Show/Hide 复位为 Auto，避免触屏点过显隐后鼠标 hover 失效（键鼠/触屏互不污染）"
+}

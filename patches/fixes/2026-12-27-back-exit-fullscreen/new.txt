@@ -1,0 +1,101 @@
+try { var __bpcSelf = this; (function () {
+  var __bpcFs = (typeof process !== "undefined" && process && typeof process.getBuiltinModule === "function") ? process.getBuiltinModule("fs") : null;
+  function __bpcLog(msg) { try { if (__bpcSelf && __bpcSelf["log"] && __bpcSelf["log"]["info"]) { __bpcSelf["log"]["info"]("[back] " + msg); } } catch (__eL) {} }
+  function __bpcProbeFs(wc, cb) {
+    try {
+      if (wc && typeof wc["executeJavaScript"] === "function" && !(wc["isDestroyed"] && wc["isDestroyed"]())) {
+        var __fsJs = "(function(){try{var el=document.fullscreenElement||document.webkitFullscreenElement;if(el){var p=document.exitFullscreen||document.webkitExitFullscreen;if(p){p.call(document);return 'exit-fs';}}}catch(e){}return '';})()";
+        var __pr = wc["executeJavaScript"](__fsJs, true);
+        if (__pr && typeof __pr.then === "function") {
+          __pr.then(function (res) { cb(res === "exit-fs"); }, function () { cb(false); });
+          return;
+        }
+      }
+    } catch (__eP0) {}
+    cb(false);
+  }
+
+  if (!__bpcFs) { __bpcLog("getBuiltinModule(fs) unavailable"); return; }
+  // 只轮询应用级 cache 这一个路径作为唯一触发源：r52 同时轮询 cache+files 而 ArkTS 两份都写 → 一次返回触发两次（goBack 两次 / goBack 后 minimize）。
+  var __bpcReqPath = "/data/storage/el2/base/cache/.bpc-back-req";
+  var __bpcCleanPaths = ["/data/storage/el2/base/cache/.bpc-back-req", "/data/storage/el2/base/files/.bpc-back-req"];
+  for (var __c0 = 0; __c0 < __bpcCleanPaths.length; __c0++) { try { if (__bpcFs.existsSync(__bpcCleanPaths[__c0])) { __bpcFs.unlinkSync(__bpcCleanPaths[__c0]); } } catch (__eC0) {} }
+  var __bpcOverlayJs = "(function () {\n  function vis(el) {\n    if (!el) return false;\n    try {\n      if (typeof el.className === 'string' && el.className.indexOf('-leave-') >= 0) return false;\n      var r = el.getBoundingClientRect();\n      if (r.width <= 1 || r.height <= 1) return false;\n      var s = window.getComputedStyle(el);\n      return !!s && s.display !== 'none' && s.visibility !== 'hidden';\n    } catch (e) { return false; }\n  }\n  function bodyClick() {\n    try {\n      var ev = new MouseEvent('click', { bubbles: true, cancelable: true, view: window });\n      (document.body || document.documentElement).dispatchEvent(ev);\n    } catch (e) {}\n  }\n  try {\n    var backs = document.querySelectorAll('.message-panel-container .back');\n    for (var i = 0; i < backs.length; i++) {\n      if (vis(backs[i])) { backs[i].click(); return 'message-subpage'; }\n    }\n    var mp = document.querySelector('.message-panel');\n    if (vis(mp)) {\n      var mb = document.querySelector('.app_sidebar .settings-item.message') || document.querySelector('.app_sidebar-more-popover .more-item.message') || document.querySelector('.app_space .message-btn');\n      if (mb) { mb.click(); return 'message-panel'; }\n      bodyClick();\n      return 'message-panel';\n    }\n    var alertEl = document.querySelector('.base_alert');\n    if (vis(alertEl)) {\n      var ac = alertEl.querySelector('.base_alert--close');\n      if (ac) { ac.click(); return 'alert'; }\n    }\n    var dlgs = document.querySelectorAll('.vui_dialog--wrapper');\n    for (i = 0; i < dlgs.length; i++) {\n      if (vis(dlgs[i])) {\n        var dc = dlgs[i].querySelector('.vui_dialog--close');\n        if (dc) { dc.click(); return 'dialog'; }\n      }\n    }\n    var search = document.querySelector('.search-panel.visible');\n    if (vis(search)) {\n      try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}\n      bodyClick();\n      return 'search-panel';\n    }\n    var popSelectors = ['.app_sidebar-more-popover', '.base_popover', '.header-more-menu--panel', '.selected_video--upmenu'];\n    for (var k = 0; k < popSelectors.length; k++) {\n      var els = document.querySelectorAll(popSelectors[k]);\n      for (var j = 0; j < els.length; j++) {\n        if (vis(els[j])) { bodyClick(); return popSelectors[k]; }\n      }\n    }\n  } catch (e) {}\n  return '';\n})()";
+  function __bpcTryHistory(wc) {
+    if (!wc) { return false; }
+    try {
+      var nh = wc["navigationHistory"];
+      if (nh && nh["canGoBack"] && nh["canGoBack"]()) { if (nh["goBack"]) { nh["goBack"](); return true; } }
+    } catch (__eT0) {}
+    try { if (wc["canGoBack"] && wc["canGoBack"]() && wc["goBack"]) { wc["goBack"](); return true; } } catch (__eT1) {}
+    return false;
+  }
+  setInterval(function () {
+    try {
+      var __hit = false;
+      try { __hit = __bpcFs.existsSync(__bpcReqPath); } catch (__e0) {}
+      if (!__hit) { return; }
+      for (var __j = 0; __j < __bpcCleanPaths.length; __j++) { try { if (__bpcFs.existsSync(__bpcCleanPaths[__j])) { __bpcFs.unlinkSync(__bpcCleanPaths[__j]); } } catch (__e1) {} }
+      var __cfg = __bpcSelf ? __bpcSelf["configService"] : null;
+      var __host = __bpcSelf ? __bpcSelf["windowHostService"] : null;
+      var __shown = __cfg ? __cfg["shownSurface"] : null;
+      __bpcLog("request shown=" + (__shown || ""));
+      if (__cfg && __cfg["isSingleWindowMode"] && __shown) {
+        var __sc = null;
+        try { var __scs = __cfg["getSurfaceContents"] ? __cfg["getSurfaceContents"](__shown) : null; if (__scs && __scs.length) { __sc = __scs[0]; } } catch (__eSc) {}
+        __bpcProbeFs(__sc, function (exited) {
+          if (exited) { __bpcLog("exit fullscreen surface=" + __shown); return; }
+          try {
+            if (__host && typeof __host["closeBySurface"] === "function") {
+              __host["closeBySurface"](__shown, {"hideMain": false});
+              __bpcLog("closeShown surface=" + __shown);
+              return;
+            }
+          } catch (__eH) { __bpcLog("closeBySurface failed: " + (__eH && __eH.message)); }
+          __bpcLog("closeBySurface unavailable");
+        });
+        return;
+      }
+      var __bw = (typeof F !== "undefined" && F) ? F["BrowserWindow"] : null;
+      var __w = null;
+      try { __w = (__bw && __bw.getFocusedWindow) ? __bw.getFocusedWindow() : null; } catch (__eW0) {}
+      if (!__w && __cfg && __cfg["mainWindow"]) { __w = __cfg["mainWindow"]; }
+      if (!__w && __bw && __bw.getAllWindows) { try { var __ws = __bw.getAllWindows(); if (__ws && __ws.length) { __w = __ws[0]; } } catch (__eW2) {} }
+      if (!__w) { __bpcLog("no focused window"); return; }
+      var __wc = __w["webContents"];
+      if (!__wc || (__wc["isDestroyed"] && __wc["isDestroyed"]())) { __bpcLog("window webContents destroyed window=" + __w["id"]); return; }
+      var __mainWin = __cfg ? __cfg["mainWindow"] : null;
+      var __isMain = !__mainWin || __w === __mainWin;
+      if (!__isMain) {
+        __bpcProbeFs(__wc, function (exited) {
+          if (exited) { __bpcLog("exit fullscreen non-main window=" + __w["id"]); return; }
+          if (__bpcTryHistory(__wc)) { __bpcLog("goBack ok window=" + __w["id"]); return; }
+          __bpcLog("no history window=" + __w["id"] + " -> close non-main window");
+          try { if (typeof __w["close"] === "function") { __w["close"](); } } catch (__eC) {}
+        });
+        return;
+      }
+      var __finished = false;
+      function __bpcFinish(__overlay) {
+        if (__finished) { return; }
+        __finished = true;
+        if (__overlay) { __bpcLog("overlay closed " + __overlay); return; }
+        if (__bpcTryHistory(__wc)) { __bpcLog("goBack ok window=" + __w["id"]); return; }
+        __bpcLog("no history window=" + __w["id"] + " -> minimize");
+        try { if (__w && typeof __w["minimize"] === "function") { __w["minimize"](); } } catch (__eM) {}
+      }
+      var __timer = setTimeout(function () { __bpcFinish(""); }, 350);
+      try {
+        if (typeof __wc["executeJavaScript"] === "function") {
+          var __p = __wc["executeJavaScript"](__bpcOverlayJs, false);
+          if (__p && typeof __p.then === "function") {
+            __p.then(function (__res) { clearTimeout(__timer); __bpcFinish(typeof __res === "string" ? __res : ""); }, function (__err) { clearTimeout(__timer); __bpcLog("overlay probe failed: " + (__err && __err.message)); __bpcFinish(""); });
+            return;
+          }
+        }
+      } catch (__eJ) { __bpcLog("overlay probe threw: " + (__eJ && __eJ.message)); }
+      clearTimeout(__timer);
+      __bpcFinish("");
+    } catch (__eS) { __bpcLog("poll handler error: " + (__eS && __eS.message)); }
+  }, 80);
+})(); } catch (__eI) {}

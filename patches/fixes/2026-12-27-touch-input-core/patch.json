@@ -1,0 +1,6 @@
+{
+  "inner": "render/assets/lib/core.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "feat(touch-input v2, 2026-12-27 / r55): 触屏/键鼠严格分流（不再按设备类型一刀切）——① Hammer 仅用 TouchInput（只收触摸，鼠标不触发手势）；② 桌面 click/dblclick 与 Hammer 永远并存（onlyTouchMode 不再参与），桌面 click/dblclick 忽略 firesTouchEvents 的触摸兼容事件；③ Hammer singletap/doubletap 置空，由 preload 的 320ms 延迟单击/双击状态机通过 document 上的 bpc-ctl 事件（detail='toggle'|'playPause'，跨隔离世界 DOM 事件桥）驱动，并写 data-bpc-ctl=1 诊断（双击只暂停、不显隐 UI）；④ 屏蔽 panup/pandown 的 PLAYER_TOUCH_GESTURE（播放器内音量），竖滑留给 preload 亮度/系统音量"
+}

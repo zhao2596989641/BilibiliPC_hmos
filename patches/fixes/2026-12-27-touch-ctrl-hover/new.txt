@@ -1,0 +1,1 @@
+onMouseMoveMedia(e){if(e&&e.sourceCapabilities&&e.sourceCapabilities.firesTouchEvents)return;if(this.configStore.state.ctrl!==d.Auto)this.configStore.setState({ctrl:d.Auto});const t=e.clientY-this.getValidClientRect().top,i=this.uiStore.state.videoAreaHeight;t<0||t>i||(t<i/3||t>i/3*2?this.setCtrlTimer(3e3):this.setCtrlTimer(1e3))}

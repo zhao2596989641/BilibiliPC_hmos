@@ -1,0 +1,6 @@
+{
+  "mode": "prepend",
+  "inner": "main/assets/bili-preload.js",
+  "new": "touch-snippet.js",
+  "desc": "feat(touch-input v2, 2026-12-27 / r55): preload 前置视频页手势 v2——按输入源（pointerType=touch/pen）分流，不再按 deviceType；单指轻点=延迟 320ms 显隐 UI（双击只播放/暂停不切 UI）、竖滑左半亮度/右半系统音量+HUD（HUD 跟随 fullscreenElement）；横向/双指留给 B 站 Hammer；触摸 pointerdown preventDefault + 兼容鼠标事件捕获拦截，鼠标走 B 站桌面逻辑；非全屏控制条 bottom 避让（--bpc-bottom-avoid）；/touch/state 取 bottomInset"
+}
