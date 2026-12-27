@@ -1,0 +1,6 @@
+{
+  "inner": "main/app.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(back-key v5, 2026-12-27 / r53): 返回只触发一次 + 页内浮层优先关闭——单轮询路径 /data/storage/el2/base/cache/.bpc-back-req（r52 cache+files 双轮询导致一次返回执行两次）；启动清理残留；主窗无 surface 时先 executeJavaScript 检测并关闭消息侧栏（含二级页 .back→关闭面板）/base_alert/确认弹窗/搜索面板/菜单浮层，无浮层才 history.goBack，仍无历史才 minimize；多窗口非主窗无历史改 close 而非 minimize"
+}

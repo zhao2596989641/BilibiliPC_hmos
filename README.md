@@ -5,7 +5,7 @@
 
 ⚠️ **非官方项目**，与哔哩哔哩官方无关。客户端本体版权归上海宽娱数码科技有限公司所有；许可与第三方声明见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
 
-> 📌 **当前阶段（2026-12-27，r52 · 触屏适配/系统返回修复，已构建 1.21.2.3112 · release 构建）**：**版本 1.21.2.3112 / versionCode 102103112**；r52 **系统返回文件桥 v2**——修 r51 路径不匹配（ArkTS 写 ability 级 + application 级 4 路径 .bpc-back-req）、单窗口模式视频/直播/universal surface 返回=关闭 surface 回主页面、主页面 hash 历史后退、首页根返回=最小化回桌面；signed HAP **309,030,082 B**（sha256 `add8a763…`）、unsigned **307,407,619 B**（`382c9687…`），在 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3112-{signed,unsigned}.hap`；asar `cf5db990…` / 79,210,929 B / 41 补丁；**未上传发行版（待主人平板验）**；详见 [docs/STATUS.md](docs/STATUS.md)、[docs/sessions/2026-12-27-r52-back-file-bridge-v2.md](docs/sessions/2026-12-27-r52-back-file-bridge-v2.md)、[docs/HANDOVER-2026-12-27.md](docs/HANDOVER-2026-12-27.md)。
+> 📌 **当前阶段（2026-12-27，r53 · 触屏适配/系统返回修复，已构建 1.21.2.3113 · release 构建）**：**版本 1.21.2.3113 / versionCode 102103113**；r53 **系统返回一次只触发一次 + 页内浮层优先关闭**——只轮询应用级 cache 一个触发源（修 r52 双写双轮询导致返回两次）；主窗先注入 JS 关闭消息侧栏（含二级页）/确认框/搜索面板/菜单浮层，再 goBack，仍无历史才 minimize 回桌面；signed HAP **309,041,728 B**（sha256 `3a3b64d7…`）、unsigned **307,412,355 B**（`ee8e458d…`），在 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3113-{signed,unsigned}.hap`；asar `77fa74d5…` / 79,215,665 B / 42 补丁；**未上传发行版（待主人平板验）**；详见 [docs/STATUS.md](docs/STATUS.md)、[docs/sessions/2026-12-27-r53-back-once-overlay.md](docs/sessions/2026-12-27-r53-back-once-overlay.md)、[docs/HANDOVER-2026-12-27.md](docs/HANDOVER-2026-12-27.md)。
 > 旧项目保留在同级 [`../bilibili-electron-HarmonyOS`](../bilibili-electron-HarmonyOS)（已独立为旧仓库根），只作参考与回退，不再在新项目里继续缝补。
 
 ---
