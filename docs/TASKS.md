@@ -198,3 +198,12 @@
 - [ ] 待：主人本机装 r48 验搜索页（空格子消失、不再 5s 抽）+ 平板装 r48 验 r47 全屏修复；通过后上传发行版 v1.21.2.3108
 - [x] GitCode 发行版 `v1.21.2.3108`（`1.21.2.3108（r48）`）已上传：signed 309,027,332 B（asset 499753）/ unsigned 307,402,176 B（asset 499755），匿名 Range 206 一致；tag `v1.21.2.3108` 已 push（20:2x）
 - [x] 发行版 latest 标记：`v1.21.2.3108` → `release_status: latest`（PATCH）；以后创建发行版带 `"release_status":"latest"`（D-025）
+
+## 触屏适配（r49+，规划见 docs/TOUCH_ADAPTATION_PLAN.md）
+
+- [ ] P0 调研+实测：平板触屏现状（OnTouchEvent/B站 web 自带 touch 处理）；player DOM/控件区；preload→main→ArkTS 亮度/音量通路；easyGo 字段试编；`setAppVolumePercentage` 可用性
+- [ ] P1 preload `touch-gestures` v1：tap 显隐 UI / 双击播放暂停 / 左半竖滑亮度 / 右半竖滑音量 + HUD + `__bili_touchgesture_off` 开关
+- [ ] P2 壳层：`setWindowBrightness` 桥（退出恢复）；音量（应用音量或 AVVolumePanel）
+- [ ] P3 easy_go：`module.json5` `easyGo` + `easy_go.json`（tablet `xcomponentAndWebOnly`，2in1 `disabled`）；inputDevice 热插拔（可选）
+- [ ] P4 扩展：横滑 seek / 长按倍速 / 触屏 UI（hover-only 按钮、进度条拖动等）
+
