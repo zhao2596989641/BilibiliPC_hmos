@@ -1,4 +1,4 @@
-> **实施进度（00:0x 更新）**：r57（1.21.2.3117）按 MCP《窗口沉浸式》组件安全区方案补背景沉浸：非沉浸式布局（内容避让状态栏/小横条）保持不变，Row 加 `expandSafeArea([SYSTEM],[TOP,BOTTOM])` 让背景延伸到状态栏与底部导航条区域（与 B 站 --bg1 同色），`setWindowBackgroundColor` 兜底。r56 已修：竖滑锁轴后拦 touchmove（同时左右滑不带动进度条）、非沉浸式整窗避让、全屏返回退全屏、全屏 HUD；r55 已验：按输入源严格分流、单击延迟 320ms 判双击。待做：触屏 UI hover-only 控件/进度条 touch 拖动、长按倍速、点击后光标 hover 等按实测再排；详见 `docs/sessions/2026-12-28-r57-pad-bg-immersive.md`。
+> **实施进度（00:1x 更新）**：r58（1.21.2.3118）修 r57 无变化：放弃非沉浸式 + expandSafeArea，改回 MCP **窗口全屏布局方案**：沉浸式布局（状态栏/底部导航条透明、透传背景）+ 避让高度（实测 82/59px）写 AppStorage → 页面 Row padding 避让（内容留安全区，背景铺满状态栏/导航条区域 = 主题色 #17181A/#FFFFFF = B 站 bg1）；视频全屏 padding 归 0、退出恢复。r56 已修：竖滑锁轴拦 touchmove（同时左右滑不带动进度条）；r55 已验：按输入源严格分流、单击延迟 320ms 判双击、全屏返回退全屏、全屏 HUD。待做：触屏 UI hover-only 控件/进度条 touch 拖动、长按倍速、点击后光标 hover 等按实测再排；详见 `docs/sessions/2026-12-28-r58-pad-immersive-padding.md`。
 
 # 触屏适配规划（r49+）· 视频页触摸手势 + 触屏 UI
 

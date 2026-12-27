@@ -61,6 +61,11 @@ struct NodeHandleWindow {
   };
   @LocalStorageLink('xcomponentId') xComponentId: string = '';
   @LocalStorageProp('statusBarHeight') statusBarHeight: number = 0;
+  // feat(pad-safe v1, 2026-12-28 / r58): 窗口沉浸式布局（背景铺满状态栏/底部导航条区域）+ 页面 padding 避让。
+  // WebAbility 平板初始化把避让高度（px）写入 AppStorage；视频全屏时 bpcFsActive=true → padding 归 0 铺满。
+  @StorageProp('bpcSafeTopPx') safeTopPx: number = 0;
+  @StorageProp('bpcSafeBottomPx') safeBottomPx: number = 0;
+  @StorageProp('bpcFsActive') fsActive: boolean = false;
   // feat(theme-system): 深色开屏第一帧的 ArkUI 底色（由 WebAbility 按系统/应用主题传入，默认白）。
   @LocalStorageProp('initialBackgroundColor') initialBackgroundColor: string = '#FFFFFF';
   // feat(splash-overlay, 2026-12-23): 主窗在网页内容就绪前盖一层与 startWindow 同款的 logo，
@@ -151,14 +156,12 @@ struct NodeHandleWindow {
       .opacity(this.opacity_)
       .width('100%')
       .height('100%')
+      // feat(pad-safe v1, 2026-12-28 / r58): 窗口沉浸式布局下 Row 铺满整窗（背景色铺满状态栏/导航条区域，与 B 站 --bg1 同色）；
+      // 上下 padding = 避让高度（WebAbility 写入 AppStorage）→ Electron 内容在安全区；视频全屏时归 0。
       .padding({
-        top: this.getStatusBarHeight(),
+        top: this.getPadTop(),
+        bottom: this.getPadBottom(),
       })
-      // feat(pad-immersive-bg, 2026-12-27 / r57): 组件安全区方案（MCP《窗口沉浸式》方案三 /《开发应用沉浸式效果》组件安全区方案）：
-      // 默认非沉浸式布局下，UI 元素（Electron 内容）在安全区内——避让状态栏与底部导航条；本属性只把 Row 的**绘制**（背景色）扩展到
-      // 状态栏与导航条区域，不改动子组件布局。背景色=Electron 主题底色（深色 #17181A / 浅色 #FFFFFF，与 B 站 --bg1 一致），
-      // 于是状态栏区域与页面背景同色（无白线/色差不沉浸）、底部小横条区域也有延伸背景（扩展显示区域）。
-      .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
 
       if (this.showSplashOverlay && !this.splashReady && !this.splashFallbackDone) {
         Column() {
@@ -188,11 +191,17 @@ struct NodeHandleWindow {
     }
     .width('100%')
     .height('100%')
-    // 允许 Row 的 expandSafeArea 绘制超出父 Stack 安全区边界（父组件不可裁剪）
-    .clip(false)
   }
 
   getStatusBarHeight(): number {
     return this.getUIContext().px2vp(this.statusBarHeight);
+  }
+
+  getPadTop(): number {
+    return this.getUIContext().px2vp(this.fsActive ? 0 : this.safeTopPx);
+  }
+
+  getPadBottom(): number {
+    return this.getUIContext().px2vp(this.fsActive ? 0 : this.safeBottomPx);
   }
 }

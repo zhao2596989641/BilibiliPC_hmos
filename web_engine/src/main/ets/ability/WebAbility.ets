@@ -381,16 +381,18 @@ export class WebAbility extends WebBaseAbility {
 
       if (deviceInfo.deviceType === "tablet") {
         try {
-          // fix(pad-layout v1, 2026-12-27 / r56): 平板普通态改回「非沉浸式布局」——MCP《多窗口控制条适配/沉浸式窗口》：
-          // layoutFullScreen=false 时布局自动避让状态栏与导航条（上方状态栏、下方小横条都不再压内容；Electron 窗口内容
-          // 与 surface 随安全区缩进）。进视频全屏时 AppWindowAdapter.setFullscreen 会临时设 true 铺满，退出全屏还原 false。
-          let isLayoutFullScreen = false;
+          // feat(pad-safe v1, 2026-12-28 / r58): 回到「窗口全屏布局方案」（MCP《开发应用沉浸式效果》窗口全屏布局方案 /《窗口沉浸式》方案四）：
+          // 沉浸式布局 + 状态栏/导航条透明 → 状态栏与底部导航条区域都透传 Row 的背景色（主题底色 #17181A/#FFFFFF = B 站 --bg1，
+          // 无系统默认黑/白条、无白分隔线）；避让高度（TYPE_SYSTEM 顶 / TYPE_NAVIGATION_INDICATOR 底）写 AppStorage，
+          // 由 NodeHandleWindow/Index 的 Row padding(top,bottom) 把 Electron 内容限制在安全区（r56 的非沉浸式避让效果保留）。
+          // 视频全屏时 AppWindowAdapter.setFullscreen 置 bpcFsActive=true → padding 归 0 铺满；退出全屏恢复。
+          let isLayoutFullScreen = true;
           data.setWindowLayoutFullScreen(isLayoutFullScreen)
             .then(() => {
-              LogUtil.info(TAG, 'Succeeded in setting the window layout to non-immersive (full-screen layout=false).');
+              LogUtil.info(TAG, 'Succeeded in setting the window layout to full-screen mode (immersive + page padding avoid).');
             })
             .catch((err: BusinessError) => {
-              LogUtil.error(TAG, 'Failed to set the window layout to non-immersive mode. Cause:' + JSON.stringify(err));
+              LogUtil.error(TAG, 'Failed to set the window layout to full-screen mode. Cause:' + JSON.stringify(err));
             });
           // fix(tablet-statusbar, 2026-12-27 / r55): 主人要求平板顶部状态栏不隐藏（原 r45 起 false 隐藏导致平板无状态栏）。
           // 仅改可见性，窗口仍 layout full-screen；顶部避让由 statusBarHeight（TYPE_SYSTEM 区域）padding 完成。
@@ -401,15 +403,6 @@ export class WebAbility extends WebBaseAbility {
             LogUtil.error(TAG,
               `Failed to set the system bar to be visible. Cause code: ${err.code}, message: ${err.message}`);
           });
-          // feat(pad-immersive-bg, 2026-12-27 / r57): 默认非沉浸式布局 + 组件 expandSafeArea 背景扩展；
-          // 同时把窗口背景色设为应用主题底色（MCP 组件安全区方案：状态栏/导航区域透传窗口背景色），
-          // 深色 #17181A / 浅色 #FFFFFF 与 B 站 --bg1 一致 → 状态栏区域与页面无缝同色。
-          try {
-            data.setWindowBackgroundColor(this.startupBackgroundColor());
-            LogUtil.info(TAG, '[pad-bg] window background color=' + this.startupBackgroundColor());
-          } catch (eBg0) {
-            LogUtil.warn(TAG, '[pad-bg] setWindowBackgroundColor threw: ' + JSON.stringify(eBg0));
-          }
           let sysBarProps: window.SystemBarProperties = {
             statusBarColor: '#0000FF00',
             navigationBarColor: '#0000FF00',
@@ -421,6 +414,49 @@ export class WebAbility extends WebBaseAbility {
             .catch((err: BusinessError) => {
               LogUtil.error(TAG, 'Failed to set the system bar properties. Cause: ' + JSON.stringify(err));
             });
+          // 避让高度（px）→ AppStorage，页面 Row 用 padding 避让；视频全屏时 bpcFsActive=true 忽略更新、padding 归 0。
+          try {
+            const readPadInsets = (): void => {
+              try {
+                const sysArea = data.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
+                const navArea = data.getWindowAvoidArea(window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR);
+                const topPx: number = sysArea.topRect.height > 0 ? sysArea.topRect.height : 0;
+                const bottomPx: number = navArea.bottomRect.height > 0 ? navArea.bottomRect.height : 0;
+                const fsActive: boolean = AppStorage.get<boolean>('bpcFsActive') === true;
+                if (!fsActive) {
+                  AppStorage.setOrCreate('bpcSafeTopPx', topPx);
+                  AppStorage.setOrCreate('bpcSafeBottomPx', bottomPx);
+                }
+                LogUtil.info(TAG, '[pad-safe] insets top=' + topPx + ' bottom=' + bottomPx + ' fs=' + (fsActive ? 1 : 0));
+              } catch (eI) {
+                LogUtil.warn(TAG, '[pad-safe] read insets failed: ' + JSON.stringify(eI));
+              }
+            };
+            readPadInsets();
+            data.on('avoidAreaChange', (ev: window.AvoidAreaOptions) => {
+              try {
+                if (ev.type !== window.AvoidAreaType.TYPE_SYSTEM &&
+                  ev.type !== window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR) {
+                  return;
+                }
+                if (AppStorage.get<boolean>('bpcFsActive') === true) {
+                  return;
+                }
+                if (ev.type === window.AvoidAreaType.TYPE_SYSTEM) {
+                  const tPx: number = ev.area.topRect.height > 0 ? ev.area.topRect.height : 0;
+                  AppStorage.setOrCreate('bpcSafeTopPx', tPx);
+                  LogUtil.info(TAG, '[pad-safe] avoid change top=' + tPx);
+                } else {
+                  const bPx: number = ev.area.bottomRect.height > 0 ? ev.area.bottomRect.height : 0;
+                  AppStorage.setOrCreate('bpcSafeBottomPx', bPx);
+                  LogUtil.info(TAG, '[pad-safe] avoid change bottom=' + bPx);
+                }
+              } catch (eEv) {
+              }
+            });
+          } catch (ePadSafe) {
+            LogUtil.warn(TAG, '[pad-safe] setup failed: ' + JSON.stringify(ePadSafe));
+          }
         } catch (exception) {
           LogUtil.error(TAG, 'Failed to set window status on pad onWindowStageCreate');
         }

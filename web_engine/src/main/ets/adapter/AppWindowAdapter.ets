@@ -365,15 +365,23 @@ export class AppWindowAdapter extends BaseAdapter {
     // fix(pad-layout v1, 2026-12-27 / r56): 平板普通态平时是非沉浸式布局（系统自动避让状态栏/导航条）；
     // 进视频全屏时临时允许内容铺满整屏（沉浸式最大化由 WMS 隐藏系统栏）。退出全屏由 restorePadNonImmersive 还原。
     if (this.ctxAdapter.isPadNormalModel()) {
+      // feat(pad-safe v1, 2026-12-28 / r58): 视频全屏 → 页面 padding 归 0（内容铺满整屏，系统栏由 WMS 沉浸式隐藏）；
+      // 退出全屏由 restorePadNonImmersive 恢复安全区 padding。
+      try {
+        AppStorage.setOrCreate('bpcFsActive', true);
+        LogUtil.info(TAG, '[pad-safe] fullscreen enter: fsActive=true id=' + id);
+      } catch (eFs0) {
+        LogUtil.warn(TAG, '[pad-safe] fullscreen enter set fsActive threw id=' + id + ': ' + JSON.stringify(eFs0));
+      }
       try {
         windowClass.setWindowLayoutFullScreen(true).then(() => {
-          LogUtil.info(TAG, '[pad-layout] fullscreen enter: layoutFullScreen=true id=' + id);
+          LogUtil.info(TAG, '[pad-safe] fullscreen enter: layoutFullScreen=true id=' + id);
         }).catch((err: BusinessError) => {
-          LogUtil.warn(TAG, '[pad-layout] fullscreen enter layoutFullScreen=true failed id=' + id + ': ' +
+          LogUtil.warn(TAG, '[pad-safe] fullscreen enter layoutFullScreen=true failed id=' + id + ': ' +
             JSON.stringify(err));
         });
       } catch (eFl) {
-        LogUtil.warn(TAG, '[pad-layout] fullscreen enter layoutFullScreen threw id=' + id + ': ' + JSON.stringify(eFl));
+        LogUtil.warn(TAG, '[pad-safe] fullscreen enter layoutFullScreen threw id=' + id + ': ' + JSON.stringify(eFl));
       }
     }
 
@@ -393,36 +401,38 @@ export class AppWindowAdapter extends BaseAdapter {
     if (!this.ctxAdapter.isPadNormalModel()) {
       return;
     }
+    // feat(pad-safe v1, 2026-12-28 / r58): 退出视频全屏 → fsActive=false，页面 Row 恢复安全区 padding（顶部状态栏/底部导航条避让）；
+    // 仍保持窗口全屏布局（沉浸式，背景铺满状态栏/导航条区域）。
+    try {
+      AppStorage.setOrCreate('bpcFsActive', false);
+      LogUtil.info(TAG, '[pad-safe] fullscreen exit: fsActive=false, safe-area padding restored id=' + id);
+    } catch (eFa) {
+      LogUtil.warn(TAG, '[pad-safe] fullscreen exit set fsActive threw id=' + id + ': ' + JSON.stringify(eFa));
+    }
     const windowClass = this.getWindow(id);
     if (!windowClass) {
       return;
     }
     try {
-      windowClass.setWindowLayoutFullScreen(false).then(() => {
-        LogUtil.info(TAG, '[pad-layout] non-immersive restored id=' + id);
-      }).catch((err: BusinessError) => {
-        LogUtil.warn(TAG, '[pad-layout] restore layoutFullScreen=false failed id=' + id + ': ' + JSON.stringify(err));
+      windowClass.setWindowLayoutFullScreen(true).catch((err: BusinessError) => {
+        LogUtil.warn(TAG, '[pad-safe] fullscreen exit layoutFullScreen=true failed id=' + id + ': ' + JSON.stringify(err));
       });
     } catch (eL) {
-      LogUtil.warn(TAG, '[pad-layout] restore layoutFullScreen threw id=' + id + ': ' + JSON.stringify(eL));
+      LogUtil.warn(TAG, '[pad-safe] fullscreen exit layoutFullScreen threw id=' + id + ': ' + JSON.stringify(eL));
     }
     try {
-      windowClass.setSpecificSystemBarEnabled('status', true).then(() => {
-        LogUtil.info(TAG, '[pad-layout] status bar visible id=' + id);
-      }).catch((err: BusinessError) => {
-        LogUtil.warn(TAG, '[pad-layout] status bar visible failed id=' + id + ': ' + JSON.stringify(err));
+      windowClass.setSpecificSystemBarEnabled('status', true).catch((err: BusinessError) => {
+        LogUtil.warn(TAG, '[pad-safe] fullscreen exit status visible failed id=' + id + ': ' + JSON.stringify(err));
       });
     } catch (eS) {
-      LogUtil.warn(TAG, '[pad-layout] status bar visible threw id=' + id + ': ' + JSON.stringify(eS));
+      LogUtil.warn(TAG, '[pad-safe] fullscreen exit status visible threw id=' + id + ': ' + JSON.stringify(eS));
     }
     try {
-      windowClass.setSpecificSystemBarEnabled('navigationIndicator', true).then(() => {
-        LogUtil.info(TAG, '[pad-layout] nav indicator visible id=' + id);
-      }).catch((err: BusinessError) => {
-        LogUtil.warn(TAG, '[pad-layout] nav indicator visible failed id=' + id + ': ' + JSON.stringify(err));
+      windowClass.setSpecificSystemBarEnabled('navigationIndicator', true).catch((err: BusinessError) => {
+        LogUtil.warn(TAG, '[pad-safe] fullscreen exit nav indicator visible failed id=' + id + ': ' + JSON.stringify(err));
       });
     } catch (eN) {
-      LogUtil.warn(TAG, '[pad-layout] nav indicator visible threw id=' + id + ': ' + JSON.stringify(eN));
+      LogUtil.warn(TAG, '[pad-safe] fullscreen exit nav indicator visible threw id=' + id + ': ' + JSON.stringify(eN));
     }
   }
 

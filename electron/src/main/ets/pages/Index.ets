@@ -23,6 +23,10 @@ struct Index {
   @LocalStorageProp('statusBarHeight') statusBarHeight: number = 0;
   // feat(pad-immersive-bg, 2026-12-27 / r57): 主题底色（WebAbility startupBackgroundColor 写入，深色 #17181A / 浅色 #FFFFFF）
   @LocalStorageProp('initialBackgroundColor') initialBackgroundColor: string = '#FFFFFF';
+  // feat(pad-safe v1, 2026-12-28 / r58): 沉浸式布局 + 页面上下 padding 避让（状态栏/底部导航条）；视频全屏时归 0
+  @StorageProp('bpcSafeTopPx') safeTopPx: number = 0;
+  @StorageProp('bpcSafeBottomPx') safeBottomPx: number = 0;
+  @StorageProp('bpcFsActive') fsActive: boolean = false;
   // feat(touch-gestures v1, 2026-12-27 / r54): 系统媒体音量（隐藏系统音量条，网页 HUD 反馈）。
   @StorageProp('bpcTouchVolLevel') touchVolLevel: number = 50;
   @StorageProp('bpcTouchVolReady') touchVolReady: boolean = false;
@@ -69,11 +73,11 @@ struct Index {
       .backgroundColor(this.initialBackgroundColor)
       .width('100%')
       .height('100%')
+      // feat(pad-safe v1, 2026-12-28 / r58): 沉浸式布局下 Row 铺满整窗（背景铺满状态栏/导航条区域），上下 padding 避让
       .padding({
-        top: this.getStatusBarHeight(),
+        top: this.getPadTop(),
+        bottom: this.getPadBottom(),
       })
-      // feat(pad-immersive-bg, 2026-12-27 / r57): 背景绘制扩展到状态栏/底部导航条区域（组件安全区方案），子组件仍在安全区内
-      .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
       if (this.touchVolReady) {
         AVVolumePanel({
           volumeLevel: this.touchVolLevel,
@@ -86,9 +90,14 @@ struct Index {
     }
     .width('100%')
     .height('100%')
-    .clip(false)
   }
   getStatusBarHeight(): number {
     return this.getUIContext().px2vp(this.statusBarHeight);
+  }
+  getPadTop(): number {
+    return this.getUIContext().px2vp(this.fsActive ? 0 : this.safeTopPx);
+  }
+  getPadBottom(): number {
+    return this.getUIContext().px2vp(this.fsActive ? 0 : this.safeBottomPx);
   }
 }
