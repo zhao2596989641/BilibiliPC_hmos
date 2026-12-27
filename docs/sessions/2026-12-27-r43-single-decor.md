@@ -33,3 +33,8 @@
 - 已复制到 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3103-{signed,unsigned}.hap`；`构建说明.md` 更新。
 - 日志验收关键字：打开视频 → `MediaSession --> probe: event=singleSurface...` / `MediaSession --> singleSurface <- covered=1 surface=playerWindow wid=219` → `WebAbility --> winbtn: decorHeight 75 -> 48 (win=browser1, mini=false, single=playerWindow)` → `WebAbility --> decor button -> ... margin=17 (win=browser1, mini=false)`；打开直播同理 `surface=liveRoomWindow`；回首页 → `covered=0` → `decorHeight 48 -> 75` → `margin=22`。主窗小窗：`mini=true` → 55/12；退出小窗回 48。
 - 待主人验收：① 单窗口模式开视频/直播，右上角三键与标题栏其他图标垂直/水平对齐；② 返回首页恢复；③ 非单窗口（多窗口）播放窗/直播窗 48/17 不变；④ 单窗口小窗（player mini）三键只留关闭且位置对齐。
+
+## 4. 发布
+
+- GitCode 发行版 `v1.21.2.3103` 标题按主人规则写 **`1.21.2.3103（r43）`**（与现有 `1.21.2.3101（r40）` / `1.21.2.3102（r42）` 一致；不再带「哔哩哔哩 鸿蒙 PC」前缀）；附件 `哔哩哔哩-1.21.2.3103-signed.hap`（310,566,772 B，asset id 498439）/ `哔哩哔哩-1.21.2.3103-unsigned.hap`（308,930,786 B，asset id 498440），已上传并在 API `assets` 中 `type=attach`。
+- 匿名 Range 下载实测：signed 302→206 `Content-Range bytes 0-0/310566772`；unsigned 302→206 `bytes 0-0/308930786`（与本地字节一致）。发行版页：`https://gitcode.com/zhao2596989641/BilibiliPC_hmos/releases/tag/v1.21.2.3103`。上传耗时约 8.5~9.3 分钟/2 个并发（单个 0.5~0.6MB/s）；一次成功，无重试。
