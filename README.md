@@ -5,7 +5,7 @@
 
 ⚠️ **非官方项目**，与哔哩哔哩官方无关。客户端本体版权归上海宽娱数码科技有限公司所有；许可与第三方声明见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
 
-> 📌 **当前阶段（2026-12-27，r52 · 触屏适配/系统返回修复，已构建 1.21.2.3112 · release 构建）**：**版本 1.21.2.3112 / versionCode 102103112**；r52 **系统返回文件桥 v2**——修 r51 路径不匹配（ArkTS 写 ability 级 + application 级 4 路径 .bpc-back-req）、单窗口模式视频/直播/universal surface 返回=关闭 surface 回主页面、主页面 hash 历史后退、首页根返回=最小化回桌面；signed HAP **309,029,937 B**（sha256 `53c52db0…`）、unsigned **307,407,762 B**（`42c9cc4a…`），在 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3112-{signed,unsigned}.hap`；asar `b38d7f0c…` / 79,211,072 B / 41 补丁；**未上传发行版（待主人平板验）**；详见 [docs/STATUS.md](docs/STATUS.md)、[docs/sessions/2026-12-27-r52-back-file-bridge-v2.md](docs/sessions/2026-12-27-r52-back-file-bridge-v2.md)、[docs/HANDOVER-2026-12-27.md](docs/HANDOVER-2026-12-27.md)。
+> 📌 **当前阶段（2026-12-27，r52 · 触屏适配/系统返回修复，已构建 1.21.2.3112 · release 构建）**：**版本 1.21.2.3112 / versionCode 102103112**；r52 **系统返回文件桥 v2**——修 r51 路径不匹配（ArkTS 写 ability 级 + application 级 4 路径 .bpc-back-req）、单窗口模式视频/直播/universal surface 返回=关闭 surface 回主页面、主页面 hash 历史后退、首页根返回=最小化回桌面；signed HAP **309,030,082 B**（sha256 `add8a763…`）、unsigned **307,407,619 B**（`382c9687…`），在 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3112-{signed,unsigned}.hap`；asar `cf5db990…` / 79,210,929 B / 41 补丁；**未上传发行版（待主人平板验）**；详见 [docs/STATUS.md](docs/STATUS.md)、[docs/sessions/2026-12-27-r52-back-file-bridge-v2.md](docs/sessions/2026-12-27-r52-back-file-bridge-v2.md)、[docs/HANDOVER-2026-12-27.md](docs/HANDOVER-2026-12-27.md)。
 > 旧项目保留在同级 [`../bilibili-electron-HarmonyOS`](../bilibili-electron-HarmonyOS)（已独立为旧仓库根），只作参考与回退，不再在新项目里继续缝补。
 
 ---

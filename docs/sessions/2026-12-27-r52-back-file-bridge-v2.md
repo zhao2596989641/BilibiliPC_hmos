@@ -18,18 +18,18 @@
 2. **新增 asar 第 41 补丁 `patches/fixes/2026-12-27-back-file-bridge-v2`**（replace `main/app.js`，替换 r51 的轮询 IIFE）：
    - 轮询路径保持 `/data/storage/el2/base/cache/.bpc-back-req` + `/data/storage/el2/base/files/.bpc-back-req`；捕获 appEvents 服务（`configService` / `windowHostService` / `log`）；
    - 命中标记：`[back] request path=… shown=…` 日志；
-   - **单窗口模式且 `shownSurface` 非空**（player/live/universal）：直接 `windowHostService.closeBySurface(shownSurface)` 返回主页面（不拿主窗 index.html 历史，也不对预载的 player 视图做历史后退）；失败再走 `configService.closeShownSurface$.next()`；
+   - **单窗口模式且 `shownSurface` 非空**（player/live/universal）：直接 `windowHostService.closeBySurface(shownSurface, {hideMain:false})` 返回主页面（不隐藏主窗；`hideMain:true` 是点主窗 X 时的退出路径）（不拿主窗 index.html 历史，也不对预载的 player 视图做历史后退）；失败再走 `configService.closeShownSurface$.next()`；
    - 否则取聚焦窗口（`BrowserWindow.getFocusedWindow()` → 回退 `configService.mainWindow` → 回退 `getAllWindows()[0]`）的 webContents，`navigationHistory.canGoBack` → `goBack()`（兼容旧 `webContents.canGoBack/goBack`），日志 `[back] goBack ok window=…`；
    - **无历史**（首页根）：`win.minimize()` 回桌面，日志 `[back] no history window=… -> minimize`；不再「什么都不发生」。
 3. 版本 `1.21.2.3112` / `102103112`（D-016 规则 3111→3112）。
 
 ## 3. 产物与验证
 
-- asar：**md5 `b38d7f0c7be44b213a83271fcde973d7` / sha256 `eda1f7260e01284d9a243fe5db206fb3b3a7a4052534585ffdaa533e7aec50ac` / 79,211,072 B**（41 补丁）；`verify_asar.py` PASS；app.js 974,585 B（含 `__bpcSelf`/`closeBySurface`/`minimize`/`[back] `）；备份 `/tmp/bpc-backups/app.asar.bak-2892047b`。
-- 构建 `python3 scripts/build-signed.py --product default --build-mode release`：BUILD SUCCESSFUL in 36 s 385 ms；模板恢复。
-  - **signed HAP 309,029,937 B / sha256 `53c52db07fe2fd66d8b393c00b53221ebfc3916f0c82b60befff6e9cfa667c21`**
-  - **unsigned HAP 307,407,762 B / sha256 `42c9cc4a6a0898574458b3c95a1981c34533718bf1291d06076799ac8d2f615c`**
-- HAP 核对：`module.json` versionName `1.21.2.3112` / versionCode `102103112`；`ets/modules.abc` 含 `BackRequestFile`/`.bpc-back-req`；HAP 内 asar md5 `b38d7f0c…` 一致。
+- asar：**md5 `cf5db990bebfd372e75a57cead29fd39` / sha256 `838af12fa3cb590e10f9ecb423cea8a49b008aefe8b93817f1b4156234952e92` / 79,210,929 B**（41 补丁）；`verify_asar.py` PASS；app.js 974,442 B（含 `__bpcSelf`/`closeBySurface`/`minimize`/`[back] `）；备份 `/tmp/bpc-backups/app.asar.bak-2892047b`。
+- 首次构建 36.385s 后发现 `closeBySurface` 默认 `hideMain:true` 会把主窗也隐藏 → 改为 `closeBySurface(shown, {hideMain:false})`，从 r51 备份重建 asar（`patches/fixes/2026-12-27-back-file-bridge-v2/new.txt` 同步修正）并二次构建（2026-12-27 21:42，BUILD SUCCESSFUL in 32 s 436 ms）；模板恢复。
+  - **signed HAP 309,030,082 B / sha256 `add8a763701b78c6992ef34c882a27b44c1c0723fe787a0e16ab1d0f6daddf11`**
+  - **unsigned HAP 307,407,619 B / sha256 `382c968708def6db68111e9bfeb51c713c91275a2da2c67562cbc095b109b926`**
+- HAP 核对：`module.json` versionName `1.21.2.3112` / versionCode `102103112`；`ets/modules.abc` 含 `BackRequestFile`/`.bpc-back-req`；HAP 内 asar md5 `cf5db990…` 一致。
 - 已复制 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3112-{signed,unsigned}.hap` + 构建说明 r52 段；**未上传 GitCode 发行版（按交接约定：主人平板验过再上传）**。
 - 日志验收关键字：
   - 返回按下：`BackRequest --> write .bpc-back-req: ok=4/4 paths=[/data/storage/el2/base/haps/electron/cache/.bpc-back-req, …, /data/storage/el2/base/cache/.bpc-back-req, /data/storage/el2/base/files/.bpc-back-req]`
