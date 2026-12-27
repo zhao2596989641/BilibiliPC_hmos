@@ -32,6 +32,8 @@ import { ContinuationShareAdapter } from '../adapter/ContinuationShareAdapter';
 import { QuickBarTasks } from '../adapter/QuickBarTasks';
 // feat(theme-system v3): 系统深浅色落盘给 Electron preload
 import { SystemThemeFile } from '../utils/SystemThemeFile';
+// fix(back-key v4, 2026-12-27 / r52): 系统返回请求写入（含 application 级路径）
+import { BackRequestFile } from '../utils/BackRequestFile';
 import { AutoStartFile } from '../utils/AutoStartFile';
 
 const TAG: string = 'WebAbility';
@@ -705,18 +707,10 @@ export class WebAbility extends WebBaseAbility {
   onBackPressed(): boolean {
     LogUtil.info(TAG, '[back] WebAbility.onBackPressed xcomponentId=' + this.xcomponentId);
     try {
-      // r51: 写 .bpc-back-req 标记文件（app.js 轮询 → 聚焦窗口 webContents 历史后退）。
+      // fix(back-key v4, 2026-12-27 / r52): 写 .bpc-back-req（ability 级 + application 级 4 路径；app.js 轮询应用级路径）。
+      // r51 只写 haps/electron 路径 → app.js 查 /data/storage/el2/base/{cache,files} 永远看不到。
       // 不走 OnBackToLastPage（→ Minimize 回桌面）；也不走 kSecondInstance（execute_command_singleton 只 restore window）。
-      const dirs: string[] = [this.context.cacheDir, this.context.filesDir];
-      for (let i = 0; i < dirs.length; i++) {
-        try {
-          const reqPath = dirs[i] + '/.bpc-back-req';
-          const f = fs.openSync(reqPath, fs.OpenMode.CREATE | fs.OpenMode.TRUNC | fs.OpenMode.WRITE_ONLY);
-          fs.writeSync(f.fd, 'back');
-          fs.closeSync(f);
-        } catch (eW) {
-        }
-      }
+      BackRequestFile.write(this.context);
     } catch (eBack) {
       LogUtil.warn(TAG, '[back] write .bpc-back-req failed: ' + JSON.stringify(eBack));
     }

@@ -213,5 +213,7 @@
 - [ ] 待：主人平板验 r50 返回（设置/动态/首页 → 回上一页）；首页根返回行为（现=聚焦主窗）待定
 - 说明：平板全屏抽搐 r47 已确认修好（主人 20:58）
 - [x] **r51 系统返回文件桥**：r50 kSecondInstance 无效（execute_command_singleton 只 restore window）；改写 .bpc-back-req → app.js 80ms 轮询 → webContents navigationHistory.goBack；asar 2892047b…/79,209,397 B/40 补丁；1.21.2.3111/102103111 release 44.0s；signed 309,032,728 B（`3cdac738…`）/unsigned 307,404,971 B（`0c265e41…`）→ Download
-- [ ] 待：主人平板验 r51 返回；OK 后上传发行版 v1.21.2.3111（latest）
+- [x] r51 平板验失败（21:29 日志：16 次 router user onBackPress return true，无 [back] 能力层、无 Minimize；文件桥路径不匹配）→ r52 修复
 - [x] 交接文档 → `docs/HANDOVER-2026-12-27.md`（r51 时点）
+- [x] **r52 系统返回文件桥 v2**：r51 失败根因 = ArkTS 页面 `ctx.cacheDir/filesDir` 实际 `/data/storage/el2/base/haps/electron/{cache,files}`，app.js 轮询应用级 `/data/storage/el2/base/{cache,files}` → 看不到请求（同日志 SystemThemeFile 4 paths / bridge_port 双路径证明）；修：新增 `BackRequestFile.ets`（4 路径 + 日志）、页面与 WebAbility 改调；asar 第 41 补丁 `2026-12-27-back-file-bridge-v2`（单窗口 `shownSurface`→`closeBySurface` 回主页面；主窗 hash `goBack`；无历史 `minimize` 回桌面；`[back]` 日志）；asar `b38d7f0c…`/79,211,072 B；1.21.2.3112/102103112 release 构建 36.4s；signed HAP 309,029,937 B（`53c52db0…`）/unsigned 307,407,762 B（`42c9cc4a…`）；已复制 Download；**未上传发行版（待验）**
+- [ ] 待：主人平板装 r52（1.21.2.3112）验系统返回（设置/动态/搜索/首页根/视频/直播）；验过后上传 GitCode 发行版 v1.21.2.3112（latest）；若仍失败看日志 `BackRequest` / `[back]` 关键行

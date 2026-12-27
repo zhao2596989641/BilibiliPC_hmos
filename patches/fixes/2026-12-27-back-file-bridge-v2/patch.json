@@ -1,0 +1,6 @@
+{
+  "inner": "main/app.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(back-key v4, 2026-12-27 / r52): app.js 返回轮询 v2——日志 [back]；单窗口有 surface 时直接 closeBySurface 回上一级；主窗 navigationHistory goBack，无历史则 minimize 回桌面；r51 文件桥在 ArkTS 侧只写 haps/electron 路径（不匹配 app.js 轮询的应用级路径）"
+}
