@@ -1,6 +1,6 @@
 # UPSTREAM · 上游版本与跟进
 
-> 最后核对：2026-12-22（已下载 v40 发布包并导入官方壳；sha256/二进制版本实测）；2026-12-26 r38 复核（当前 asar 30 补丁 / 79,203,059 B / md5 `6c4253d7…`，见 STATUS 当前构建行）。
+> 最后核对：2026-12-22（已下载 v40 发布包并导入官方壳；sha256/二进制版本实测）；2026-12-27 r43 复核（当前 asar 31 补丁 / 79,204,060 B / md5 `aad30f63…`，见 STATUS 当前构建行）。
 > 旧仓库的 `UPSTREAM.md`（完整历史）在 `../../bilibili-electron-HarmonyOS/docs/UPSTREAM.md`。
 
 ## 一、CPF Electron（鸿蒙化 Electron 运行时 + 官方壳）
@@ -32,7 +32,8 @@
 | 仓库 | https://github.com/msojocs/bilibili-linux （MIT） |
 | 最新 release | **`v1.21.2-1`**（2026-12-17 发布；`bilibili-asar-v1.21.2-1.tar.gz` 63,174,485 B，sha256 `337acdf75746b35f5c292ea5e64faf9b0e14aa1a3d007a70162625491bc68de2`） |
 | 旧仓基线 | `v1.21.1-1`（2026-12-12；asar `3f9b4b39`，70/70 断言） |
-| 新项目采用 | v1.21.2-1 的上游 `app.asar`（上游原包 **79,069,690 B / 7,842 文件 / sha256 `33e69726ef2b09bab6464ffd6183b2eb1b7544f383eb63f6b1bab43c04d1177a` / md5 `d044af22…` / package.json version 1.21.2**）；**截至 r38（2026-12-26）已叠 30 个补丁**（`vendor/asar/v1.21.2-1/manifest.json` 的 `local_build.replay_order` / `patches`），当前 asar **79,203,059 B / md5 `6c4253d77a3d52c50633ed3347285a9b` / sha256 `3cfe64f7d498b89e641a065458925207a634c6756f5c91d9d92dfe7fd0cf7fc9`**，见 `docs/STATUS.md` 当前构建行；配套 `app.asar.unpacked`（25 文件 1,970,889 B）、`extensions`（4 文件 8,603,391 B）、`app-update.yml`、`transcribe.py`。上游 tar 内 `app-asar.sha256` 写 560ca77c… 与实际不一致（上游校验文件未更新），以实测为准 |
+| 新项目采用 | v1.21.2-1 的上游 `app.asar`（上游原包 **79,069,690 B / 7,842 文件 / sha256 `33e69726ef2b09bab6464ffd6183b2eb1b7544f383eb63f6b1bab43c04d1177a` / md5 `d044af22…` / package.json version 1.21.2**）；**截至 r43（2026-12-27）已叠 31 个补丁**（`vendor/asar/v1.21.2-1/manifest.json` 的 `local_build.replay_order` / `patches`），当前 asar **79,204,060 B / md5 `aad30f63b1ad65c30b34a3331aae8f96` / sha256 `d034339539310a25b484aec03b0555ec2979a9419d9ce06cc30cab4a18c8ffba`**，见 `docs/STATUS.md` 当前构建行；配套 `app.asar.unpacked`（25 文件 1,970,889 B）、`extensions`（4 文件 8,603,391 B）、`app-update.yml`、`transcribe.py`。上游 tar 内 `app-asar.sha256` 写 560ca77c… 与实际不一致（上游校验文件未更新），以实测为准 |
+| 早期壳来源（参考/致谢） | [`5-Super-Rookie-5/bilibili-electron-HarmonyOS`](https://github.com/5-Super-Rookie-5/bilibili-electron-HarmonyOS)（MIT，Copyright (c) 2025 5superrookie5，停更 `27dd60f`）—— 旧壳的工程壳来源；新壳部分特性（碰一碰/分享/接续、托盘、快捷栏等）移植自旧壳，见 README §六 鸣谢 / NOTICE |
 | 下载经验 | GitHub 直连很慢/易截断（本次 17MB/63MB 截断），用 `https://ghfast.top/<github-url>` 镜像秒下；sha256 与 GitHub API digest 一致 |
 | 网络 | 直连 GitHub 可用；镜像可用 `https://ghfast.top/` 前缀 |
 

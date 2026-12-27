@@ -26,11 +26,11 @@
 | 应用显示名 | `哔哩哔哩` |
 | 设备类型 | **仅 `2in1`** |
 | SDK（沿用旧工程） | compile 26.0.1 / target 26.0.0 / compatible 6.0.0(20) |
-| 版本 | **`1.21.2.3101`** / versionCode `102103101`（2026-12-26 r40：按旧项目规则，上游前三段 1.21.2 + 自编译段 3101） |
+| 版本 | **`1.21.2.3103`** / versionCode `102103103`（r40 按旧项目规则定 3101 → r42 3102 → r43 3103；上游前三段 1.21.2 + 自编译段 3103 = 第 3 个大版本·中 1·小 03；规则见 `docs/DECISIONS.md` D-016） |
 | 签名 | 主人已在 DevEco 自动签名；r38 起 signingConfigs 不入库（本地 `build-profile.signing.json5` + `python3 scripts/build-signed.py`，见 PLAYBOOK §五） |
 | 目标内核 | CPF Electron **v40**（`v40.1.0-openharmony` / 发布包 `v40.0.1`） |
 | 回退内核候选 | CPF Electron **v37**（`v37.2.0-openharmony`，官方 README 标注维护中） |
-| 应用层 | `msojocs/bilibili-linux` **v1.21.2-1** `app.asar`（原包 79,069,690 B / sha256 `33e69726…`）+ 30 个本地补丁（`6c4253d7…` / 79,203,059 B，见 manifest 与 STATUS 当前构建行） |
+| 应用层 | `msojocs/bilibili-linux` **v1.21.2-1** `app.asar`（原包 79,069,690 B / sha256 `33e69726…`）+ **31 个**本地补丁（`aad30f63…` / 79,204,060 B，截至 r43；见 manifest 与 STATUS 当前构建行） |
 | 旧仓库 | `../bilibili-electron-HarmonyOS`（根迁移提交 `c3b0b5a`） |
 
 > 真机安装/启动由主人执行（DSH 沙箱内 hdc 不可用）；命令见 [docs/STATUS.md](docs/STATUS.md) §四。
@@ -49,8 +49,9 @@
 | [docs/UPSTREAM.md](docs/UPSTREAM.md) | 上游版本与链接（CPF / bilibili-linux） |
 | [docs/PLAYBOOK.md](docs/PLAYBOOK.md) | 环境与踩坑速查（精简版，详细见旧仓） |
 | [docs/LOGBOOK.md](docs/LOGBOOK.md) | 活动流水账 |
-| [docs/sessions/](docs/sessions/) | 每轮详细过程（r30–r38 按轮记录） |
+| [docs/sessions/](docs/sessions/) | 每轮详细过程（r30–r43 按轮记录；发布记录见 r40/r42/r43） |
 | [docs/reports/r38-permissions.md](docs/reports/r38-permissions.md) | module.json5 26 项权限逐项保留理由与 r38 修正记录 |
+| [docs/sessions/2026-12-27-r43-single-decor.md](docs/sessions/2026-12-27-r43-single-decor.md) | 最近一轮修复（r43 单窗口模式系统三键位置对齐）+ GitCode 发行版发布记录 |
 
 ---
 
@@ -58,7 +59,7 @@
 
 ```
 bilibili_PC/
-├── AppScope/                 应用配置（bundleName com.lyldeer.bilibiliPC / 显示名 哔哩哔哩 / 0.0.1）
+├── AppScope/                 应用配置（bundleName com.lyldeer.bilibiliPC / 显示名 哔哩哔哩 / 版本 1.21.2.3103）
 ├── electron/                 entry 模块（CPF v40 官方 ohos_hap 基线；libs/ 下 3 个 so 不入库）
 ├── web_engine/               HAR 模块（CPF v40 官方基线；resfile/resources 放上游 B 站 app.asar 等，不入库）
 ├── account_quick_login/      HAR 模块（CPF v40 官方基线，华为账号快捷登录）
@@ -73,10 +74,24 @@ bilibili_PC/
 └── oh-package.json5          工程包信息
 ```
 
-> 模块代码以 CPF v40 官方 `ohos_hap` 为基线，之后按轮次叠加了本地壳改动（r30–r38，见 `docs/sessions/` 与 `docs/STATUS.md`）；`app.asar` 叠加 30 个可重放补丁（`patches/`）。`electron/libs/` 的 so 被 `.gitignore` 忽略，来源/哈希见 `vendor/cpf/v40/manifest.json`。构建命令见 `docs/PLAYBOOK.md` §五（带签名用 `python3 scripts/build-signed.py`）。
+> 模块代码以 CPF v40 官方 `ohos_hap` 为基线，之后按轮次叠加了本地壳改动（r30–r38，见 `docs/sessions/` 与 `docs/STATUS.md`）；`app.asar` 叠加 31 个可重放补丁（`patches/`，截至 r43）。`electron/libs/` 的 so 被 `.gitignore` 忽略，来源/哈希见 `vendor/cpf/v40/manifest.json`。构建命令见 `docs/PLAYBOOK.md` §五（带签名用 `python3 scripts/build-signed.py`）。
 
 ---
 
 ## 五、许可证
 
 仓库自有内容（文档、脚本、壳功能代码与补丁）按 [LICENSE](LICENSE) 的 **MIT + NO CLAUDE License（MITNC-1.0，SPDX `LicenseRef-MITNC-1.0`）** 授权：对所有人（Anthropic, PBC 及其关联方、代表与相关自动化系统除外）提供 MIT 式的使用、修改、分发、再许可与销售权利，并明确保留文本与数据挖掘权利。该协议是 source-available（非 OSI 认可开源许可）。第三方与上游（`msojocs/bilibili-linux`、CPF/Electron/Chromium 等）仍保留各自原始许可（MIT/BSD/Apache 等），详见 [NOTICE.md](NOTICE.md)；上游 `bilibili-linux` 的 MIT 文本留存于 [LICENSES/msojocs-bilibili-linux-MIT.txt](LICENSES/msojocs-bilibili-linux-MIT.txt)。
+
+---
+
+## 六、鸣谢 / Acknowledgements
+
+本项目建立在以下开源工作之上，特此致谢：
+
+- **[msojocs/bilibili-linux](https://github.com/msojocs/bilibili-linux)**（MIT，Copyright (c) 2022 msojocs）—— 哔哩哔哩 PC 客户端 Electron 上游。本项目直接使用其 `app.asar`（v1.21.2-1）与注入层工具，在其上做薄壳与少量可重放补丁（`patches/`）。感谢 msojocs 的长期维护。
+- **[5-Super-Rookie-5/bilibili-electron-HarmonyOS](https://github.com/5-Super-Rookie-5/bilibili-electron-HarmonyOS)**（MIT，Copyright (c) 2025 5superrookie5，作者 sunshuyu）—— 早期的「哔哩哔哩 Electron 鸿蒙版」工程壳（停更于 `27dd60f`）。本项目的旧壳工程（`../bilibili-electron-HarmonyOS`）即源自它的工程壳；新项目中部分鸿蒙特性壳层代码/资源（碰一碰/分享/接续 `ContinuationShareAdapter` + `ShareMetaService`、快捷栏 `QuickBarTasks`、托盘菜单与托盘图标、preload 注入片段等）移植或参考自旧壳。感谢原作者的早期拓荒。
+- **[CPF-Electron/Electron](https://gitcode.com/CPF-Electron/Electron)**、**[CPF-Chromium/chromium](https://gitcode.com/CPF-Chromium/chromium)**（MIT / BSD-3-Clause 等）—— 鸿蒙化 Electron 运行时（`libelectron.so` 等）与官方 `ohos_hap` 壳基线。
+- **[Electron](https://github.com/electron/electron)** / **[Chromium](https://www.chromium.org/)** / **[Node.js](https://nodejs.org/)**、**OpenHarmony / HarmonyOS SDK / ArkTS / DevEco Studio** —— 运行时内核与工具链。
+- **哔哩哔哩（bilibili）官方 PC 客户端** —— 本项目是非官方移植，界面与交互以官方客户端为参照。
+
+相关许可原文与第三方声明：[LICENSE](LICENSE)、[NOTICE.md](NOTICE.md)、[LICENSES/msojocs-bilibili-linux-MIT.txt](LICENSES/msojocs-bilibili-linux-MIT.txt)、[LICENSES/5superrookie5-bilibili-electron-HarmonyOS-MIT.txt](LICENSES/5superrookie5-bilibili-electron-HarmonyOS-MIT.txt)。

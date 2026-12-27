@@ -3,7 +3,7 @@
 > 最后更新：**2026-12-27 12:1x**（**r43 单窗口模式系统三键位置对齐 single-decor v1**：新增第 31 个 asar 补丁 preload 转发 `window/mainCoveredChange`→`/probe?event=singleSurface`；主窗被视频/直播/universal surface 覆盖时 decorHeight 75→48、右边距 22→17（小窗 55/12），回首页恢复；versionName `1.21.2.3103` / versionCode `102103103`；asar `aad30f63…` / 79,204,060 B；signed HAP **310,566,772 B**（sha256 `6a639b75…`）、unsigned **308,930,786 B**（`f5debf74…`）；已发布到 Download 与 GitCode 发行版 `v1.21.2.3103`（标题 `1.21.2.3103（r43）`，附件已上传，匿名 Range 下载 302→206 长度一致）；待主人安装验收）
 > 历史：**2026-12-23 17:4x**（P2-1 第三轮验收：窗口 id 映射生效前 preload 在预热窗拿不到 `getWindowId()` 而回退到 Electron id=2，`bpcTargetWindow=browser2` 不存在 → 系统新建 Ability 并弹出残留实例键 `browser4` → 重复窗口 id → **最小化点卡片闪退**。第四轮修复：wid 未解析保持 0（不再用 eid 顶替）+ 视频挂钩/可见/聚焦时重查 + ArkTS 与 onAcceptWant 双重校验目标窗口必须存在/活跃；新包 **待验收**） **2026-12-26 22:2x r40**：版本号定 `1.21.2.3101` 并发布；**2026-12-27 00:0x r41**：最小化关窗修复（纯 ArkTS，未改版本）；**2026-12-27 00:2x**：许可证改 MITNC-1.0；**2026-12-27 00:3x r42**：升版 `1.21.2.3102` 并发布。
 > 修改规则：动过工程/版本/决策后立即更新本文件；过程细节放 `sessions/`。
-> **收尾状态（2026-12-26 21:34）**：主人决定「先改到这里」。当前构建 **r38**（HAP **310,539,737 B**；asar `6c4253d7…` / 79,203,059 B，30 补丁）；r30–r38 交付物见各轮 `sessions/`；r34–r36 相关修复主人反馈「看起来没啥问题了」（未逐项复验）；r37/r38 待主人安装验收；后续可选优化已暂缓（清单见 `TASKS.md` 文末「后续（暂缓）」）。 **2026-12-26 22:1x r39 终审完成 → 项目转入维护期**（只做 bug 修复/安全/上游跟进；可选 backlog 见 TASKS §十一）。 2026-12-26 22:2x r40：版本号定为 1.21.2.3101 并发布 signed/unsigned 双包。 2026-12-27 00:0x r41：最小化窗口系统叉号关不掉修复（min-close v1），壳层补 hideAbility；待主人验收。 2026-12-27 12:1x r43：单窗口模式系统三键位置对齐（single-decor v1），已发布 1.21.2.3103。 **2026-12-27 00:3x r42**：升版 `1.21.2.3102` / `102103102`（含 r41 min-close fix），signed/unsigned 双包发布到 Download 与 GitCode 发行版；`v1.21.2.3101` 发行版补 r40 旧包；许可证 MITNC-1.0；待主人验收。
+> **收尾与版本记录（时间线）**：2026-12-26 21:34 主人决定「先改到这里」，当时构建 **r38**（HAP 310,539,737 B；asar `6c4253d7…` / 79,203,059 B，30 补丁；r34–r36 修复后主人反馈「看起来没啥问题了」，未逐项复验；后续可选优化暂缓，清单见 `TASKS.md` §十一）。 **2026-12-26 22:1x r39 终审完成 → 项目转入维护期**（只做 bug 修复/安全/上游跟进；可选 backlog 见 TASKS §十一）。 2026-12-26 22:2x r40：版本号定为 1.21.2.3101 并发布 signed/unsigned 双包。 2026-12-27 00:0x r41：最小化窗口系统叉号关不掉修复（min-close v1），壳层补 hideAbility；待主人验收。 2026-12-27 12:1x r43：单窗口模式系统三键位置对齐（single-decor v1），已发布 1.21.2.3103。 **2026-12-27 00:3x r42**：升版 `1.21.2.3102` / `102103102`（含 r41 min-close fix），signed/unsigned 双包发布到 Download 与 GitCode 发行版；`v1.21.2.3101` 发行版补 r40 旧包；许可证 MITNC-1.0；待主人验收。
 
 ## 一、当前阶段
 
@@ -42,7 +42,7 @@
 2. **不照搬旧壳 430 处 `fix/feat` 补丁**：按“业务必需 / 平台适配 / 历史绕过（丢弃）”分类后，只在新壳上重写必需功能。
 3. **app.asar 尽量少 patch**：优先外移到 preload / 壳；必须 patch 的走补丁工具 + 断言验证。
 4. **so 管控**：锁定版本 + manifest（来源/大小/sha256）；默认用 CPF 预编译 so，需要改内核时才从 CPF 源码构建；**so 不进 Git LFS**（旧仓配额已 1.6/2.0 GiB）。
-5. **许可与上游**：仓库自有内容按根 `LICENSE` 的 **MIT + NO CLAUDE License（MITNC-1.0，SPDX `LicenseRef-MITNC-1.0`）** 授权（2026-12-27 由 MIT 改；对 Anthropic, PBC 及其关联方/代表/相关自动化系统不授予任何权利）；上游 `msojocs/bilibili-linux`（MIT）与 CPF/Electron/Chromium 等第三方仍保留各自原许可，MIT 文本见 `LICENSES/msojocs-bilibili-linux-MIT.txt`、`NOTICE.md`；新项目基本重写，不涉及 5-Super-Rookie-5 项目内容，一切以 `msojocs/bilibili-linux` 为上游。
+5. **许可与上游**：仓库自有内容按根 `LICENSE` 的 **MIT + NO CLAUDE License（MITNC-1.0，SPDX `LicenseRef-MITNC-1.0`）** 授权（2026-12-27 由 MIT 改；对 Anthropic, PBC 及其关联方/代表/相关自动化系统不授予任何权利）；上游 `msojocs/bilibili-linux`（MIT）、`5-Super-Rookie-5/bilibili-electron-HarmonyOS`（MIT，旧壳工程壳来源；部分壳层功能移植自旧壳）与 CPF/Electron/Chromium 等第三方仍保留各自原许可，MIT 文本见 `LICENSES/`（msojocs、5superrookie5 两份）、`NOTICE.md`；应用层一切以 `msojocs/bilibili-linux` 为上游，壳层以 CPF 官方 v40 为基线 + 旧壳/新写特性，详见 README §六 鸣谢（2026-12-27 更正：此前「不涉及 5-Super-Rookie-5」表述有误）。
 6. **签名**：由主人在 DevEco 中用自动签名完成（新包名需新签名，旧证书不通用）。
 7. **平台限制显式处理**：OHOS `window.hide()/minimize()` 不通知 Chromium、`--disable-renderer-backgrounding` 不支持；后台/前台状态在壳与主进程里显式同步，不靠 preload guard 兜底。
 
@@ -78,7 +78,7 @@
   ```
   验证后如异常，导出 hilog 到 `codes/bilibili_PC/logs/`，并告知现象与时间点。
 
-已确认（2026-12-21）：应用显示名 `哔哩哔哩`；vendor `lyldeer`；版本 `0.0.1` / versionCode `1000000`；应用分身保留（appClone / maxCount 5）；签名用 DevEco 自动签名；不涉及 5-Super-Rookie-5 项目内容。（许可证：2026-12-21 曾与 linux 上游一致为 MIT；**2026-12-27 起仓库自有内容改为 MITNC-1.0**，见 `LICENSE`、DECISIONS D-017；上游仍为 MIT。）
+已确认（2026-12-21）：应用显示名 `哔哩哔哩`；vendor `lyldeer`；版本 `0.0.1` / versionCode `1000000`；应用分身保留（appClone / maxCount 5）；签名用 DevEco 自动签名；（2026-12-27 更正：曾写「不涉及 5-Super-Rookie-5 项目内容」，实为旧壳工程壳源自该仓库、部分壳层功能移植自旧壳 → 已改在 README §六 鸣谢与 NOTICE 承认并附 MIT 原文）。（许可证：2026-12-21 曾与 linux 上游一致为 MIT；**2026-12-27 起仓库自有内容改为 MITNC-1.0**，见 `LICENSE`、DECISIONS D-017；上游仍为 MIT。）
 
 ## 五、Phase 0（✅ 完成）与 Phase 1（✅ Go）
 
