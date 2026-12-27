@@ -5,7 +5,7 @@
 
 ⚠️ **非官方项目**，与哔哩哔哩官方无关。客户端本体版权归上海宽娱数码科技有限公司所有；许可与第三方声明见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
 
-> 📌 **当前阶段（2026-12-27，r45 · 维护期，已构建 1.21.2.3105）**：项目处于维护期（只做 bug 修复/安全/上游跟进）。**版本 1.21.2.3105 / versionCode 102103105**；**设备类型 `2in1` + `tablet`**（r45 新增平板）；signed HAP **310,569,767 B**（sha256 `739448f98cbc95c5243724f02f6703775c5655c3c9224432cb09a5b457207984`）、unsigned HAP **308,944,175 B**（sha256 `5caf3557…`），在 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3105-{signed,unsigned}.hap`；本版仅 deviceTypes 加 tablet（electron/web_engine/account_quick_login + ohosTest 四个 module.json5）；asar 不变 `f6192e9f…` / 79,206,817 B（37 补丁）；详见 [docs/STATUS.md](docs/STATUS.md)、[docs/sessions/2026-12-27-r45-tablet.md](docs/sessions/2026-12-27-r45-tablet.md)。
+> 📌 **当前阶段（2026-12-27，r45 · 维护期，已构建 1.21.2.3105）**：项目处于维护期（只做 bug 修复/安全/上游跟进）。**版本 1.21.2.3105 / versionCode 102103105**；**设备类型 `2in1` + `tablet`**（r45 新增平板）；signed HAP **310,569,767 B**（sha256 `739448f98cbc95c5243724f02f6703775c5655c3c9224432cb09a5b457207984`）、unsigned HAP **308,944,175 B**（sha256 `5caf3557…`），在 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3105-{signed,unsigned}.hap`；本版仅 deviceTypes 加 tablet（electron/web_engine/account_quick_login + ohosTest 四个 module.json5）；asar 不变 `f6192e9f…` / 79,206,817 B（37 补丁）；详见 [docs/STATUS.md](docs/STATUS.md)、[docs/sessions/2026-12-27-r45-tablet.md](docs/sessions/2026-12-27-r45-tablet.md)；GitCode 发行版 [1.21.2.3105（r45）](https://gitcode.com/zhao2596989641/BilibiliPC_hmos/releases/tag/v1.21.2.3105)（附件同包）。
 > 旧项目保留在同级 [`../bilibili-electron-HarmonyOS`](../bilibili-electron-HarmonyOS)（已独立为旧仓库根），只作参考与回退，不再在新项目里继续缝补。
 
 ---

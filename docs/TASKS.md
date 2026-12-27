@@ -188,4 +188,4 @@
 - 观察（2026-12-27，搁置）：系统「设置 → 应用和元服务 → 应用启动管理 → 添加应用」的候选列表里没有「哔哩哔哩」。**不是侧载被排除**（主人确认其它 hdc 侧载 app 如 DSH 桌面、另一个哔哩哔哩可出现在列表）→ 可能是壳层 ability 配置被系统过滤（`EntryAbility.launchType=specified` / 多个 `exported` ability / `appClone` 等），未定位。设置页「开机自动启动」复选框（只读）读不到就显示置灰未勾选。主人 2026-12-27 表示用不到 → 暂不排查。
 - [x] **build r45（deviceTypes 加 tablet，2026-12-27）**：四个 module.json5 `deviceTypes: ["2in1","tablet"]`；版本 1.21.2.3105/102103105；asar 不变 `f6192e9f…`/79,206,817 B（37 补丁）；signed HAP 310,569,767 B（`739448f9…`）/unsigned 308,944,175 B（`5caf3557…`）；已复制 Download/Bilibili-PC
 - [ ] 待：主人安装 r45（1.21.2.3105）验收（2in1 回归；平板端未测——本机是 2in1）
-
+- [x] GitCode 发行版 `v1.21.2.3105`（标题 `1.21.2.3105（r45）`）附件：signed 310,569,767 B（asset 499352）/ unsigned 308,944,175 B（asset 499355），匿名 Range 206 长度一致；tag `v1.21.2.3105` 已 push
