@@ -222,5 +222,14 @@
 - [ ] 待：若还有别的页内浮层按返回直接桌面，按日志/页面名补选择器（r53 覆盖消息侧栏/消息二级页/base_alert/确认弹窗/搜索面板/侧栏更多/视频菜单）
 - [x] **r54 触屏适配：视频页触屏手势 v1**（按 `docs/TOUCH_ADAPTATION_PLAN.md`）：core.js 补丁 `2026-12-27-touch-core-mode`（`localStorage.__bpc_touch_mode` → B 站 onlyTouchMode：tap 显隐 UI / 双击播放暂停 / 横滑进度 / 双指倍速）；preload 前置 `2026-12-27-player-touch-gestures`（tablet+player.html：视频区单指竖滑左半屏亮度 → `/touch?type=brightness` → `AppWindowAdapter.setWindowBrightness`；右半屏系统音量 → `/touch?type=volume` → `AVVolumePanel`（页面常驻，position -1,-1）+ 网页 HUD）；`SystemThemeFile` deviceType；`MediaSessionAdapter` `/touch` 路由 + singleSurface 关闭恢复亮度；asar `a2eecff8…`/79,230,545 B/44 补丁；1.21.2.3114/102103114 release 52.2s；signed HAP 309,064,321 B（`03c7f813…`）/unsigned 307,438,915 B（`aff87769…`）；已复制 Download；**未上传发行版（待验）**
 - [ ] 待：主人平板（单窗口）装 r54（1.21.2.3114）验视频页触屏手势：单指点视频区显隐控制条 / 双击播放暂停 / 左半屏竖滑亮度 / 右半屏竖滑系统音量（HUD + 实际音量）/ 横滑进度 / 关闭视频亮度恢复 / 2in1 鼠标回归；日志看 `[touch]` 行；验过后上传 GitCode 发行版 v1.21.2.3114（latest）
+  - 日志备注（22:46 平板日志，已装 102103114）：10.8MB? `[touch] init path=/player.html device=tablet off=false`、竖滑亮度（`setWindowBrightness ok`）/音量（`volume window=… level=…`、`volumeChange`）日志均出现、`brightness restore on surface close` 出现；`[touch] touch-mode attr=0` 是 preload 后 1.5s 的早查（player 的 core.js 约 4.5s 后才加载），不代表 B 站触屏模式未启用——下次把该自检延后/循环
 - [ ] 待办（主人 22:11 指定）：触屏点击仍是鼠标逻辑——点击后光标停留在点击位置，可能触发 hover；后续加「触摸后隐藏光标/移开 hover」处理
 - [ ] 待：r54 之后 P3/P4 项（easy_go `mouse2TouchEventMode`、触屏 UI hover-only 按钮/进度条 touch 拖动、长按倍速、下滑最小化等）按实测再排
+
+## HDR（待办，2026-12-27 主人：之后可以适配一下）
+
+- [ ] 调研结论（2026-12-27，未实测）：CPF v40（Electron 40.1.0 / Chromium 144 OHOS）底层带 OHOS HDR 支持——`libelectron.so` 有 `EnableOhosHdr`（chromium_src 默认开启）、`[HDRVivid] OH_NativeWindow_SetColorSpace / NativeWindowHandleOpt`、`OhosVideoDecoder`（AVCodec 硬解，MIME 含 video/hevc、video/av01、video/dolby-vision）；CPF Electron 37/138 同步记录列有「HDR(HLG/HDR10) 播放」；项目本身无 HDR 适配、也未禁用。
+- [ ] B 站网页侧：画质 125=HDR 真彩、126=杜比视界；`fnval` 在 MSE 下含 HDR 位（16）；`enableHEVC` 取决于 `MediaSource.isTypeSupported('video/mp4; codecs="hev1.1.6.L120.90"')`，HDR10/杜比视界另有 `isHEVCHDR10TypeSupported`/`isHEVCDolbyVisionTypeSupported` 探测 → MSE 支持才出画质选项。需大会员 + HDR 片源；DRM/Widevine 未接。
+- [ ] 风险：r54 平板日志（22:43）有 `ConvertOhosDisplayColorSpace [HDRVivid] unsupported colorspace: 0`（显示端 colorspace 读出 0；其他 Electron 应用同样有）——是否影响 HDR 输出待确认。
+- [ ] 适配步骤（建议）：① preload 加「HDR 能力自检」日志（`MediaSource.isTypeSupported` 多个 HEVC/HDR10/DV codec 串、`video.canPlayType`）；② 平板上用大会员账号打开 HDR 视频，看画质菜单是否有 HDR 真彩/杜比视界并选中，hilog 看 `[HDRVivid]`/`OhosVideoDecoder`/`ConvertOhosDisplayColorSpace`；③ 有流但画面发灰/过曝 → 输出端 HDR 模式问题（壳层/CPF）；④ 菜单无 HDR → 查 MSE 能力，必要时试 Chromium HEVC feature 开关或等 CPF；⑤ 壳层可查 `display.hdrFormats`、按需调 XComponent `hdrBrightness`（API 20+，默认 1.0）。
+- 说明：本轮只记录，未改代码；等主人安排再适配。
