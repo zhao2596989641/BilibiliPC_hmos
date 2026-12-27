@@ -184,4 +184,4 @@
 - [ ] 待：主人安装 r43（1.21.2.3103）验收单窗口模式视频/直播系统三键对齐；多窗口播放窗/直播窗 48/17 回归；单窗口小窗 55/12
 - [x] **build r44（登录窗三键 + 网页三键源头隐藏 + 开机自启动只读，2026-12-27）**：登录窗只留系统关闭 ×（`isLoginWindow()` 标题「登录-哔哩哔哩」+ `windowTitle` 钩子）/网页 `.close-button` 隐藏（login.db7a533c.css）；网页自绘三键源头隐藏（index.8e510a75.css，三页共用，元素保留占位）；`AutoStartFile.ets`（autoStartupManager，Stage.onCreate+onForeground，落盘 .bpc-autostart.json）+ preload 拦截 config/getIsAppOpenAtLogin/setIsAppOpenAtLogin + Settings 页 v-checkbox disabled + focusChange/onActivated 重读；版本 1.21.2.3104/102103104；asar `f6192e9f…`/79,206,817 B（37 补丁）；signed 310,569,797 B（`af11251a…`）/unsigned 308,944,148 B（`31fdc3cd…`）；已复制 Download/Bilibili-PC
 - [ ] 待：主人安装 r44 验收——登录窗仅关闭 ×、网页三键不闪、设置页开机自动启动置灰且随系统开关变化（无需重启）
-
+- [x] GitCode 发行版 `v1.21.2.3104`（标题 `1.21.2.3104（r44）`）附件：signed 310,569,797 B（asset 498876）/ unsigned 308,944,148 B（asset 498880），匿名 Range 206 长度一致（2026-12-27 16:0x）；tag `v1.21.2.3104` 已 push
