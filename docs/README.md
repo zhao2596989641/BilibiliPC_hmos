@@ -25,6 +25,6 @@
 3. 涉及方案/边界的改动先看 [DECISIONS.md](DECISIONS.md) 与 [ARCHITECTURE.md](ARCHITECTURE.md)；
 4. 动手前后更新 STATUS / TASKS / LOGBOOK，并在 `sessions/` 留一轮记录。
 
-## 当前状态（2026-12-27，r46 · 维护期，已构建 1.21.2.3106 · release 构建）
+## 当前状态（2026-12-27，r47 · 维护期，已构建 1.21.2.3107 · release 构建）
 
-Phase 0–4 与 r30–r45 已完成；r39 终审后**由开发期转入维护期**。当前构建 **r46**：versionName `1.21.2.3106` / versionCode `102103106`；设备类型 `2in1` + `tablet`；**release 构建模式**（`buildMode: release` / `debug: false`）；signed HAP 309,020,384 B（sha256 `1f1173c0…`）、unsigned HAP 307,400,931 B（sha256 `bbc19377…`），在 `Download/com.lyldeer.dshdesktop/Bilibili-PC/`；asar 不变（`f6192e9f…` / 79,206,817 B / 37 补丁）。**发行版 v1.21.2.3106 待主人平板试装通过后再上传。** 当前真相以 [STATUS.md](STATUS.md) 为准；逐轮记录见 [sessions/](sessions/)（最新 `2026-12-27-r46-release-build.md`）。
+Phase 0–4 与 r30–r46 已完成；r39 终审后**由开发期转入维护期**。当前构建 **r47**：versionName `1.21.2.3107` / versionCode `102103107`；设备类型 `2in1` + `tablet`；release 构建模式；修**平板全屏视频抽搐**（showWindow 仅在 Electron hideAbility 隐藏过时才调 showAbility）；signed HAP 309,020,120 B（sha256 `7a8167c2…`）、unsigned HAP 307,401,195 B（sha256 `d9a6e758…`），在 `Download/com.lyldeer.dshdesktop/Bilibili-PC/`；asar 不变（`f6192e9f…` / 79,206,817 B / 37 补丁）。**发行版 v1.21.2.3107 待主人平板验收通过后再上传。** 当前真相以 [STATUS.md](STATUS.md) 为准；逐轮记录见 [sessions/](sessions/)（最新 `2026-12-27-r47-tablet-fullscreen-loop.md`）。

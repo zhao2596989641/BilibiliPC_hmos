@@ -191,4 +191,7 @@
 - [x] GitCode 发行版 `v1.21.2.3105`（标题 `1.21.2.3105（r45）`）附件：signed 310,569,767 B（asset 499352）/ unsigned 308,944,175 B（asset 499355），匿名 Range 206 长度一致；tag `v1.21.2.3105` 已 push
 - [x] **build r46（release 构建模式，2026-12-27）**：版本 1.21.2.3106/102103106；`python3 scripts/build-signed.py --product default --build-mode release`（58.9s）；module.json `buildMode: release` / `debug: false`；signed HAP 309,020,384 B（`1f1173c0…`）/unsigned 307,400,931 B（`bbc19377…`）；已复制 Download/Bilibili-PC（含平板安装命令）
 - [ ] 待：主人平板试装 r46 release 包（`hdc -t 59LYD25814200552 install -r …/哔哩哔哩-1.21.2.3106-signed.hap`）验收；通过后上传 GitCode 发行版 `v1.21.2.3106`（标题 `1.21.2.3106（r46）`）
+- [x] **r47 修平板全屏视频抽搐（2026-12-27）**：`AppWindowAdapter.showWindow` 仅 `hiddenByElectron`（Electron hideWindow→hideAbility）时才 `showAbility()`，否则 skip；根因 hilog（`/tmp/pad-hilog.txt`）：FULL_SCREEN 下 showAbility→SceneBoard minimize→桌面图标重唤→恢复全屏→再 showAbility，24s 20 轮 2↔4；版本 1.21.2.3107/102103107 release 构建（1m7.3s）；signed 309,020,120 B（`7a8167c2…`）/unsigned 307,401,195 B（`d9a6e758…`）→ Download/Bilibili-PC
+- [ ] 待：主人平板安装 r47（1.21.2.3107）验收全屏视频抽搐 + 2in1 回归（托盘/播控/全屏）；通过后上传发行版 v1.21.2.3107
+- [ ] 搜索页固定时间抽搐（疑 adblock 5s verifyDoc 还原→再藏）：主人 gather-logs 导出失败（多目标无 -t）→ 待用 `hdc -t <target> shell hilog > /tmp/x.txt` 重抓日志（哪个设备抽抓哪个）
 

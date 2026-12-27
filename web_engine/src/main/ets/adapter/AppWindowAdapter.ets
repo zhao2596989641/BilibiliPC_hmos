@@ -285,11 +285,29 @@ export class AppWindowAdapter extends BaseAdapter {
       LogUtil.error(TAG, '[ohoswindow] Failed to find and show the window, id: ' + id);
       return;
     }
-    this.hiddenByElectron.delete(id);
+    const wasHiddenByElectron: boolean = this.hiddenByElectron.delete(id);
     // feat(avsession): 窗口重新显示 → 允许其状态重新进入播控
     try {
       Inject.getOrCreate(MediaSessionAdapter).onWindowShown(id);
     } catch (eMediaShow) {
+    }
+    // fix(tablet-fullscreen-loop v1, 2026-12-27 / r47): 平板「全屏视频抽搐」。
+    // 平板（自由多窗关）窗口默认 FULL_SCREEN；全屏切换/恢复时 Chromium 的 Show/Activate 会频繁走到这里。
+    // 对已经在台前的 scene 再调 context.showAbility()（内部是 startAbility 自己）会被 SceneBoard 当成
+    // 「再次唤起当前焦点 session」→ 直接 minimize；系统再以桌面图标 reason 拉起(onNewWant) → 恢复全屏 →
+    // 又 Show → 又 showAbility → 又 minimize……实测 24 秒内 FULL_SCREEN↔MINIMIZE 抖动 20 轮
+    // （hilog SetWindowState 2↔4、showAbility success 后紧跟 SCBMain minimize）。
+    // showAbility 只用于把 Electron hideAbility() 隐藏的窗口重新显示（hideWindow 记在 hiddenByElectron）；
+    // 没被 Electron 隐藏时（可见 / 最小化——最小化由 activateWindow 的 restore 负责）不调 showAbility。
+    if (!wasHiddenByElectron) {
+      let curStatus: window.WindowStatusType | undefined = undefined;
+      try {
+        curStatus = this.getWindow(id)?.getWindowStatus();
+      } catch (eSt) {
+        curStatus = undefined;
+      }
+      LogUtil.info(TAG, `showWindow: not hidden by Electron (status=${curStatus}), skip showAbility, id=${id}`);
+      return;
     }
     const context = proxy.getWindowContext() as common.UIAbilityContext;
     context.showAbility()

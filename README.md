@@ -5,7 +5,7 @@
 
 ⚠️ **非官方项目**，与哔哩哔哩官方无关。客户端本体版权归上海宽娱数码科技有限公司所有；许可与第三方声明见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
 
-> 📌 **当前阶段（2026-12-27，r46 · 维护期，已构建 1.21.2.3106 · release 构建）**：项目处于维护期（只做 bug 修复/安全/上游跟进）。**版本 1.21.2.3106 / versionCode 102103106**；**设备类型 `2in1` + `tablet`**；**改用 release 构建模式**（`--build-mode release`，module.json `buildMode: release` / `debug: false`）；signed HAP **309,020,384 B**（sha256 `1f1173c0…`）、unsigned HAP **307,400,931 B**（sha256 `bbc19377…`），在 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3106-{signed,unsigned}.hap`；asar 不变 `f6192e9f…` / 79,206,817 B（37 补丁）；**发行版 v1.21.2.3106 待主人试装后再上传**；详见 [docs/STATUS.md](docs/STATUS.md)、[docs/sessions/2026-12-27-r46-release-build.md](docs/sessions/2026-12-27-r46-release-build.md)。
+> 📌 **当前阶段（2026-12-27，r47 · 维护期，已构建 1.21.2.3107 · release 构建）**：项目处于维护期。**版本 1.21.2.3107 / versionCode 102103107**；**设备类型 `2in1` + `tablet`**；**release 构建模式**；r47 修**平板全屏视频抽搐**（`AppWindowAdapter.showWindow` 仅 Electron hideAbility 隐藏过的窗口才调 `showAbility()`）；signed HAP **309,020,120 B**（sha256 `7a8167c2…`）、unsigned HAP **307,401,195 B**（sha256 `d9a6e758…`），在 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3107-{signed,unsigned}.hap`；asar 不变 `f6192e9f…` / 79,206,817 B（37 补丁）；**发行版 v1.21.2.3107 待主人平板验收后再上传**；详见 [docs/STATUS.md](docs/STATUS.md)、[docs/sessions/2026-12-27-r47-tablet-fullscreen-loop.md](docs/sessions/2026-12-27-r47-tablet-fullscreen-loop.md)。
 > 旧项目保留在同级 [`../bilibili-electron-HarmonyOS`](../bilibili-electron-HarmonyOS)（已独立为旧仓库根），只作参考与回退，不再在新项目里继续缝补。
 
 ---
@@ -26,11 +26,11 @@
 | 应用显示名 | `哔哩哔哩` |
 | 设备类型 | **`2in1` + `tablet`**（2026-12-27 r45 由「仅 2in1」改为 2in1 + tablet；四个 module.json5 同步） |
 | SDK（沿用旧工程） | compile 26.0.1 / target 26.0.0 / compatible 6.0.0(20) |
-| 版本 | **`1.21.2.3106`** / versionCode `102103106`（r40 3101 → r42 3102 → r43 3103 → r44 3104 → r45 3105 → r46 3106；上游前三段 1.21.2 + 自编译段 = 第 3 个大版本·中 1·小 06；规则见 `docs/DECISIONS.md` D-016） |
+| 版本 | **`1.21.2.3107`** / versionCode `102103107`（r40 3101 → r42 3102 → r43 3103 → r44 3104 → r45 3105 → r46 3106 → r47 3107；上游前三段 1.21.2 + 自编译段 = 第 3 个大版本·中 1·小 07；规则见 `docs/DECISIONS.md` D-016） |
 | 签名 | 主人已在 DevEco 自动签名；r38 起 signingConfigs 不入库（本地 `build-profile.signing.json5` + `python3 scripts/build-signed.py`，见 PLAYBOOK §五） |
 | 目标内核 | CPF Electron **v40**（`v40.1.0-openharmony` / 发布包 `v40.0.1`） |
 | 回退内核候选 | CPF Electron **v37**（`v37.2.0-openharmony`，官方 README 标注维护中） |
-| 应用层 | `msojocs/bilibili-linux` **v1.21.2-1** `app.asar`（原包 79,069,690 B / sha256 `33e69726…`）+ **37 个**本地补丁（`f6192e9f…` / 79,206,817 B，截至 r46；见 manifest 与 STATUS 当前构建行） |
+| 应用层 | `msojocs/bilibili-linux` **v1.21.2-1** `app.asar`（原包 79,069,690 B / sha256 `33e69726…`）+ **37 个**本地补丁（`f6192e9f…` / 79,206,817 B，截至 r47；见 manifest 与 STATUS 当前构建行） |
 | 旧仓库 | `../bilibili-electron-HarmonyOS`（根迁移提交 `c3b0b5a`） |
 
 > 真机安装/启动由主人执行（DSH 沙箱内 hdc 不可用）；命令见 [docs/STATUS.md](docs/STATUS.md) §四。
