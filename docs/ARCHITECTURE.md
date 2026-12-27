@@ -1,7 +1,7 @@
 # ARCHITECTURE · 架构、壳策略与 so 管控
 
 > 配套文档：[PLAN.md](PLAN.md)（路线）、[DECISIONS.md](DECISIONS.md)（决策）、[TASKS.md](TASKS.md)（待办）。
-> **实施进度（2026-12-27 r44）**：Phase 0–4 已完成，项目处于维护期；实际代码落点为 `electron`（entry）+ `web_engine`（HAR）+ `account_quick_login`（HAR），功能直接落在 `web_engine/src/main/ets/adapter/`、`ability/`、`application/` 等目录（未另拆 `features/*`）；app.asar 当前 v1.21.2-1 + 37 个可重放补丁（`f6192e9f…` / 79,206,817 B）；壳层部分特性参考自旧壳（旧壳工程壳框架源自 5-Super-Rookie-5；鸿蒙特性为本项目作者开发，见 README §六 鸣谢）。本文是架构基线，历史计划与最终实现的差异以 STATUS/sessions 为准。
+> **实施进度（2026-12-27 r45）**：Phase 0–4 已完成，项目处于维护期（r45 起 deviceTypes = 2in1 + tablet）；实际代码落点为 `electron`（entry）+ `web_engine`（HAR）+ `account_quick_login`（HAR），功能直接落在 `web_engine/src/main/ets/adapter/`、`ability/`、`application/` 等目录（未另拆 `features/*`）；app.asar 当前 v1.21.2-1 + 37 个可重放补丁（`f6192e9f…` / 79,206,817 B）；壳层部分特性参考自旧壳（旧壳工程壳框架源自 5-Super-Rookie-5；鸿蒙特性为本项目作者开发，见 README §六 鸣谢）。本文是架构基线，历史计划与最终实现的差异以 STATUS/sessions 为准。
 
 ## 一、分层
 

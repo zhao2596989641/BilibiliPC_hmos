@@ -4,8 +4,10 @@
     "type": "feature",
     "description": "$string:module_test_desc",
     "mainElement": "TestAbility",
+    // 2026-12-27 r45：设备类型加平板（2in1 + tablet）
     "deviceTypes": [
-      "2in1"
+      "2in1",
+      "tablet"
     ],
     "deliveryWithInstall": true,
     "installationFree": false,

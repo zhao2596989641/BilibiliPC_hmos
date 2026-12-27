@@ -13,7 +13,7 @@
 | 应用层 | 上游 `msojocs/bilibili-linux` 的 `app.asar` | 与 Windows 端同源（B 站 PC 客户端是 Electron 应用）；尽量少 patch |
 | 运行时 | CPF Electron **v40**（Electron 40 / Chromium 144 / Node 24.11.1） | CPF 当前最新；v37（Chromium 138，官方维护中）作回退候选 |
 | 壳 | CPF v40 官方 `ohos_hap` 为基线 + 独立功能模块 | 官方壳 140 个 ets / 613KB / 0 自定义补丁，67 项 NativeContext 已实现；不沿用旧壳 430 处补丁 |
-| 系统 | HarmonyOS（仅 2in1） | 平台限制显式处理 |
+| 系统 | HarmonyOS（2in1 + tablet；r45 加平板） | 平台限制显式处理 |
 
 ### 1.2 方案 2（ArkWeb 做前端 + CPF 内核）不可行 / 不选
 
