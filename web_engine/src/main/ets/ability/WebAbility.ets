@@ -695,6 +695,22 @@ export class WebAbility extends WebBaseAbility {
     });
   }
 
+  // feat(back-key v1, 2026-12-27 / r49): 系统返回（平板侧滑/返回键）适配——不能让它「退出整个软件」。
+  // 背景：targetSdkVersion≥12 时 UIAbility.onBackPressed 默认返回 true → 系统把 UIAbility 移到后台
+  // （用户体感＝整个应用退出）；期望是「返回上一级」。
+  // 页面层 @Entry 的 onBackPress（pages/Index.ets、pages/NodeHandleWindow.ets）已经先一步把返回交给
+  // nativeContext.OnBackToLastPage（Chromium 侧按历史后退）；这里兜底：万一页面层没被回调（不同窗口/形态），
+  // 能力层也走同一条路，避免默认的「移到后台」。
+  onBackPressed(): boolean {
+    LogUtil.info(TAG, '[back] WebAbility.onBackPressed xcomponentId=' + this.xcomponentId);
+    try {
+      this.nativeContext.OnBackToLastPage(this.xcomponentId);
+    } catch (eBack) {
+      LogUtil.warn(TAG, '[back] OnBackToLastPage failed: ' + JSON.stringify(eBack));
+    }
+    return true;
+  }
+
   onPrepareToTerminate(): boolean {
     if (this.hidingByApi) {
       LogUtil.info(TAG, 'Skip close event while hiding window: ' + this.xcomponentId);

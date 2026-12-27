@@ -201,9 +201,9 @@
 
 ## 触屏适配（r49+，规划见 docs/TOUCH_ADAPTATION_PLAN.md）
 
-- [ ] P0 调研+实测：平板触屏现状（OnTouchEvent/B站 web 自带 touch 处理）；player DOM/控件区；preload→main→ArkTS 亮度/音量通路；easyGo 字段试编；`setAppVolumePercentage` 可用性
+- [x] P0 调研（2026-12-27，部分）：MCP 文档核对（onBackPressed 默认/onBackPress 页面、setWindowBrightness、AVVolumePanel、easyGoc/easy_go、inputDevice、交互归一）；代码核对（页面 onBackPress→OnBackToLastPage、无 onBackPressed 覆写 → r49 已加兜底；player DOM 类名；XComponent）；通路未定（文件桥兜底）
+- [ ] P0 实测：平板触屏现状（OnTouchEvent / B站 web 自带 touch 处理）、back 真机表现（看 `[back]` 日志）
 - [ ] P1 preload `touch-gestures` v1：tap 显隐 UI / 双击播放暂停 / 左半竖滑亮度 / 右半竖滑音量 + HUD + `__bili_touchgesture_off` 开关
 - [ ] P2 壳层：`setWindowBrightness` 桥（退出恢复）；音量（应用音量或 AVVolumePanel）
 - [ ] P3 easy_go：`module.json5` `easyGo` + `easy_go.json`（tablet `xcomponentAndWebOnly`，2in1 `disabled`）；inputDevice 热插拔（可选）
 - [ ] P4 扩展：横滑 seek / 长按倍速 / 触屏 UI（hover-only 按钮、进度条拖动等）
-

@@ -104,3 +104,52 @@
 ## 5. 交付物
 
 - asar 新补丁 `touch-gestures`（preload snippet）+ HUD 样式；壳层 `AppWindowAdapter.setBrightness` + 音量桥；`easy_go.json` + `module.json5` `easyGo`；docs/session。
+
+## 6. 主人 2026-12-27 20:44 的 5 条决定/补充
+
+1. **音量走系统音量**（AVVolumePanel；不是应用音量）。
+2. 手势区左右内缩（避开系统边缘返回手势）——OK。
+3. **系统返回事件（关键）**：Electron 前端里如果不专门适配，系统返回后极大概率是整个软件退出，而不是返回上一级。
+4. **UI/三键**（后面几轮做）：平板（非自由多窗、非电脑模式）不需要三键 → 三键避让要单独适配；部分平板有「自由多窗 / 电脑模式」，行为接近 PC，切电脑模式时三键仍要显示。平板形态/状态（普通 / 自由多窗 / 电脑模式）鸿蒙应有专门 API → 后续轮次判定处理（UI 总归比壳体/后端简单，先做基础功能）。
+5. **托盘/生命周期**（放待办，等主人通知再做）：有些平板只有普通形态/自由多窗、没有托盘 → 注意生命周期，别清了后台还赖着不走；电脑模式有托盘，按 PC 方式适配。可能鸿蒙本身有处理 → 先不做，只记 TODO。
+
+## 7. P0 调研结论（2026-12-27）
+
+### 7.1 系统返回（已加兜底，待真机验）
+
+- 代码事实：
+  - 页面层 `electron/src/main/ets/pages/Index.ets` / `NodeHandleWindow.ets` 都是 `@Entry`，都有
+    `onBackPress(): boolean { this.nativeContext.OnBackToLastPage(this.xComponentId); return true; }`
+    （CPF 模板自带）。`OnBackToLastPage` 定义在 `web_engine/.../interface/CommonInterface.ts`（ArkTS→native）；
+    Chromium OHOS 有对应 `PlatformWindowDelegate::OnBackToLastPage()`（`ui/platform_window/platform_window_delegate.*`）。
+  - `UIAbility.onBackPressed()`（API10+；2in1 13+ / tablet 12+）：targetSdkVersion≥12 时**默认返回 true → UIAbility 移到后台**
+    （用户体感＝退出）；targetSdkVersion<12 默认 false → 销毁。官方「应用退出」文档有说明。
+  - 目前 WebAbility / WebBaseAbility **没有** 覆写 `onBackPressed`（=靠默认）。
+- 本轮加：`WebAbility.onBackPressed()` 覆写（r49）：打 `[back] WebAbility.onBackPressed xcomponentId=…`，调
+  `nativeContext.OnBackToLastPage(this.xcomponentId)`，`return true`（不销毁/不移后台）——作为页面层 onBackPress 没被回调时的兜底。
+- 待真机确认（平板，返回手势/返回键）：看 hilog 里有没有 `[back] WebAbility.onBackPressed` 或页面层 `onBackPress`（模板会打 log）；
+  `OnBackToLastPage` 是否真的触发网页历史后退（Chromium 侧 OnBackToLastPage 返回值语义）；历史栈为根时行为（当前：消费掉、什么都不发生？要不要改成最小化/回首页，待定）。
+- ⚠ 若页面层与能力层都会被回调 → 不能双重后退（本兜底只在页面层没消费时才会被系统调到，理论不重复）。
+
+### 7.2 亮度 / 音量（MCP 文档）
+
+- 亮度：`window.setWindowBrightness(value)`（0~1，-1 跟随系统）——窗口级；退出播放窗/退全屏要恢复 `-1`。
+- 音量（**系统音量**）：官方明确「应用无法直接调节系统音量」，只能通过 **`AVVolumePanel`**（ArkUI 组件，`@kit.AudioKit`；
+  `volumeLevel` 为 @Prop，「通过音量面板设置的音量值」，可设位置 `volumeParameter.position`）。→ 壳层要在 ArkUI 页面挂 AVVolumePanel 覆盖层，
+  由滑动手势驱动 `volumeLevel`（min/max 用 AudioVolumeGroupManager 取）；显示/隐藏由状态控制。
+- **通路（P0 未完全定）**：web(preload) → Electron main → ArkTS。已确认没有现成的 JS→ArkTS 直连；
+  native→ArkTS 绑定表是固定的。可行兜底：**文件桥**（r44 AutoStartFile 已验证 preload 能读 `/data/storage/el2/base/cache/…`）：
+  preload/main 写命令文件（如 `.bpc-touch-cmd.json`：seq/type/value/wid），ArkTS 侧定时器（~50ms）读 → 执行。
+  待 P1 实施时定周期/性能；或找更好的现存通道（→ 后续）。
+
+### 7.3 其它代码事实
+
+- 渲染面 `XComponent(SURFACE)`（WebWindow.ets / WebWindowNode.ets / WebSubWindow.ets）；壳层已有 ArkUI `PanGesture/PinchGesture/TapGesture`
+  → `MultiInputAdapter.OnPanEvent/OnPinchEvent` → native（已有手势通路，别抢）。
+- `webContents.canGoBack/goBack/clearHistory` 等 Electron API CPF 文档标「支持」（网页历史后退可用）。
+- player 页 DOM（`render/assets/player.38376ca7.js/.css`）：`.bpx-player-container`、`.bpx-player-video-wrap`、`.bpx-player-control-wrap`、
+  `.bpx-player-control-bottom*`、`.bpx-player-progress-area`、`.bpx-player-ctrl-btn`、`.bpx-player-video` 等；
+  控制条显隐有 `mouseenter/mouseleave`（`.bpx-player-control-wrap`）+ 状态 ref（Vue），触摸要另行接管（P1 详设）。
+- easy_go 配置（MCP）：`module.json5` 加 `easyGo` 字段（只允许 entry 模块，API 23+ 支持该标签）→ 指向 profile json；
+  两层：设备类型 → `multiModalInputOptions.mouse2TouchEventMode`（all/xcomponentAndWebOnly/disabled）+ `contextMenuOptions`（右键转长按，26.0.1+）。
+  计划：tablet `xcomponentAndWebOnly`、2in1 `disabled`（P3 再做，避免和 P1 手势一起上难定位）。
