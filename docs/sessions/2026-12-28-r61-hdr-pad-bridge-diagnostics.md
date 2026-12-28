@@ -60,7 +60,8 @@
 - 构建：`python3 scripts/build-signed.py --product default --build-mode release`（2026-12-28 09:57，BUILD SUCCESSFUL in 6 min 29 s 723 ms；一次通过，无 ArkTS error）。
 - signed HAP：309,076,012 B / sha256 `c658c9eca33c8d0df3b538d5545c8a295c22b51a9f3995b37cdebb165c3407dd`
 - unsigned HAP：307,451,801 B / sha256 `3c582e3c38925330fc52c56618cce58557858d88fb8adf15432256322c86cb18`
-- 已复制 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3121-{signed,unsigned}.hap`；**未上传 GitCode 发行版**。
+- 已复制 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3121-{signed,unsigned}.hap`。
+- **GitCode 发行版（2026-12-28 10:36–10:40 已上传）**：tag `v1.21.2.3121`（指向 `fc9253c`）；release `1.21.2.3121（r61）`，`release_status: latest`（`GET /releases/latest?type=latest` 复核 = `v1.21.2.3121`）；附件 `哔哩哔哩-1.21.2.3121-signed.hap`（asset id `502109`，309,076,012 B，PUT 239s 一次成功）。**unsigned 包**：10:40 起上传时上行网速掉到 ~0.1 MB/s，主人指示先停（已 kill 后台脚本），unsigned 已放到主人桌面（`~/Desktop/哔哩哔哩-1.21.2.3121-unsigned.hap`，307,451,801 B，sha256 `3c582e3c…` 一致）由主人手动上传；发行版当前只含 signed 附件。
 
 ## 三、待主人平板验证（HDR）
 
