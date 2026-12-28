@@ -1,0 +1,6 @@
+{
+  "inner": "main/app.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(pip-recover-event v1, 2026-12-29 / r69): window/isVisible 增加第 2 参标记；preload 在 leavepictureinpicture 传 \"__bpcPipRecover\" 且 surface 可见时，向该 surface 额外补发 window/playerWindowRecover（B 站播放页据此恢复 store.isVisible/心跳/暂停态；PiP 期间主窗 hide 已发 visibleChange false 把 store.isVisible 置 false，只补 visibleChange true 不足）"
+}

@@ -27,6 +27,8 @@
 
 ## 当前状态（2026-12-28，r65 平板验通过 ✓ 顶部避让专项结束 · 1.21.2.3125 · release 构建）
 
+当前构建 **r69**：1.21.2.3129 / 102103129（release）；r68 平板反馈四项修复（自由多窗顶部空白、PiP 返回无视频/反暂停、卡片长按 hover 自动播放、清晰度/倍速二级菜单）；signed HAP 309,173,753 B（`c5f6a334…`）、unsigned 307,542,476 B（`5e4df39d…`）；asar `f767c7fd…` / 79,318,466 B / 61 补丁；待平板验证，发行版未上传（最新已上传 `v1.21.2.3121` latest）；当前真相以 [STATUS.md](STATUS.md) 为准。
+
 当前构建 **r65**：1.21.2.3125 / 102103125（release）；顶部避让已通过平板实测（根容器 padding + 原生内容矩形 size 1758；全屏标志 `AppStorage.bpcPadFs`）；signed HAP 309,094,350 B（`57ec3901…`）、unsigned 307,466,231 B（`05e8d587…`）；asar `52b25866…` / 79,245,921 B / 50 补丁。**完结交接见 [HANDOVER-2026-12-28-pad-top.md](HANDOVER-2026-12-28-pad-top.md)**；发行版未上传（最新已上传 `v1.21.2.3121` latest）；当前真相以 [STATUS.md](STATUS.md) 为准。
 
 当前构建 **r65**：1.21.2.3125 / 102103125（release）；顶部避让：页面根容器 Stack padding-top 重新启用（bpcPadNormal/bpcSafeTopPx/bpcPadFs 全局标志，视频全屏归 0）+ r64 原生内容矩形（size 2800×1758）；signed HAP 309,094,350 B（`57ec3901…`）、unsigned 307,466,231 B（`05e8d587…`）；asar `52b25866…` / 79,245,921 B / 50 补丁。**专项交接见 [HANDOVER-2026-12-28-pad-top.md](HANDOVER-2026-12-28-pad-top.md)**；当前真相以 [STATUS.md](STATUS.md) 为准。

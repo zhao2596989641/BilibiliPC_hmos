@@ -255,6 +255,13 @@
 - [ ] **待主人平板验证 r63**：顶部是否整体下移 38.6vp、状态栏区域主题底色无缝；视频全屏是否铺满（不留 82px 条）；退出全屏恢复；日志 `[pad-top] init top=82`、`setDefaultBounds statusBarHeight=82 drawableTop=82 drawableH=1758`、`applyRect top=82 h=1758`、全屏 `appRect top=0 h=1840`、原生 `OnWindowRectChange … pos (0,82) size (2800X1758)`
 - [ ] 待：若 r63 原生矩形仍不移动 Chromium 内容 → 下一步只能页面 DOM 注入（顶栏 fixed 单独抵消）或非全屏窗口/隐藏状态栏方案；多窗口（独立播放窗/直播窗/外链窗）顶部避让也需补（当前只覆盖单窗口模式 browser1 内的所有 surface）
 
+## r69（r68 平板反馈四项修复：自由多窗顶部空白 / PiP 返回无视频 / 卡片长按 hover 自动播放 / 播放页清晰度·倍速菜单，已出包待验）
+
+- [x] **r69 修改（2026-12-28 22:5x–23:0x）**：① 自由多窗顶部空白：`Index.ets`/`NodeHandleWindow.ets` `getPadTop()` 非平板普通模式返回 0（原来回退 LocalStorage `statusBarHeight`=82）；② PiP 返回无视频：`handleIsWindowVisible(event,__bpcArg)` 收到 `__bpcPipRecover` 且可见时向该 surface 补发 `window/playerWindowRecover`；preload `leavepictureinpicture` 发 `ipc.sendSync('window/isVisible','__bpcPipRecover')`（0/150/450ms），恢复 B 站播放页 `store.isVisible`；③ 卡片长按 hover 自动播放：v5 `openCardHover/closeCardHover` 与 r68 `openMenu` 都去掉 wrap `mouseenter`，r69 CSS 显示 `.bili-watch-later`、隐藏 `.bili-video-card__mask`；④ 清晰度/倍速菜单：v5 `suppressTouchHover` 对播放器控制区放行 hover 兼容事件 + r69 前置脚本 click 兜底合成 mouseenter/点外合成 mouseleave。新增 5 个补丁（1 prepend + 4 replace）。
+- [x] **r69 构建（2026-12-28 23:02）**：`1.21.2.3129` / `102103129`（release，BUILD SUCCESSFUL in 2 min 55 s）；asar 61 补丁 `f767c7fd…` / 79,318,466 B（verify_asar PASS；preload/app.js node --check PASS）；signed HAP 309,173,753 B（`c5f6a334…`）/unsigned 307,542,476 B（`5e4df39d…`）；已复制 Download；**未上传 GitCode 发行版**；session `docs/sessions/2026-12-28-r69-touch5-card-ctrl-pip-freemulti.md`
+- [ ] **待主人平板验证 r69**：① 自由多窗顶部无 82 空白、切回普通顶部避让正常（`[pad-top] padNormal sync=0/1`）；② PiP 返回有画面且双击能播放（`pip leave event -> marker` / `pip recover marker(...) vis=true` / `[bpc] pip recover event -> playerWindow`）；③ 卡片长按只出菜单/稍后再看，不自动播预览；④ 清晰度/倍速二级菜单弹出且选项生效（`ctrl hover pass` / `ctrl click -> synth mouseenter`）；⑤ r67/r68 回归
+- [ ] 待：r69 验过后上传 GitCode 发行版 `v1.21.2.3129`（latest；当前最新仍是 v1.21.2.3121）
+
 ## r68（自由多窗/普通模式切换 + PiP 反暂停 + 卡片长按菜单 + 精选搜索框，已出包待验）
 
 - [x] **r68 修改（2026-12-28 22:0x）**：① `WebAbility` 实时同步 `bpcPadNormal`（windowStatusChange FLOATING↔非、`window_pcmode_switch_status` 观察）+ 立即刷新三键/矩形 + 切换后 1px 矩形抖动（350/520/900/1070ms）让 Chromium 按 density 1.8↔2.125 重算 viewport；`applyPadWindowRect` 自由多窗复位整窗；② CPF `main/app.js` `handleIsWindowVisible` 对单窗口 surface 可见时同步 `window/visibleChange=true`（补丁 `2026-12-28-visible-change-sync`）修 PiP 返回 B 站 `Ue.value=false` 反暂停；③ preload 前置 `2026-12-28-touch-mobile-v5-r68`：卡片长按直接派发 `.more_dropdown` mouseenter 打开三点菜单 + 吞掉释放首击 + 点外收起；精选页搜索框 right=92px（小窗按钮左右各 30px），首页 28px，激活态居中

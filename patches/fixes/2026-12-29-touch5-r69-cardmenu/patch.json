@@ -1,0 +1,6 @@
+{
+  "inner": "main/assets/bili-preload.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(touch5 r69, 2026-12-29 / r69): r68 卡片长按打开三点菜单时不再对 .bili-video-card__image--wrap 派发 mouseenter（避免触发 B 站 inline-player hover 自动播放）"
+}

@@ -1,0 +1,10 @@
+    function openCardHover(card) {
+      try { card.classList.add('bpc-longpress-hover'); } catch (e) {}
+      fireCardHover(card, true);
+      tlog('card longpress open');
+    }
+    function closeCardHover(card) {
+      if (!card) { return; }
+      try { card.classList.remove('bpc-longpress-hover'); } catch (e) {}
+      fireCardHover(card, false);
+    }

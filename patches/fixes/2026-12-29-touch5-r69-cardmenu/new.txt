@@ -1,0 +1,11 @@
+    function openMenu(card) {
+      try {
+        if (!card) { return; }
+        card.classList.add('bpc-longpress-hover');
+        // fix(touch5 r69, 2026-12-29): 不再对 .bili-video-card__image--wrap 派发 mouseenter（会启动 B 站 inline-player
+        // hover 自动播放）；只对 .more_dropdown 派发 mouseenter 打开三点菜单，稍后再看由 r69 CSS 显示。
+        var md = moreMenu(card);
+        if (md) { fireHover(md, 'mouseenter'); menuCard = card; tlog('card longpress menu open'); }
+        else { tlog('card longpress no menu'); }
+      } catch (e0) {}
+    }

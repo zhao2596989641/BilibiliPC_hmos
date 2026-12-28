@@ -1,0 +1,11 @@
+    function openCardHover(card) {
+      try { card.classList.add('bpc-longpress-hover'); } catch (e) {}
+      // fix(touch5 r69, 2026-12-29): 不再向 .bili-video-card__image--wrap 派发合成 mouseenter——该事件同时触发 B 站
+      // inline-player 的 hover 自动播放（v-inline-player：mouseenter 后 delay 600ms connect/play），长按只要菜单+稍后再看；
+      // 稍后再看改由 r69 CSS（.bpc-longpress-hover .bili-watch-later）显示，三点菜单由 r68 的 .more_dropdown mouseenter 打开。
+      tlog('card longpress open');
+    }
+    function closeCardHover(card) {
+      if (!card) { return; }
+      try { card.classList.remove('bpc-longpress-hover'); } catch (e) {}
+    }

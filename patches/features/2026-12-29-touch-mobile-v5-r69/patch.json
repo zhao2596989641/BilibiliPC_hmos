@@ -1,0 +1,6 @@
+{
+  "mode": "prepend",
+  "inner": "main/assets/bili-preload.js",
+  "new": "touch-mobile-v5-r69.js",
+  "desc": "fix(touch-mobile v5.2, 2026-12-29 / r69): 卡片长按态 CSS 显示稍后再看/隐藏统计遮罩（不再派发 wrap mouseenter 避免 hover 自动播放）；PiP leavepictureinpicture 发 window/isVisible 标记 __bpcPipRecover，主进程补发 window/playerWindowRecover 恢复 B 站 store.isVisible"
+}

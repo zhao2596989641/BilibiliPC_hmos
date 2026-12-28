@@ -1,0 +1,25 @@
+    // fix(touch5 r69, 2026-12-29): 播放器控制区的二级菜单（清晰度/倍速/字幕/设置/音量等）在 B 站 core.js 里
+    // 是 mouseenter 打开、mouseleave 关闭（container.addEventListener("mouseenter", onMouseEnterHandler)）。
+    // 触控点按产生的兼容 mouseenter 若被全局 hover 屏蔽吞掉，点清晰度/倍速就不会出二级菜单；这里只对播放器
+    // 控制区放行，其余卡片/页面的 hover 仍照旧屏蔽。
+    function isPlayerCtrlHoverTarget(t) {
+      try {
+        if (!t || !t.closest) { return false; }
+        return !!t.closest('.bpx-player-control-wrap, .bpx-player-control-top, .bpx-player-control-bottom, .bpx-player-control-entity, .bpx-player-control-mask, .bpx-player-ctrl-btn, .bpx-player-ctrl-quality, .bpx-player-ctrl-quality-menu-wrap, .bpx-player-ctrl-playbackrate, .bpx-player-ctrl-playbackrate-menu, .bpx-player-ctrl-subtitle, .bpx-player-ctrl-subtitle-box, .bpx-player-ctrl-setting, .bpx-player-ctrl-setting-box, .bpx-player-ctrl-volume, .bpx-player-ctrl-volume-box, .bpx-player-ctrl-eplist, .bpx-player-ctrl-viewpoint, .bpx-player-progress-area, .bpx-player-progress-wrap');
+      } catch (ePh) { return false; }
+    }
+    function suppressTouchHover(e) {
+      try {
+        if (!e || e.__bpcAllow) { return; }
+        if (!fromTouch(e)) { return; }
+        if (isPlayerCtrlHoverTarget(e.target)) {
+          if (e.type === 'mouseenter') {
+            var bpcBtn = null;
+            try { bpcBtn = e.target && e.target.closest ? e.target.closest('.bpx-player-ctrl-btn') : null; } catch (eBt) {}
+            if (bpcBtn) { tlog('ctrl hover pass'); }
+          }
+          return;
+        }
+        e.stopImmediatePropagation();
+      } catch (eH) {}
+    }

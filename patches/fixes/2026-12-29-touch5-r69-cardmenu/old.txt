@@ -1,0 +1,11 @@
+    function openMenu(card) {
+      try {
+        if (!card) { return; }
+        card.classList.add('bpc-longpress-hover');
+        var wrap = card.querySelector('.bili-video-card__image--wrap') || card.querySelector('.bili-video-card__image');
+        fireHover(wrap, 'mouseenter');
+        var md = moreMenu(card);
+        if (md) { fireHover(md, 'mouseenter'); menuCard = card; tlog('card longpress menu open'); }
+        else { tlog('card longpress no menu'); }
+      } catch (e0) {}
+    }

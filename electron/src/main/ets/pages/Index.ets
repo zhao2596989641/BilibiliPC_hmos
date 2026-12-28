@@ -99,6 +99,8 @@ struct Index {
       }
     } catch (ePad0) {
     }
-    return this.getStatusBarHeight();
+    // fix(pad-r69 v1, 2026-12-29): 非平板普通模式（自由多窗/2in1/电脑模式）不再回退 LocalStorage
+    // statusBarHeight（启动时的 82px）——否则切自由多窗后根 padding 仍留 82px 顶部空白；与 NodeHandleWindow 一致。
+    return 0;
   }
 }

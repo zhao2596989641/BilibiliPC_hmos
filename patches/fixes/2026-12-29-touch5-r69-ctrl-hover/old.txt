@@ -1,0 +1,7 @@
+    function suppressTouchHover(e) {
+      try {
+        if (!e || e.__bpcAllow) { return; }
+        if (!fromTouch(e)) { return; }
+        e.stopImmediatePropagation();
+      } catch (eH) {}
+    }

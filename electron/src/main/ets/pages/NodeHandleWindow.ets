@@ -200,7 +200,10 @@ struct NodeHandleWindow {
   }
 
   // fix(pad-top v4, 2026-12-28 / r65): 平板普通模式（bpcPadNormal=1）→ 状态栏高度；视频全屏（bpcPadFs=1）→ 0；
-  // 其余形态（2in1 / 自由多窗 / 电脑模式）→ 原 getStatusBarHeight()（本机为 0）。
+  // 其余形态（2in1 / 自由多窗 / 电脑模式）→ 0。
+  // fix(pad-r69 v1, 2026-12-29): r68 切自由多窗时 bpcPadNormal 已同步为 0，但这里回退到 LocalStorage
+  // statusBarHeight（启动时写入的 82，切换模式后从不更新）→ 根 padding 仍是 82px，自由多窗顶部留出系统
+  // 状态栏空白。非平板普通模式一律不再加顶部 padding（原生内容矩形由 WebAbility.applyPadWindowRect 处理）。
   getPadTop(): number {
     try {
       if (this.padNormal === 1) {
@@ -208,6 +211,6 @@ struct NodeHandleWindow {
       }
     } catch (ePad0) {
     }
-    return this.getStatusBarHeight();
+    return 0;
   }
 }

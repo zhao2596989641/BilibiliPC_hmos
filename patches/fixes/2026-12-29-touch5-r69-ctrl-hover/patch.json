@@ -1,0 +1,6 @@
+{
+  "inner": "main/assets/bili-preload.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(touch5 r69, 2026-12-29 / r69): 触控 hover 屏蔽对播放器控制区（清晰度/倍速/字幕/设置/音量/进度条）放行兼容 mouseenter/mouseleave，修点清晰度/倍速不出二级菜单（B 站 core.js 这些菜单靠 mouseenter 打开）"
+}
