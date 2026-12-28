@@ -230,6 +230,14 @@
 - [ ] 待办（主人 22:11 指定）：触屏点击仍是鼠标逻辑——点击后光标停留在点击位置，可能触发 hover；后续加「触摸后隐藏光标/移开 hover」处理
 - [ ] 待：r54 之后 P3/P4 项（easy_go `mouse2TouchEventMode`、触屏 UI hover-only 按钮/进度条 touch 拖动、长按倍速、下滑最小化等）按实测再排
 
+## r63（顶部避让：原生窗口内容矩形，已出包待验）
+
+- [x] **r62 平板实测（19:16–19:18 日志）**：① 滑动不再误弹右键菜单 ✓、② 菜单点别处能关 ✓、③ 进度条已抬高 ✓、⑤ 外链三键多余还原/最大化按钮已隐藏 ✓；**④ 顶部避让仍无变化**（`[pad-top] padNormal=1 top=82` 已写、页面 NodeHandleWindow、根 Stack padding 对 NodeContent 无效）
+- [x] **r63 顶部避让（原生窗口内容矩形）**：WebAbility `onWindowStageCreate` 在 loadContent 前同步读 TYPE_SYSTEM 顶部 82px（平板+普通模式）→ `storage.statusBarHeight=82`（`WebNodeHandleWindow.setDefaultBounds` → `OnWindowInitSize` drawableRect top 82 / h 1758）+ `displayAdapter.setStatusBarHeight`；新增 `applyPadWindowRect` → `OnWindowRectChange({top:82,h:1758})`（windowStatusChange / avoidAreaChange / 800·2000ms 兜底）；`AppWindowAdapter.applyPadTopRect`：setFullscreen→top=0、unMaximize→top=82；页面移除 r62 根 Stack padding、保留根 Stack 背景；`WebNodeHandleWindow`/`WebWindow` 加 `[pad-top] setDefaultBounds` 日志
+- [x] **r63 构建（2026-12-28 19:33）**：`1.21.2.3123` / `102103123`（release；首次 15s 失败=WebWindow `xcomponentId` 大小写笔误，修正后 SUCCESS）；asar 不变 50 补丁 `52b25866…`/79,245,921 B（verify_asar PASS）；signed HAP 309,089,199 B（`a07f2933…`）/unsigned 307,463,187 B（`0a54531d…`）；已复制 Download；**未上传 GitCode 发行版**；见 `docs/sessions/2026-12-28-r63-pad-top-native-rect.md`
+- [ ] **待主人平板验证 r63**：顶部是否整体下移 38.6vp、状态栏区域主题底色无缝；视频全屏是否铺满（不留 82px 条）；退出全屏恢复；日志 `[pad-top] init top=82`、`setDefaultBounds statusBarHeight=82 drawableTop=82 drawableH=1758`、`applyRect top=82 h=1758`、全屏 `appRect top=0 h=1840`、原生 `OnWindowRectChange … pos (0,82) size (2800X1758)`
+- [ ] 待：若 r63 原生矩形仍不移动 Chromium 内容 → 下一步只能页面 DOM 注入（顶栏 fixed 单独抵消）或非全屏窗口/隐藏状态栏方案；多窗口（独立播放窗/直播窗/外链窗）顶部避让也需补（当前只覆盖单窗口模式 browser1 内的所有 surface）
+
 ## r62（平板适配重启：5 项反馈，已出包待验）
 
 - [x] **r62 构建（2026-12-28 18:39）**：`1.21.2.3122` / `102103122`（release）；asar 50 补丁 `52b25866…` / 79,245,921 B（verify_asar PASS）；signed HAP 309,089,736 B（sha256 `7285f2e6…`）/unsigned 307,462,651 B（`85a82a1e…`）；已复制 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3122-{signed,unsigned}.hap`；**未上传 GitCode 发行版**；见 `docs/sessions/2026-12-28-r62-pad-fixes.md`

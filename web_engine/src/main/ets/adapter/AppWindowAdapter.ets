@@ -345,6 +345,48 @@ export class AppWindowAdapter extends BaseAdapter {
     this.showWindow(id);
   }
 
+  // fix(pad-top v2, 2026-12-28 / r63): 平板普通模式顶部避让（原生窗口内容矩形）。
+  // full=true（视频全屏）：top=0 铺满整窗；full=false（退出全屏/还原）：top=状态栏高度（82px），内容整体下移。
+  // 仅 deviceType=tablet 且 isPadNormalModel()（平板普通模式）时执行；2in1/自由多窗/电脑模式不动。
+  private applyPadTopRect(windowClass: window.Window, id: number, full: boolean): void {
+    try {
+      if (deviceInfo.deviceType !== 'tablet' || this.ctxAdapter.isPadNormalModel() !== true) {
+        return;
+      }
+      const proxy = this.abilityManager.getProxy(id);
+      if (!proxy) {
+        return;
+      }
+      const xcompId: string = proxy.getWindowId();
+      if (!xcompId) {
+        return;
+      }
+      let topPx: number = 0;
+      if (!full) {
+        try {
+          const sysArea = windowClass.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
+          topPx = sysArea.topRect.height > 0 ? sysArea.topRect.height : 0;
+        } catch (eArea) {
+          topPx = 0;
+        }
+      }
+      const prop = windowClass.getWindowProperties();
+      const drawTop: number = prop.drawableRect.top;
+      const fullHeight: number = prop.drawableRect.height + drawTop;
+      const windowBound: window.Rect = {
+        left: prop.windowRect.left + prop.drawableRect.left,
+        top: prop.windowRect.top + topPx,
+        width: prop.drawableRect.width,
+        height: fullHeight - topPx,
+      };
+      this.nativeContext.OnWindowRectChange(xcompId, windowBound, 0);
+      LogUtil.info(TAG, '[pad-top] appRect top=' + topPx + ' h=' + windowBound.height + ' w=' + windowBound.width +
+        ' fs=' + (full ? 1 : 0) + ' win=' + xcompId);
+    } catch (ePadTopRect) {
+      LogUtil.warn(TAG, '[pad-top] appRect failed: ' + JSON.stringify(ePadTopRect));
+    }
+  }
+
   @LogMethod
   setFullscreen(id: number) {
     let windowClass = this.getWindow(id);
@@ -352,6 +394,8 @@ export class AppWindowAdapter extends BaseAdapter {
       LogUtil.error(TAG, 'Failed to obtain the main window.');
       return;
     }
+    // fix(pad-top v2, 2026-12-28 / r63): 视频全屏（Electron setFullScreen）→ 顶部避让矩形归 0（内容铺满整窗）。
+    this.applyPadTopRect(windowClass, id, true);
 
     if (this.deviceInfoAdapter.isNormalWindowMode()) {
       this.abilityManager.getProxy(id)?.updateAvoidAreaStatus(true);
@@ -554,6 +598,8 @@ export class AppWindowAdapter extends BaseAdapter {
       LogUtil.error(TAG, 'Failed to obtain the main window.');
       return;
     }
+    // fix(pad-top v2, 2026-12-28 / r63): 退出视频全屏/还原 → 顶部避让矩形恢复为状态栏高度。
+    this.applyPadTopRect(windowClass, id, false);
     // fix(fs-exit v2, 2026-12-25): 退全屏/还原入口留痕 + 350ms 后仍在 FULL_SCREEN 再 recover 一次
     // 背景（2026-12-25 日志）：全屏退出/关窗时会走这里，但偶发失败（1300001 = already MODE_RECOVER）
     // 或窗口没缩；老壳 11-28/12-05 的 fs-exit 系列就是修这个。

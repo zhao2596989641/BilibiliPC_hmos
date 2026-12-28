@@ -61,11 +61,6 @@ struct NodeHandleWindow {
   };
   @LocalStorageLink('xcomponentId') xComponentId: string = '';
   @LocalStorageProp('statusBarHeight') statusBarHeight: number = 0;
-  // fix(pad-top v1, 2026-12-28 / r62): 平板普通模式 → 顶部状态栏避让（根容器 Stack 加 padding-top=状态栏高度；
-  // Stack 背景铺满整窗（含状态栏区域）→ 不需要单独的状态栏颜色填充算法）；本窗口全屏（视频全屏）时 padding 归 0。
-  @LocalStorageProp('bpcFsActive') fsActive: boolean = false;
-  @StorageProp('bpcPadNormal') padNormal: number = 0;
-  @StorageProp('bpcSafeTopPx') safeTopPx: number = 0;
   // feat(theme-system): 深色开屏第一帧的 ArkUI 底色（由 WebAbility 按系统/应用主题传入，默认白）。
   @LocalStorageProp('initialBackgroundColor') initialBackgroundColor: string = '#FFFFFF';
   // feat(splash-overlay, 2026-12-23): 主窗在网页内容就绪前盖一层与 startWindow 同款的 logo，
@@ -185,27 +180,13 @@ struct NodeHandleWindow {
     }
     .width('100%')
     .height('100%')
-    // fix(pad-top v1, 2026-12-28 / r62): 「元素壳」根容器整体加状态栏高度 padding → 子元素整体下移；
-    // 背景色仍在根容器自身上（padding 区域同样被背景铺满），状态栏区域透出主题底色。
+    // fix(pad-top v1, 2026-12-28 / r62): 根容器背景铺满整窗（状态栏区域透出主题底色）。
+    // fix(pad-top v2, 2026-12-28 / r63): 根容器 padding 对 NodeContent(ContentSlot) 不生效（r62 实测），
+    // 顶部避让改由 WebAbility 走原生 OnWindowInitSize/OnWindowRectChange（statusBarHeight 下移 Chromium 窗口内容）。
     .backgroundColor(this.backgroundColor_)
-    .padding({
-      top: this.getPadTop(),
-    })
   }
 
   getStatusBarHeight(): number {
     return this.getUIContext().px2vp(this.statusBarHeight);
-  }
-
-  // fix(pad-top v1, 2026-12-28 / r62): 仅平板且普通模式（bpcPadNormal=1）做顶部避让；视频全屏（本窗口 FULL_SCREEN）时归 0。
-  // 其余形态（2in1 / 自由多窗 / 电脑模式）保持原来的 statusBarHeight 避让（通常为 0）。
-  getPadTop(): number {
-    try {
-      if (this.padNormal === 1) {
-        return this.getUIContext().px2vp(this.fsActive ? 0 : this.safeTopPx);
-      }
-    } catch (ePad0) {
-    }
-    return this.getStatusBarHeight();
   }
 }

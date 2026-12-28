@@ -275,6 +275,8 @@ export class WebAbility extends WebBaseAbility {
               (status === window.WindowStatusType.FULL_SCREEN ? 1 : 0) + ' win=' + this.xcomponentId);
           } catch (eFsSt) {
           }
+          // fix(pad-top v2, 2026-12-28 / r63): 窗口状态变化时同步顶部避让矩形（全屏时 top=0 铺满）。
+          this.applyPadWindowRect(data, status);
           if (status === window.WindowStatusType.MINIMIZE || this.deviceModeChangeEvent === undefined) {
             return;
           }
@@ -480,6 +482,22 @@ export class WebAbility extends WebBaseAbility {
                     tp = 0;
                   }
                   AppStorage.setOrCreate('bpcSafeTopPx', tp);
+                  // fix(pad-top v2, 2026-12-28 / r63): 同步本窗口 LocalStorage.statusBarHeight 与原生窗口内容矩形。
+                  try {
+                    storage.setOrCreate('statusBarHeight', tp);
+                  } catch (eStT) {
+                  }
+                  try {
+                    this.displayAdapter?.setStatusBarHeight(tp);
+                  } catch (eDispT) {
+                  }
+                  try {
+                    if (deviceInfo.sdkApiVersion >= 20) {
+                      this.nativeContext.OnAvoidAreaChangeCallback(tp);
+                    }
+                  } catch (eCbT) {
+                  }
+                  this.applyPadWindowRect(data, data.getWindowStatus());
                   LogUtil.info(TAG, '[pad-top] change top=' + tp + ' win=' + this.xcomponentId);
                 }
               } catch (eTp2) {
@@ -493,6 +511,26 @@ export class WebAbility extends WebBaseAbility {
         }
       }
     });
+
+    // fix(pad-top v2, 2026-12-28 / r63): 顶部避让改走「原生窗口内容矩形」——平板走 NodeContent(ContentSlot) 链路，
+    // ArkUI 根容器 padding 不会移动 Chromium 画出来的内容（r62 根 Stack padding 实测无效）；CPF 原本在
+    // onPadWindowStageCreate 里把 statusBarHeight 写进 LocalStorage → WebNodeHandleWindow.setDefaultBounds()
+    // 用 drawableRect.top+statusBarHeight 调 OnWindowInitSize；本机 isSystemModePc=true 跳过该函数 → statusBarHeight 恒 0。
+    // 这里在 loadContent 之前同步读取状态栏高度（仅平板+普通模式），写 AppStorage/DisplayAdapter/本窗口 storage。
+    let padTopInitPx: number = 0;
+    try {
+      if (deviceInfo.deviceType === 'tablet' && this.contextAdapter?.isPadNormalModel() === true) {
+        const padWindow = windowStage.getMainWindowSync();
+        const padSysArea = padWindow.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
+        padTopInitPx = padSysArea.topRect.height > 0 ? padSysArea.topRect.height : 0;
+        AppStorage.setOrCreate('bpcPadNormal', 1);
+        AppStorage.setOrCreate('bpcSafeTopPx', padTopInitPx);
+        this.displayAdapter?.setStatusBarHeight(padTopInitPx);
+        LogUtil.info(TAG, '[pad-top] init top=' + padTopInitPx + ' win=' + this.xcomponentId);
+      }
+    } catch (ePadInit) {
+      LogUtil.warn(TAG, '[pad-top] init failed: ' + JSON.stringify(ePadInit));
+    }
 
     const para: Record<string, Object | string[] | IUpdateStyle | boolean> = {
       'abilityId': this.abilityId,
@@ -511,10 +549,35 @@ export class WebAbility extends WebBaseAbility {
       }
     };
     let storage: LocalStorage = new LocalStorage(para);
+    if (padTopInitPx > 0) {
+      try {
+        storage.setOrCreate('statusBarHeight', padTopInitPx);
+      } catch (eSbInit) {
+      }
+    }
     try {
       storage.setOrCreate('bpcFsActive',
         windowStage.getMainWindowSync().getWindowStatus() === window.WindowStatusType.FULL_SCREEN);
     } catch (eFsInit) {
+    }
+    // fix(pad-top v2, 2026-12-28 / r63): 页面加载后再补两次顶部避让矩形（保证 OnWindowInitSize 之后原生窗口也收到调整；
+    // 首次 800ms、二次 2000ms，均为幂等设置）。仅平板普通模式生效（applyPadWindowRect 内判定）。
+    try {
+      setTimeout(() => {
+        try {
+          const padWinA = windowStage.getMainWindowSync();
+          this.applyPadWindowRect(padWinA, padWinA.getWindowStatus());
+        } catch (ePadTA) {
+        }
+      }, 800);
+      setTimeout(() => {
+        try {
+          const padWinB = windowStage.getMainWindowSync();
+          this.applyPadWindowRect(padWinB, padWinB.getWindowStatus());
+        } catch (ePadTB) {
+        }
+      }, 2000);
+    } catch (ePadT) {
     }
     windowStage.loadContent(this.getContentPath(), storage, (err, data) => {
       if (err.code) {
@@ -837,6 +900,46 @@ export class WebAbility extends WebBaseAbility {
     }
     this.nativeContext.OnWindowEvent(this.xcomponentId, WebAbility.WINDOW_CLOSE);
     return true;
+  }
+
+  // fix(pad-top v2, 2026-12-28 / r63): 平板普通模式顶部避让（原生窗口内容矩形）。
+  // NodeContent(ContentSlot) 链路下 Chromium 直接画到窗口表面，ArkUI 根容器 padding 不会移动内容（r62 实测无效）。
+  // 用 CPF 既有回调 OnWindowRectChange 把本窗口 Chromium 窗口矩形改为「顶部让出状态栏高度」；视频全屏（FULL_SCREEN）时 top=0 铺满。
+  // 仅 deviceType=tablet 且 isPadNormalModel()（平板普通模式）时执行；2in1/自由多窗/电脑模式不动。
+  private applyPadWindowRect(windowClass: window.Window, status: window.WindowStatusType): void {
+    try {
+      if (deviceInfo.deviceType !== 'tablet' || this.contextAdapter?.isPadNormalModel() !== true) {
+        return;
+      }
+      const full: boolean = status === window.WindowStatusType.FULL_SCREEN;
+      let topPx: number = 0;
+      if (!full) {
+        try {
+          const sysArea = windowClass.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
+          topPx = sysArea.topRect.height > 0 ? sysArea.topRect.height : 0;
+        } catch (eArea) {
+          topPx = 0;
+        }
+      }
+      const prop = windowClass.getWindowProperties();
+      let dTop: number = prop.drawableRect.top;
+      let dHeight: number = prop.drawableRect.height;
+      const dLeft: number = prop.drawableRect.left;
+      const dWidth: number = prop.drawableRect.width;
+      // 与 onPadWindowStageCreate 的原生公式保持一致（先归零 drawableRect.top，再加状态栏高度）。
+      let fullHeight: number = dHeight + dTop;
+      const windowBound: window.Rect = {
+        left: prop.windowRect.left + dLeft,
+        top: prop.windowRect.top + dTop + topPx - dTop,
+        width: dWidth,
+        height: fullHeight - topPx,
+      };
+      this.nativeContext.OnWindowRectChange(this.xcomponentId, windowBound, 0);
+      LogUtil.info(TAG, '[pad-top] applyRect top=' + windowBound.top + ' h=' + windowBound.height +
+        ' w=' + windowBound.width + ' fs=' + (full ? 1 : 0) + ' win=' + this.xcomponentId);
+    } catch (ePadRect) {
+      LogUtil.warn(TAG, '[pad-top] applyRect failed: ' + JSON.stringify(ePadRect));
+    }
   }
 
   private onPadWindowStageCreate(windowClass: window.Window, storage: LocalStorage) {

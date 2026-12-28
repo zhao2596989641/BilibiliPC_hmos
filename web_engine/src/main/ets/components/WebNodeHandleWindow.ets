@@ -109,6 +109,8 @@ export struct WebNodeHandleWindow {
         height: prop.drawableRect.height - this.statusBarHeight
       }
       let displayId = prop.displayId ?? ConfigData.INVALID_DISPLAY_ID;
+      LogUtil.info(WebNodeHandleWindow.TAG, '[pad-top] setDefaultBounds statusBarHeight=' + this.statusBarHeight +
+        ' drawableTop=' + drawableRect.top + ' drawableH=' + drawableRect.height + ' win=' + this.xComponentId);
       this.nativeContext.OnWindowInitSize(windowRect, drawableRect, displayId);
     }
  

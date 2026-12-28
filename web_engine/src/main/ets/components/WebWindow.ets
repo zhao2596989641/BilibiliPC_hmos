@@ -154,6 +154,8 @@ export struct WebWindow {
       }
 
       let displayId = prop.displayId ?? ConfigData.INVALID_DISPLAY_ID;
+      LogUtil.info(WebWindow.TAG, '[pad-top] setDefaultBounds statusBarHeight=' + this.statusBarHeight +
+        ' drawableTop=' + drawableRect.top + ' drawableH=' + drawableRect.height + ' win=' + this.xComponentId);
       this.nativeContext.OnWindowInitSize(windowRect, drawableRect, displayId);
     }
 

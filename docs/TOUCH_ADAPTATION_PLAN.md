@@ -1,3 +1,5 @@
+> **实施进度（19:5x 更新）**：r62 平板验——右键菜单/菜单关闭/进度条/外链三键已通过；顶部避让仍无效（ArkUI 根 Stack padding 对 NodeContent 无效）→ r63 改原生窗口内容矩形（`storage.statusBarHeight=82` → `OnWindowInitSize` drawableRect 下移 + `OnWindowRectChange`；`AppWindowAdapter` 全屏→top 0、退出→top 82）。详见 `docs/sessions/2026-12-28-r63-pad-top-native-rect.md`。
+
 > **实施进度（18:4x 更新）**：r62（`1.21.2.3122`，已出包待验）：修 r61 平板反馈 5 项——preload 手势 v4（滑动不再误触长按右键菜单；菜单打开时点别处可关）、底部避让 CSS 注入重试（进度条抬高）、平板普通模式顶部避让（NodeHandleWindow/Index 根 Stack 整体 padding-top + 背景铺满，全屏归 0）、外链窗口 `.ohos-window-btn` 隐藏。详见 `docs/sessions/2026-12-28-r62-pad-fixes.md`。
 
 > **实施进度（09:3x 更新）**：r60（1.21.2.3120，未出包）按主人指示**回退到 r55**（r56–r59 的平板避让壳层实验全部撤销），并在 r55 上修两个 bug：① 竖滑音量/亮度时同时左右滑不再带动进度条（preload 手势 v3：锁轴 >12px 主轴即锁、竖向锁定后捕获拦 touchmove、双指清空手势）；② 非全屏播放器底部控制条避让小横条（WebAbility 平板块直接读 TYPE_NAVIGATION_INDICATOR 底 59px → AppStorage.bpcBottomAvoidPx → /touch state bottom → r55 的 --bpc-bottom-avoid CSS）。r55 已验：输入源严格分流、单击延迟 320ms 判双击、全屏返回退全屏、全屏 HUD、状态栏显示。待做：HDR（下一轮）、触屏 UI hover-only 控件/进度条 touch 拖动、长按倍速、点击后光标 hover 等；详见 `docs/sessions/2026-12-28-r60-revert-r55-fixes.md`。
