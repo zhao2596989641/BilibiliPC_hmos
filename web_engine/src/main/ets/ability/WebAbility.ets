@@ -267,6 +267,14 @@ export class WebAbility extends WebBaseAbility {
       try {
         data.on('windowStatusChange', (status) => {
           this.nativeContext.OnWindowStatusChange(this.xcomponentId, status);
+          // fix(pad-top v1, 2026-12-28 / r62): 本窗口是否全屏（FULL_SCREEN）→ 页面「元素壳」顶部 padding 归 0（视频全屏铺满）。
+          // LocalStorage 是每个窗口各自的（storage 在下方创建），不会因为别的窗口全屏而影响本窗口。
+          try {
+            storage.setOrCreate('bpcFsActive', status === window.WindowStatusType.FULL_SCREEN);
+            LogUtil.info(TAG, '[pad-top] windowStatus=' + status + ' fsActive=' +
+              (status === window.WindowStatusType.FULL_SCREEN ? 1 : 0) + ' win=' + this.xcomponentId);
+          } catch (eFsSt) {
+          }
           if (status === window.WindowStatusType.MINIMIZE || this.deviceModeChangeEvent === undefined) {
             return;
           }
@@ -443,6 +451,43 @@ export class WebAbility extends WebBaseAbility {
           } catch (eNav0) {
             LogUtil.warn(TAG, '[touch] navAvoid setup failed: ' + JSON.stringify(eNav0));
           }
+          // fix(pad-top v1, 2026-12-28 / r62): 平板普通模式 → 顶部状态栏避让。
+          // bpcPadNormal = 平板且普通模式（isPadNormalModel；自由多窗/2in1/电脑模式不避让）；
+          // bpcSafeTopPx = 状态栏高度（px，本机 82）；页面（NodeHandleWindow/Index）给根容器 Stack 加 padding-top，
+          // 根容器背景铺满整窗（含状态栏区域）→ 无需单独的状态栏颜色填充算法。
+          try {
+            const padNormal: number = this.contextAdapter?.isPadNormalModel() === true ? 1 : 0;
+            AppStorage.setOrCreate('bpcPadNormal', padNormal);
+            const readTopAvoid = (): void => {
+              try {
+                const sysArea = data.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
+                let tp: number = sysArea.topRect.height;
+                if (tp < 0) {
+                  tp = 0;
+                }
+                AppStorage.setOrCreate('bpcSafeTopPx', tp);
+                LogUtil.info(TAG, '[pad-top] padNormal=' + padNormal + ' top=' + tp + ' win=' + this.xcomponentId);
+              } catch (eTp) {
+                LogUtil.warn(TAG, '[pad-top] read top failed: ' + JSON.stringify(eTp));
+              }
+            };
+            readTopAvoid();
+            data.on('avoidAreaChange', (ev: window.AvoidAreaOptions) => {
+              try {
+                if (ev.type === window.AvoidAreaType.TYPE_SYSTEM) {
+                  let tp: number = ev.area.topRect.height;
+                  if (tp < 0) {
+                    tp = 0;
+                  }
+                  AppStorage.setOrCreate('bpcSafeTopPx', tp);
+                  LogUtil.info(TAG, '[pad-top] change top=' + tp + ' win=' + this.xcomponentId);
+                }
+              } catch (eTp2) {
+              }
+            });
+          } catch (ePadTop) {
+            LogUtil.warn(TAG, '[pad-top] setup failed: ' + JSON.stringify(ePadTop));
+          }
         } catch (exception) {
           LogUtil.error(TAG, 'Failed to set window status on pad onWindowStageCreate');
         }
@@ -466,6 +511,11 @@ export class WebAbility extends WebBaseAbility {
       }
     };
     let storage: LocalStorage = new LocalStorage(para);
+    try {
+      storage.setOrCreate('bpcFsActive',
+        windowStage.getMainWindowSync().getWindowStatus() === window.WindowStatusType.FULL_SCREEN);
+    } catch (eFsInit) {
+    }
     windowStage.loadContent(this.getContentPath(), storage, (err, data) => {
       if (err.code) {
         LogUtil.error(TAG, 'Failed to load the content: ' + JSON.stringify(err));

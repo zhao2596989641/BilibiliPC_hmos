@@ -1,0 +1,6 @@
+{
+  "inner": "main/assets/bili-preload.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(touch-gestures v4, 2026-12-28 / r62): 修平板上滑动手势误触发长按右键菜单（触摸位移>2px 或手势锁定后捕获吞 contextmenu）；右键菜单打开时放行点击给 B 站 windowClick 关闭（含合成 click 兜底）；底部避让 CSS 注入改可重试（DOMContentLoaded/readystatechange/定时）并加 avoid/style/ctxmenu 诊断日志"
+}

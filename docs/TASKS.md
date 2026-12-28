@@ -230,6 +230,18 @@
 - [ ] 待办（主人 22:11 指定）：触屏点击仍是鼠标逻辑——点击后光标停留在点击位置，可能触发 hover；后续加「触摸后隐藏光标/移开 hover」处理
 - [ ] 待：r54 之后 P3/P4 项（easy_go `mouse2TouchEventMode`、触屏 UI hover-only 按钮/进度条 touch 拖动、长按倍速、下滑最小化等）按实测再排
 
+## r62（平板适配重启：5 项反馈，已出包待验）
+
+- [x] **r62 构建（2026-12-28 18:39）**：`1.21.2.3122` / `102103122`（release）；asar 50 补丁 `52b25866…` / 79,245,921 B（verify_asar PASS）；signed HAP 309,089,736 B（sha256 `7285f2e6…`）/unsigned 307,462,651 B（`85a82a1e…`）；已复制 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3122-{signed,unsigned}.hap`；**未上传 GitCode 发行版**；见 `docs/sessions/2026-12-28-r62-pad-fixes.md`
+- [x] ① 滑动误触长按/右键菜单：preload 手势 v4（`patches/features/2026-12-28-touch-gestures-v4`）——全局触摸位移跟踪 + window capture `contextmenu`：位移 >2px 或手势已锁定 → `preventDefault + stopImmediatePropagation`（日志 `[touch] ctxmenu blocked moved=… kind=…`）；静止长按仍放行 B 站右键菜单
+- [x] ② 右键菜单点别处关不掉：v4——`onDown` 在 `menuOpen()`（`.bpx-player-contextmenu.bpx-player-active`）时不启动手势、不 preventDefault；`suppressCompatMouse` 对 click 放行；pointerup 后 80ms 仍开着则 `document.body` 合成 click 兜底（B 站 `windowClick` 捕获 hide + stopPropagation）
+- [x] ③ 进度条没抬高：v4 `ensureStyle()` 注入重试（立即 + DOMContentLoaded/readystatechange + 300/1200/3000ms）——疑 r61 在 DOM 就绪前 `appendChild` 失败导致 `--bpc-bottom-avoid` 规则丢失；加 `[touch] style injected …`、`[touch] avoid bottom=… cls=… fs=… style=…`；diag 改 `v4=1 style=…`
+- [x] ④ 平板普通模式顶部避让（尝试「元素壳整体 padding」）：`WebAbility` 平板通用块写 `bpcPadNormal`（`isPadNormalModel`）+ `bpcSafeTopPx`（`TYPE_SYSTEM` 82px，avoidAreaChange 更新）；`NodeHandleWindow`/`Index` 根容器 Stack `.padding(top: getPadTop())` + Stack `.backgroundColor(主题底色)`（背景铺满含 padding 的整窗），删 Row 的 statusBarHeight padding；每窗口 LocalStorage `bpcFsActive`（windowStatusChange==FULL_SCREEN）→ padding 归 0；2in1/自由多窗/电脑模式沿用 statusBarHeight（0）
+- [x] ⑤ 外链窗口三键位置多出「还原/最大化」：OHOS 分支 `.ohos-window-btn`；新增 append 补丁 `patches/fixes/2026-12-28-web-winbtn-ohos` 往 `index.8e510a75.css` 追加 `.ohos-window-btn{visibility:hidden!important}`
+- [ ] **待主人平板验证 r62**：① 竖滑/斜滑不再弹右键菜单，静止长按仍弹、再长按别处可关；② 菜单打开时点视频区别处能关且不误触播放暂停/显隐；③ 进度条上移 27.8 CSS px（日志 `style=1`、`avoid bottom=27.8 cls=1 fs=0`）；④ 平板普通模式主页/播放窗/直播窗/外链窗口顶部整体下移 38.6vp 且状态栏区域主题底色无缝，视频全屏时归 0；⑤ 外链窗口右上只剩系统三键；日志 `[pad-top] padNormal=1 top=82 win=…`、`[pad-top] windowStatus=… fsActive=0|1`、`[touch] ctxmenu blocked …`、`[touch] style injected …`、`[touch] avoid …`、`diag … v4=1 style=1`
+- [ ] 待：r62 验过后上传 GitCode 发行版 `v1.21.2.3122`（latest；当前仓库最新发行版仍是 v1.21.2.3121）
+- [ ] 待：r61 HDR 带 info 的日志确认（`[hdr] display … bridged=`、`[hdr] brightnessInfo …`；不用重测 HDR，启动一次即可）
+
 ## HDR（r61 第 1 轮已做诊断 + 显示 HDR 能力桥接，待平板验证）
 
 - [x] 调研结论（r61，2026-12-28 复核 MCP + CPF-Chromium `v144-openharmony` 源码）：B 站网页侧 `Player capabilities` 已 `HEVC:true, HEVC_HDR10:true`（MSE 支持 HEVC Main10/HDR10），无需改网页探测（**禁止假报 `MediaSource.isTypeSupported`**——会花屏）；CPF `ui/ozone/platform/ohos/host/ohos_screen.cc` 以 `display.colorSpaces` 判定 HDR（`BT2020_PQ(10)→CreateHDR10`、`BT2020_HLG(9)→CreateHLG`，然后 `DisplayColorSpaces` 设 HDR 输出 `RGBA_1010102` + `sdrNits`/`currentHeadroom`）；平板日志一直 `ConvertOhosDisplayColorSpace [HDRVivid] unsupported colorspace: 0`（`Display.colorSpaces` 只有 UNKNOWN(0)）→ Chromium 判屏 SDR；`ohos_video_decoder.cc` 帧颜色空间取 `decoder_config_.color_space_info()`（MSE colr）、`hdr_metadata` 取 config；`ohos_util.cc::UpdateOhNativeWindow`（`OH_NativeWindow_SetColorSpace`）未见调用点；XComponent 由 ArkUI NDK 创建，`hdrBrightness` 不支持且默认 1.0，不调；`@ohos.display`/`hdrCapability`：HDRFormat `VIDEO_HLG=1/VIDEO_HDR10=2/VIDEO_HDR_VIVID=3`、ColorSpace `BT2020_HLG=9/BT2020_PQ=10`、BrightnessInfo 默认 `1.0/1.0/500.0`。

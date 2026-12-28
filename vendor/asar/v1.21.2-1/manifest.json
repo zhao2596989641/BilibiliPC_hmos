@@ -102,13 +102,15 @@
       "patches/fixes/2026-12-27-back-exit-fullscreen (fix(back-key v6, 2026-12-27 / r55): 返回先退全屏——单窗口 surface/非主窗关闭/后退前探测 document.fullscreenElement，有则 exitFullscreen 并消费本次返回)",
       "patches/features/2026-12-27-player-touch-gestures-v2 (feat(touch-input v2, 2026-12-27 / r55): preload 前置手势 v2——按 pointerType 分流（不再看 deviceType）；单击延迟 320ms/双击只暂停、竖滑亮度/系统音量+HUD（跟随 fullscreenElement）、非全屏控制条底部避让（--bpc-bottom-avoid，来自 /touch/state bottom）；横向/双指留给 B 站 Hammer；触摸兼容鼠标事件拦截)",
       "patches/features/2026-12-28-touch-gestures-v3 (fix(touch-gestures v3, 2026-12-28 / r60): 在 r55 手势 v2 上修竖滑联动进度条——锁轴 >12px 主轴即锁 + 竖向锁定后捕获阶段拦 touchmove；双指清空单指手势；保留 --bpc-bottom-avoid CSS）",
-      "patches/features/2026-12-28-hdr-capability-log (feat(hdr v1, 2026-12-28 / r61): preload 前置 hdr-log——MSE HEVC/HDR10/DV/AV1 探测能力自检日志，仅诊断)"
+      "patches/features/2026-12-28-hdr-capability-log (feat(hdr v1, 2026-12-28 / r61): preload 前置 hdr-log——MSE HEVC/HDR10/DV/AV1 探测能力自检日志，仅诊断)",
+      "patches/features/2026-12-28-touch-gestures-v4 (fix(touch-gestures v4, 2026-12-28 / r62): 修平板上滑动手势误触发长按右键菜单（触摸位移>2px 或手势锁定后捕获吞 contextmenu）；右键菜单打开时放行点击给 B 站 windowClick 关闭（含合成 click 兜底）；底部避让 CSS 注入改可重试（DOMContentLoaded/readystatechange/定时）并加 avoid/style/ctxmenu 诊断日志)",
+      "patches/fixes/2026-12-28-web-winbtn-ohos (fix(web-winbtn-ohos v1, 2026-12-28 / r62): 外链窗口（universal）OHOS 分支的 .ohos-window-btn（还原/最大化按钮）visibility:hidden 隐藏，和已有系统三键不重复)"
     ],
     "result": {
       "path": "web_engine/src/main/resources/resfile/resources/app.asar",
-      "size": 79239511,
-      "sha256": "11c7aec681ff747bed133779870659e52ce0ef2a3fd3cd071270b8f9c637ced7",
-      "md5": "ebb0d6bf1ac9916da05ef167e2e073a3",
+      "size": 79245921,
+      "sha256": "0cbe77a84fcffbb4afbbe0cf09990f6f10555448b8af52c4298330d0d7660835",
+      "md5": "52b2586697c84c8fca652e943c9ffcd1",
       "files_changed_vs_upstream": [
         {
           "file": "index.js",
@@ -124,9 +126,9 @@
         },
         {
           "file": "main/assets/bili-preload.js",
-          "size": 170095,
-          "delta": 25166,
-          "note": "theme 19,561 B（含 hide-web-splash CSS）+ media-bridge 73,826 B（含 unread-notify / syswinbtn v2 / adblock v4 / share-card pageTick / splash 260ms / theme-decor / hide-pause / 计时） + quickbar nav: 分支 + forceClose gone + goneSent 重新武装 + perf-e0 删 bridgePortInfo sendSync + [mb-t] 打点 + live-load v1 [perf] 打点 + r28 fsx/fullscreenchange + perf 修正 + r29 O3 降频/splashReady 100ms + r32 theme rawTheme 5s 缓存/followMain 归并 + media-bridge fullscreenImageUrl 2s 缓存、classifyUrl 记忆化、injectWinBtnHideCss 成功停轮询、去重复 miniMode probe + r33 media-bridge artist 改上报 mediaSession.metadata.artist（不再硬编码哔哩哔哩，过滤占位值） + r34 media-bridge 上报 state=buffering/rate/ev，新增 waiting/stalled/seeking/playing/ratechange/ended 事件 + r36 media-bridge report() 主窗 index.html 早退（页面内 hover 预览 video 不建播控）+ 状态 payload 增 top=topUrl() + r43 single-decor：preload 监听 Electron 主进程 window/mainCoveredChange → probe singleSurface（covered/surface/wid），供壳层调整单窗口主窗系统三键 decorHeight/右边距 + r44 autostart-detect preload 拦截（config/getIsAppOpenAtLogin 读 .bpc-autostart.json / setIsAppOpenAtLogin 吞掉） + r54 touch-gestures：平板播放页触屏手势（localStorage.__bpc_touch_mode 标记 / 视频区竖滑亮度·系统音量 / HUD / /touch 媒体桥） + r54 触屏手势 v1 已被 r55 v2 替换（按输入源分流 / 延迟单击双击 / HUD 跟随全屏 / 底部避让） + r60 手势 v3（r55 v2 片段替换为 v3：锁轴拦 touchmove，修竖滑联动进度条） + r61 前置 hdr-log（HDR 能力自检日志）"
+          "size": 176142,
+          "delta": 6047,
+          "note": "theme 19,561 B（含 hide-web-splash CSS）+ media-bridge 73,826 B（含 unread-notify / syswinbtn v2 / adblock v4 / share-card pageTick / splash 260ms / theme-decor / hide-pause / 计时） + quickbar nav: 分支 + forceClose gone + goneSent 重新武装 + perf-e0 删 bridgePortInfo sendSync + [mb-t] 打点 + live-load v1 [perf] 打点 + r28 fsx/fullscreenchange + perf 修正 + r29 O3 降频/splashReady 100ms + r32 theme rawTheme 5s 缓存/followMain 归并 + media-bridge fullscreenImageUrl 2s 缓存、classifyUrl 记忆化、injectWinBtnHideCss 成功停轮询、去重复 miniMode probe + r33 media-bridge artist 改上报 mediaSession.metadata.artist（不再硬编码哔哩哔哩，过滤占位值） + r34 media-bridge 上报 state=buffering/rate/ev，新增 waiting/stalled/seeking/playing/ratechange/ended 事件 + r36 media-bridge report() 主窗 index.html 早退（页面内 hover 预览 video 不建播控）+ 状态 payload 增 top=topUrl() + r43 single-decor：preload 监听 Electron 主进程 window/mainCoveredChange → probe singleSurface（covered/surface/wid），供壳层调整单窗口主窗系统三键 decorHeight/右边距 + r44 autostart-detect preload 拦截（config/getIsAppOpenAtLogin 读 .bpc-autostart.json / setIsAppOpenAtLogin 吞掉） + r54 touch-gestures：平板播放页触屏手势（localStorage.__bpc_touch_mode 标记 / 视频区竖滑亮度·系统音量 / HUD / /touch 媒体桥） + r54 触屏手势 v1 已被 r55 v2 替换（按输入源分流 / 延迟单击双击 / HUD 跟随全屏 / 底部避让） + r60 手势 v3（r55 v2 片段替换为 v3：锁轴拦 touchmove，修竖滑联动进度条） + r61 前置 hdr-log（HDR 能力自检日志） + r62 手势 v4（r60 v3 片段替换为 v4：contextmenu 按触摸位移/手势锁定拦截、菜单打开时点击放行关闭+合成 click 兜底、底部避让 CSS 注入 DOMContentLoaded/定时重试、avoid/style/ctxmenu 诊断日志）"
         },
         {
           "file": "render/assets/index.458ec876.js",
@@ -160,9 +162,9 @@
         },
         {
           "file": "render/assets/index.8e510a75.css",
-          "size": 38036,
-          "delta": 471,
-          "note": "r44 fix(web-winbtn-hide v1): 末尾追加 visibility:hidden!important 隐藏网页自绘三键（.app_header--right-btns/.right-window-btns/.min-window-btn/.max-window-btn/.close-window-btn/.app_video--dragbar-right .ico_close；保留占位）"
+          "size": 38399,
+          "delta": 363,
+          "note": "r44 fix(web-winbtn-hide v1): 末尾追加 visibility:hidden!important 隐藏网页自绘三键（.app_header--right-btns/.right-window-btns/.min-window-btn/.max-window-btn/.close-window-btn/.app_video--dragbar-right .ico_close；保留占位） + r62 追加 .ohos-window-btn{visibility:hidden!important}（外链窗口 OHOS 分支的还原/最大化按钮）"
         },
         {
           "file": "render/assets/login.db7a533c.css",
@@ -227,7 +229,9 @@
       "patches/fixes/2026-12-27-back-exit-fullscreen",
       "patches/features/2026-12-27-player-touch-gestures-v2",
       "patches/features/2026-12-28-touch-gestures-v3",
-      "patches/features/2026-12-28-hdr-capability-log"
+      "patches/features/2026-12-28-hdr-capability-log",
+      "patches/features/2026-12-28-touch-gestures-v4",
+      "patches/fixes/2026-12-28-web-winbtn-ohos"
     ]
   }
 }

@@ -1,0 +1,5 @@
+
+
+/* fix(web-winbtn-ohos v1, 2026-12-28 / r62): 外链浏览器窗口（universal）在 OHOS 分支渲染 .ohos-window-btn（还原/最大化 Electron 按钮）；
+   系统已有三键，这里把它一并隐藏（前一轮 web-winbtn-hide 只隐藏了 .min/.max/.close-window-btn，漏了 .ohos-window-btn）。 */
+.ohos-window-btn{visibility:hidden!important}
