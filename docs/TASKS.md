@@ -255,6 +255,17 @@
 - [ ] **待主人平板验证 r63**：顶部是否整体下移 38.6vp、状态栏区域主题底色无缝；视频全屏是否铺满（不留 82px 条）；退出全屏恢复；日志 `[pad-top] init top=82`、`setDefaultBounds statusBarHeight=82 drawableTop=82 drawableH=1758`、`applyRect top=82 h=1758`、全屏 `appRect top=0 h=1840`、原生 `OnWindowRectChange … pos (0,82) size (2800X1758)`
 - [ ] 待：若 r63 原生矩形仍不移动 Chromium 内容 → 下一步只能页面 DOM 注入（顶栏 fixed 单独抵消）或非全屏窗口/隐藏状态栏方案；多窗口（独立播放窗/直播窗/外链窗）顶部避让也需补（当前只覆盖单窗口模式 browser1 内的所有 surface）
 
+## r67（平板触控交互与 UI 修正，已出包待验）
+
+- [x] **r67 修改（2026-12-28 21:3x）**：新增 preload 前置 `patches/features/2026-12-28-touch-mobile-v5`（+47,975 B；asar 54 补丁 `1dcf3595…`/79,303,022 B）；① PiP 返回空白恢复（`enter/leavepictureinpicture` 后台标记 + `repaintVideo` + `video.play` 重试 + 主世界临时 `pause` 屏蔽）；② 平板普通模式隐藏顶部分割线/置顶按钮、主页搜索框 `right:28px`；③ 触控 hover 兼容事件屏蔽 + 卡片 `:hover` 三点覆盖；④ 主页卡片长按 420ms 显示稍后再看/三点；⑤ 视频页长按 3x 倍速 + 触控右键菜单屏蔽；⑥ 精选页双击暂停 + 长按 3x（不拦竖滑）；⑦ 直播 `.blanc` iframe 竖滑亮度/系统音量 + 双击播放暂停（触控 dblclick 被吞不放大）。全部输入源按 `pointerType`/`firesTouchEvents` 判断
+- [x] **r67 构建（2026-12-28 21:30）**：`1.21.2.3127` / `102103127`（release，BUILD SUCCESSFUL in 39 s 373 ms）；verify_asar PASS；preload `node --check` PASS；signed HAP 309,149,888 B（sha256 `4a3f6d5d590c404993d961837cf7c54f04348d16ad0f48a39b518842622e0cfc`）/unsigned 307,525,380 B（`13ecf4e04addd225e6266902c7df5a4ee0078ceecb01e2fbc125d4add58a8860`）；已复制 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3127-{signed,unsigned}.hap`；**未上传 GitCode 发行版**；见 `docs/sessions/2026-12-28-r67-touch-mobile-ui-fixes.md`
+- [ ] **待主人平板验证 r67**：① PiP 退桌面返回后播放页有画面且恢复播放（日志 `[touch5] pip enter …` / `pip leave bg=1 …` / `pip recover start …` / `pip resume final`）；② 平板普通模式无小竖线/无置顶（视频/直播）、主页搜索框靠右留 28px；③ 视频页长按 3x（`longpress 3x start player`）且无右键菜单（`ctxmenu blocked (touch)`）；④ 精选页双击暂停（`selected doubletap playPause`）+ 长按 3x，上下滑切视频正常；⑤ 直播页竖滑亮度/音量（`live vertical`）+ 双击暂停（`live doubletap`）且不放大（`live dblclick blocked (touch)`）；⑥ 主页卡片长按显示稍后再看/三点（`card longpress open`），滑过不误显示，真实鼠标 hover 不变
+- [ ] 待：r67 验过后上传 GitCode 发行版 `v1.21.2.3127`（latest；当前最新仍是 v1.21.2.3121）
+
+## r68 待办（主人 21:3x 追加）
+
+- [ ] **DPI 变化时元素跑出软件边界 / 下方或右方黑边**：主人先记录，装 r67 新包后复现并抓日志再修。需日志：density/densityDPI 变化前后值、窗口 rect、Chromium 视口 `viewPortWidth/Height`、`OnWindowSizeChange`/`OnWindowRectChange`/`avoidAreaChange`、`devicePixelRatio`、ArkUI 根 padding 与 NodeHandle XComponent 尺寸、page scale/zoom。候选方向：dpr 缓存未更新、px/vp 混用、rect/viewport 未重算。排查从 `AppWindowAdapter`/`WebAbility` 的 density 变化回调 + 根 Stack padding 开始
+
 ## r66（平板 UI：全屏系统栏 + 隐藏三键/取消占位 + 播放页小窗改 Chromium 画中画，已出包待验）
 
 - [x] **r66 构建（2026-12-28 20:4x）**：`1.21.2.3126` / `102103126`（release）；asar 53 补丁 `759c47dc…`/79,255,047 B（verify_asar PASS）；signed HAP 309,099,558 B（sha256 `109a1702…`）/unsigned 307,477,405 B（`d77e517e…`）；已复制 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3126-{signed,unsigned}.hap`；**未上传 GitCode 发行版（主人 20:2x 指示先不上传）**

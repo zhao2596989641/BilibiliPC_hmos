@@ -1,3 +1,5 @@
+> **实施进度（21:3x 更新）**：r67 触控与 UI 修正（待验）：preload `touch-mobile-v5`（PiP 返回恢复、隐藏分割线/置顶/搜索框右移、触控 hover 屏蔽、卡片长按显示稍后再看/三点、视频页长按 3x、精选页双击暂停+长按 3x、直播 iframe 竖滑亮度/音量+双击暂停）。输入源按 `pointerType`/`firesTouchEvents` 严格分流。详见 `docs/sessions/2026-12-28-r67-touch-mobile-ui-fixes.md`。另记录 DPI 变化越界/黑边待复现（TASKS r68 待办）。
+
 > **实施进度（20:5x 更新）**：r66 平板 UI（待验）：① 全屏视频隐藏状态栏+底部导航条；② 平板普通模式隐藏系统三键 + 网页三键占位 display:none（所有页面）；③ 播放页小窗按钮改 Chromium 原生画中画（仅平板普通模式）。详见 `docs/sessions/2026-12-28-r66-pad-ui-pip-sysbars.md`。
 
 > **实施进度（20:2x 更新）**：r65 平板验通过 ✓ 顶部避让专项结束（根容器 padding 重新启用 + 原生矩形只负责 size 1758；全屏标志 `AppStorage.bpcPadFs`）。发行版未上传（主人指示）。详见完结交接 `docs/HANDOVER-2026-12-28-pad-top.md` 与 `docs/sessions/2026-12-28-r65-pad-top-padding-fix.md`。
