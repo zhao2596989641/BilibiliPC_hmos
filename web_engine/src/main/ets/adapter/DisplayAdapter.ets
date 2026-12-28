@@ -13,9 +13,30 @@ import { common } from '@kit.AbilityKit';
 import { WindowBound } from '../interface/CommonInterface';
 import { DeviceInfoAdapter } from '../adapter/DeviceInfoAdapter';
 
+// feat(hdr v1, 2026-12-28 / r61): 传给 CPF Chromium（ohos/adapter/screen/screen_adapter.cc ScreenAdapter::ConvertDisplay）的显示对象。
+// 原生只读取下列字段（id/name/alive/state/refreshRate/rotation/width/height/densityDPI/orientation/
+// densityPixels/scaledDensity/xDPI/yDPI/colorSpaces）；HDR 时把 display.hdrFormats 对应的 HDR 色域补进 colorSpaces。
+export interface ChromiumDisplayBase {
+  id: number;
+  name: string;
+  alive: boolean;
+  state: number;
+  refreshRate: number;
+  rotation: number;
+  width: number;
+  height: number;
+  densityDPI: number;
+  orientation: number;
+  densityPixels: number;
+  scaledDensity: number;
+  xDPI: number;
+  yDPI: number;
+  colorSpaces: Array<number>;
+}
+
 export interface CompleteDisplay {
   id: number;
-  baseDisplay: display.Display | undefined;
+  baseDisplay: Object | undefined;
   availArea: display.Rect | undefined;
 }
 
@@ -45,10 +66,12 @@ export class DisplayAdapter extends BaseAdapter {
     availArea: undefined,
   };
 
+  // fix(hdr v1, 2026-12-28 / r61): 失败/不支持时回退到 MCP《@ohos.display》BrightnessInfo 文档默认值
+  // （currentHeadroom=1.0 / maxHeadroom=1.0 / sdrNits=500.0），不再传 -1 给 CPF（负亮度/负 headroom 会造成 HDR 输出异常）。
   private static invalidBrightnessInfo: BrightnessInfo = {
-    currentHeadroom: -1,
-    maxHeadroom: -1,
-    sdrNits: -1,
+    currentHeadroom: 1.0,
+    maxHeadroom: 1.0,
+    sdrNits: 500.0,
   };
 
   constructor(@inject(ContextAdapter) ctxAdapter: ContextAdapter,
@@ -76,7 +99,7 @@ export class DisplayAdapter extends BaseAdapter {
       displayClass.getAvailableArea().then((availArea) => {
         let completeDisplay: CompleteDisplay = {
           id: displayClass.id,
-          baseDisplay: displayClass,
+          baseDisplay: this.buildDisplayForChromium(displayClass),
           availArea: availArea,
         }
         LogUtil.info(DisplayAdapter.TAG,
@@ -100,7 +123,10 @@ export class DisplayAdapter extends BaseAdapter {
     try {
       let displayBrightnessInfo = display.getBrightnessInfo(displayId);
       if (!displayBrightnessInfo) {
-        LogUtil.error(DisplayAdapter.TAG, 'Failed to displayBrightnessInfo.');
+        // fix(hdr v1, 2026-12-28 / r61): 必须回调，否则 CPF ScreenAdapter::GetDisplayBrightnessInfo 的 promise 永不完成（死等）；
+        // 回退文档默认值（headroom 1.0 / sdrNits 500.0）。
+        LogUtil.error(DisplayAdapter.TAG, '[hdr] Failed to displayBrightnessInfo, use defaults.');
+        callback(DisplayAdapter.invalidBrightnessInfo);
         return;
       }
       let brightnessInfo: BrightnessInfo = {
@@ -108,11 +134,98 @@ export class DisplayAdapter extends BaseAdapter {
         maxHeadroom: displayBrightnessInfo.maxHeadroom,
         sdrNits: displayBrightnessInfo.sdrNits,
       }
+      LogUtil.info(DisplayAdapter.TAG, '[hdr] brightnessInfo displayId=' + displayId +
+        ' currentHeadroom=' + brightnessInfo.currentHeadroom + ' maxHeadroom=' + brightnessInfo.maxHeadroom +
+        ' sdrNits=' + brightnessInfo.sdrNits);
       callback(brightnessInfo);
     } catch (exception) {
       LogUtil.error(DisplayAdapter.TAG,
-        'Failed to obtain the default display object. Code: ' + JSON.stringify(exception));
+        '[hdr] getBrightnessInfo failed, use defaults. Code: ' + JSON.stringify(exception));
       callback(DisplayAdapter.invalidBrightnessInfo);
+    }
+  }
+
+  // feat(hdr v1, 2026-12-28 / r61): HDR 显示能力桥接。
+  // 参考：MCP《@ohos.display》Display.colorSpaces/hdrFormats、《@ohos.graphics.hdrCapability》HDRFormat、
+  //       CPF-Chromium v144-openharmony：ui/ozone/platform/ohos/host/ohos_screen.cc（ConvertOhosDisplayColorSpace /
+  //       ConvertDisplay：colorSpaces 含 BT2020_PQ(10)→CreateHDR10 / 含 BT2020_HLG(9)→CreateHLG 才设 DisplayColorSpaces HDR 输出
+  //       RGBA_1010102 + sdrNits/headroom）与 ohos/adapter/screen/screen_adapter.cc（读 display["colorSpaces"]）。
+  // 现状：日志显示平板 display.colorSpaces 只传了 UNKNOWN(0)（Chromium 警告 "unsupported colorspace: 0"）→ CPF 认为屏幕是 SDR，
+  //       HDR 视频不会走 HDR 输出；按华为文档以 Display.hdrFormats 判定 HDR 能力（VIDEO_HDR10=2 / VIDEO_HLG=1 / VIDEO_HDR_VIVID=3），
+  //       补齐对应色域（BT2020_PQ=10 / BT2020_HLG=9）后交给 Chromium，其余字段原样透传；不直接改原 Display 对象。
+  private buildDisplayForChromium(d: display.Display): Object {
+    try {
+      const raw: Array<number> = [];
+      for (let i = 0; i < d.colorSpaces.length; i++) {
+        raw.push(d.colorSpaces[i] as number);
+      }
+      const fmts: Array<number> = [];
+      for (let i = 0; i < d.hdrFormats.length; i++) {
+        fmts.push(d.hdrFormats[i] as number);
+      }
+      const derived: Array<number> = [];
+      if (fmts.indexOf(2) >= 0) {
+        derived.push(10); // VIDEO_HDR10 → BT2020_PQ
+      }
+      if (fmts.indexOf(1) >= 0 || fmts.indexOf(3) >= 0) {
+        derived.push(9); // VIDEO_HLG / VIDEO_HDR_VIVID → BT2020_HLG
+      }
+      const added: Array<number> = [];
+      for (let i = 0; i < derived.length; i++) {
+        if (raw.indexOf(derived[i]) < 0 && added.indexOf(derived[i]) < 0) {
+          added.push(derived[i]);
+        }
+      }
+      const merged: Array<number> = [];
+      for (let i = 0; i < added.length; i++) {
+        merged.push(added[i]);
+      }
+      for (let i = 0; i < raw.length; i++) {
+        merged.push(raw[i]);
+      }
+      this.logHdrDisplayOnce(d.id, raw, fmts, added, merged, added.length > 0);
+      if (added.length === 0) {
+        return d;
+      }
+      const clone: ChromiumDisplayBase = {
+        id: d.id,
+        name: d.name,
+        alive: d.alive,
+        state: d.state as number,
+        refreshRate: d.refreshRate,
+        rotation: d.rotation,
+        width: d.width,
+        height: d.height,
+        densityDPI: d.densityDPI,
+        orientation: d.orientation as number,
+        densityPixels: d.densityPixels,
+        scaledDensity: d.scaledDensity,
+        xDPI: d.xDPI,
+        yDPI: d.yDPI,
+        colorSpaces: merged,
+      };
+      return clone;
+    } catch (exception) {
+      LogUtil.warn(DisplayAdapter.TAG,
+        '[hdr] buildDisplayForChromium failed, use raw display: ' + JSON.stringify(exception));
+      return d;
+    }
+  }
+
+  private static lastHdrDisplayLog: string = '';
+
+  private logHdrDisplayOnce(id: number, raw: Array<number>, fmts: Array<number>, added: Array<number>,
+    merged: Array<number>, bridged: boolean): void {
+    try {
+      const sig: string = id + '|' + raw.join(',') + '|' + fmts.join(',') + '|' + bridged;
+      if (sig === DisplayAdapter.lastHdrDisplayLog) {
+        return;
+      }
+      DisplayAdapter.lastHdrDisplayLog = sig;
+      LogUtil.info(DisplayAdapter.TAG, '[hdr] display id=' + id + ' rawColorSpaces=[' + raw.join(',') +
+        '] hdrFormats=[' + fmts.join(',') + '] added=[' + added.join(',') + '] merged=[' + merged.join(',') +
+        '] bridged=' + (bridged ? 1 : 0));
+    } catch (eLog) {
     }
   }
  
@@ -140,12 +253,15 @@ export class DisplayAdapter extends BaseAdapter {
               }
             }
 
-            let completeDisplays: Array<CompleteDisplay> =
-              baseDisplays.map((baseDisplay, index) => ({
-                id: baseDisplay.id,
-                baseDisplay: baseDisplay,
-                availArea: availAreas[index] }
-              ) as CompleteDisplay);
+            let completeDisplays: Array<CompleteDisplay> = [];
+            for (let i = 0; i < baseDisplays.length; i++) {
+              let cd: CompleteDisplay = {
+                id: baseDisplays[i].id,
+                baseDisplay: this.buildDisplayForChromium(baseDisplays[i]),
+                availArea: availAreas[i],
+              };
+              completeDisplays.push(cd);
+            }
             for (let i = 0; i < completeDisplays.length; i++) {
               LogUtil.info(DisplayAdapter.TAG,
                 'getAllDisplays, displayId: ' + completeDisplays[i].id +

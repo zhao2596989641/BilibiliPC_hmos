@@ -1,0 +1,6 @@
+{
+  "mode": "prepend",
+  "inner": "main/assets/bili-preload.js",
+  "new": "hdr-log.js",
+  "desc": "feat(hdr v1, 2026-12-28 / r61): preload 前置 hdr-log——所有页面打印 MSE isTypeSupported 对 HEVC/VHEVC_HDR10/DV/AV1 10bit 的探测结果 + video.canPlayType + UA（仅诊断日志，不改行为；供平板验证 HDR 对照 hilog [hdr]）"
+}
