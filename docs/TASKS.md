@@ -262,6 +262,7 @@
 - [ ] **待主人平板验证 r68**：① 自由多窗 ↔ 普通模式无溢出/紧缩，且自由多窗下顶部避让/搜索框/三键/置顶/小窗形式还原，切回普通模式平板优化恢复（日志 `[pad-top] padNormal sync=0/1`、`applyRect … nudge=-1,0`、Chromium viewport 914×686 / 1318×828）；② PiP 退桌面返回有画面且继续播放（`pip leave … paused=true` 后 `pip resume final paused=false`）；③ 主页卡片长按直接弹三点菜单（`card longpress menu open`）、菜单项可点、外部收起；④ 精选页搜索框与小窗按钮左右等距（约 30px），首页 28px、激活态居中；⑤ r67 项回归
 - [ ] 待：r68 验过后上传 GitCode 发行版 `v1.21.2.3128`（latest；当前最新仍是 v1.21.2.3121）
 - [ ] 备注：如果系统在**不切换窗口模式**时单独改 DPI/显示大小，目前未监听 display change；主人遇到再补
+- [ ] **新对话交接**：完整状态/环境/流程/根因/日志速查见 `docs/HANDOVER-2026-12-28-r68.md`（新对话先读它）
 
 ## r67（平板触控交互与 UI 修正，已出包待验）
 
