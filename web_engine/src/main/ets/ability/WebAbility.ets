@@ -267,16 +267,12 @@ export class WebAbility extends WebBaseAbility {
       try {
         data.on('windowStatusChange', (status) => {
           this.nativeContext.OnWindowStatusChange(this.xcomponentId, status);
-          // fix(pad-top v1, 2026-12-28 / r62): 本窗口是否全屏（FULL_SCREEN）→ 页面「元素壳」顶部 padding 归 0（视频全屏铺满）。
-          // LocalStorage 是每个窗口各自的（storage 在下方创建），不会因为别的窗口全屏而影响本窗口。
-          try {
-            storage.setOrCreate('bpcFsActive', status === window.WindowStatusType.FULL_SCREEN);
-            LogUtil.info(TAG, '[pad-top] windowStatus=' + status + ' fsActive=' +
-              (status === window.WindowStatusType.FULL_SCREEN ? 1 : 0) + ' win=' + this.xcomponentId);
-          } catch (eFsSt) {
-          }
-          // fix(pad-top v2, 2026-12-28 / r63): 窗口状态变化时同步顶部避让矩形（全屏时 top=0 铺满）。
-          this.applyPadWindowRect(data, status);
+          // fix(pad-top v3, 2026-12-28 / r64): 不再用 window status 判「视频全屏」——本机主窗口启动即
+          // FULL_SCREEN(1)（非自由窗口主窗默认状态，见 MCP《window-mode-overview》），r63 据此把
+          // applyPadWindowRect 的 top 算成 0（日志三次 applyRect 全是 top=0）→ 避让矩形实际从未下发。
+          // 顶部避让统一由 padTopInset()（状态栏高度 + 独立视频全屏标志 AppStorage.bpcPadFs_<xcomponentId>）计算。
+          LogUtil.info(TAG, '[pad-top] windowStatus=' + status + ' win=' + this.xcomponentId);
+          this.applyPadWindowRect(data);
           if (status === window.WindowStatusType.MINIMIZE || this.deviceModeChangeEvent === undefined) {
             return;
           }
@@ -293,11 +289,14 @@ export class WebAbility extends WebBaseAbility {
       try {
         data.on('windowSizeChange', (size) => {
           const prop = data.getWindowProperties();
+          // fix(pad-top v3, 2026-12-28 / r64): 平板普通模式顶部避让 —— 窗口尺寸/矩形回调也要带上状态栏 inset，
+          // 否则启动时这些全窗事件（pending 到 widget 创建后回放）会把 OnWindowInitSize 的 drawableTop=82 覆盖成全窗（r63 日志已证）。
+          const padInset: number = this.padTopInset(data);
           let windowBound: WindowBound = {
             left: prop.windowRect.left + prop.drawableRect.left,
-            top: prop.windowRect.top + prop.drawableRect.top,
+            top: prop.windowRect.top + prop.drawableRect.top + padInset,
             width: size.width - prop.drawableRect.left - prop.drawableRect.left,
-            height: size.height - prop.drawableRect.left - prop.drawableRect.top,
+            height: size.height - prop.drawableRect.left - prop.drawableRect.top - padInset,
           };
           this.nativeContext.OnWindowSizeChange(this.xcomponentId, windowBound);
         });
@@ -309,11 +308,13 @@ export class WebAbility extends WebBaseAbility {
         data.on("windowRectChange", (option) => {
           const prop = data.getWindowProperties();
           const rect = option.rect;
+          // fix(pad-top v3, 2026-12-28 / r64): 同 windowSizeChange —— 带状态栏 inset（视频全屏标志=1 时 inset=0）。
+          const padInset: number = this.padTopInset(data);
           let windowBound: window.Rect = {
             left: rect.left + prop.drawableRect.left,
-            top: rect.top + prop.drawableRect.top,
+            top: rect.top + prop.drawableRect.top + padInset,
             width: rect.width - prop.drawableRect.left - prop.drawableRect.left,
-            height: rect.height - prop.drawableRect.left - prop.drawableRect.top,
+            height: rect.height - prop.drawableRect.left - prop.drawableRect.top - padInset,
           };
           this.nativeContext.OnWindowRectChange(this.xcomponentId,
             windowBound,
@@ -327,11 +328,13 @@ export class WebAbility extends WebBaseAbility {
         data.on('windowEvent', (type) => {
           if (type == window.WindowEventType.WINDOW_SHOWN) {
             const prop = data.getWindowProperties();
+            // fix(pad-top v3, 2026-12-28 / r64): 窗口显示回调同样带状态栏 inset。
+            const padInset: number = this.padTopInset(data);
             let windowBound: WindowBound = {
               left: prop.windowRect.left + prop.drawableRect.left,
-              top: prop.windowRect.top + prop.drawableRect.top,
+              top: prop.windowRect.top + prop.drawableRect.top + padInset,
               width: prop.windowRect.width - prop.drawableRect.left - prop.drawableRect.left,
-              height: prop.windowRect.height - prop.drawableRect.left - prop.drawableRect.top,
+              height: prop.windowRect.height - prop.drawableRect.left - prop.drawableRect.top - padInset,
             };
             this.nativeContext.OnWindowRectChange(this.xcomponentId, windowBound, 0);
           }
@@ -497,7 +500,7 @@ export class WebAbility extends WebBaseAbility {
                     }
                   } catch (eCbT) {
                   }
-                  this.applyPadWindowRect(data, data.getWindowStatus());
+                  this.applyPadWindowRect(data);
                   LogUtil.info(TAG, '[pad-top] change top=' + tp + ' win=' + this.xcomponentId);
                 }
               } catch (eTp2) {
@@ -555,9 +558,11 @@ export class WebAbility extends WebBaseAbility {
       } catch (eSbInit) {
       }
     }
+    // fix(pad-top v3, 2026-12-28 / r64): 视频全屏独立标志（仅平板普通模式消费）：初始 0，
+    // AppWindowAdapter.setFullscreen → 1（top=0 铺满）、unMaximize → 0（top=82 恢复避让）。
+    // 按 xcomponentId 分开存，避免多窗口时一个窗口全屏影响别的窗口。
     try {
-      storage.setOrCreate('bpcFsActive',
-        windowStage.getMainWindowSync().getWindowStatus() === window.WindowStatusType.FULL_SCREEN);
+      AppStorage.setOrCreate('bpcPadFs_' + this.xcomponentId, 0);
     } catch (eFsInit) {
     }
     // fix(pad-top v2, 2026-12-28 / r63): 页面加载后再补两次顶部避让矩形（保证 OnWindowInitSize 之后原生窗口也收到调整；
@@ -566,14 +571,14 @@ export class WebAbility extends WebBaseAbility {
       setTimeout(() => {
         try {
           const padWinA = windowStage.getMainWindowSync();
-          this.applyPadWindowRect(padWinA, padWinA.getWindowStatus());
+          this.applyPadWindowRect(padWinA);
         } catch (ePadTA) {
         }
       }, 800);
       setTimeout(() => {
         try {
           const padWinB = windowStage.getMainWindowSync();
-          this.applyPadWindowRect(padWinB, padWinB.getWindowStatus());
+          this.applyPadWindowRect(padWinB);
         } catch (ePadTB) {
         }
       }, 2000);
@@ -902,32 +907,49 @@ export class WebAbility extends WebBaseAbility {
     return true;
   }
 
+  // fix(pad-top v3, 2026-12-28 / r64): 平板普通模式顶部避让高度（px）。
+  // - 非平板 / 非普通模式（2in1、自由多窗、电脑模式）→ 0（不做避让）；
+  // - 视频全屏（AppWindowAdapter.setFullscreen → AppStorage bpcPadFs_<xcomponentId>=1）→ 0（内容铺满整窗）；
+  // - 其余 → 状态栏高度（TYPE_SYSTEM.topRect.height，本机 82px）。
+  private padTopInset(windowClass: window.Window): number {
+    try {
+      if (deviceInfo.deviceType !== 'tablet' || this.contextAdapter?.isPadNormalModel() !== true) {
+        return 0;
+      }
+      let fs: number = 0;
+      try {
+        const fsVal: number | undefined = AppStorage.get<number>('bpcPadFs_' + this.xcomponentId);
+        fs = fsVal === undefined ? 0 : fsVal;
+      } catch (eFsRead) {
+        fs = 0;
+      }
+      if (fs === 1) {
+        return 0;
+      }
+      const sysArea = windowClass.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
+      return sysArea.topRect.height > 0 ? sysArea.topRect.height : 0;
+    } catch (eInset) {
+      return 0;
+    }
+  }
+
   // fix(pad-top v2, 2026-12-28 / r63): 平板普通模式顶部避让（原生窗口内容矩形）。
-  // NodeContent(ContentSlot) 链路下 Chromium 直接画到窗口表面，ArkUI 根容器 padding 不会移动内容（r62 实测无效）。
-  // 用 CPF 既有回调 OnWindowRectChange 把本窗口 Chromium 窗口矩形改为「顶部让出状态栏高度」；视频全屏（FULL_SCREEN）时 top=0 铺满。
-  // 仅 deviceType=tablet 且 isPadNormalModel()（平板普通模式）时执行；2in1/自由多窗/电脑模式不动。
-  private applyPadWindowRect(windowClass: window.Window, status: window.WindowStatusType): void {
+  // fix(pad-top v3, 2026-12-28 / r64): 去掉 status 参数 —— 不再用 window status 判全屏（本机启动即 FULL_SCREEN=1），
+  // 改由 padTopInset() 统一算（状态栏高度 / 视频全屏标志）。OnWindowRectChange 的 pos/size 语义：
+  // pos=(left, top=状态栏高度)、size=(宽, 全高-状态栏高度)，即原生把 Chromium 内容窗口放在状态栏下方。
+  private applyPadWindowRect(windowClass: window.Window): void {
     try {
       if (deviceInfo.deviceType !== 'tablet' || this.contextAdapter?.isPadNormalModel() !== true) {
         return;
       }
-      const full: boolean = status === window.WindowStatusType.FULL_SCREEN;
-      let topPx: number = 0;
-      if (!full) {
-        try {
-          const sysArea = windowClass.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
-          topPx = sysArea.topRect.height > 0 ? sysArea.topRect.height : 0;
-        } catch (eArea) {
-          topPx = 0;
-        }
-      }
+      const topPx: number = this.padTopInset(windowClass);
       const prop = windowClass.getWindowProperties();
-      let dTop: number = prop.drawableRect.top;
-      let dHeight: number = prop.drawableRect.height;
+      const dTop: number = prop.drawableRect.top;
+      const dHeight: number = prop.drawableRect.height;
       const dLeft: number = prop.drawableRect.left;
       const dWidth: number = prop.drawableRect.width;
       // 与 onPadWindowStageCreate 的原生公式保持一致（先归零 drawableRect.top，再加状态栏高度）。
-      let fullHeight: number = dHeight + dTop;
+      const fullHeight: number = dHeight + dTop;
       const windowBound: window.Rect = {
         left: prop.windowRect.left + dLeft,
         top: prop.windowRect.top + dTop + topPx - dTop,
@@ -936,7 +958,7 @@ export class WebAbility extends WebBaseAbility {
       };
       this.nativeContext.OnWindowRectChange(this.xcomponentId, windowBound, 0);
       LogUtil.info(TAG, '[pad-top] applyRect top=' + windowBound.top + ' h=' + windowBound.height +
-        ' w=' + windowBound.width + ' fs=' + (full ? 1 : 0) + ' win=' + this.xcomponentId);
+        ' w=' + windowBound.width + ' inset=' + topPx + ' win=' + this.xcomponentId);
     } catch (ePadRect) {
       LogUtil.warn(TAG, '[pad-top] applyRect failed: ' + JSON.stringify(ePadRect));
     }

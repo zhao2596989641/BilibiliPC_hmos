@@ -230,6 +230,14 @@
 - [ ] 待办（主人 22:11 指定）：触屏点击仍是鼠标逻辑——点击后光标停留在点击位置，可能触发 hover；后续加「触摸后隐藏光标/移开 hover」处理
 - [ ] 待：r54 之后 P3/P4 项（easy_go `mouse2TouchEventMode`、触屏 UI hover-only 按钮/进度条 touch 拖动、长按倍速、下滑最小化等）按实测再排
 
+## r64（顶部避让 r63 修正：不用 window status 判全屏 + 窗口矩形事件带 inset，已出包待验）
+
+- [x] **r63 日志核对（19:29，/tmp/pad-hilog.txt）**：r63 三次 `[pad-top] applyRect top=0 h=1840 w=2800 fs=1`（主窗启动即 FULL_SCREEN=1 → 被当视频全屏处理成 top=0）→ **r63 从未下发 top=82**；`OnWindowInitSize(drawableTop=82,h=1758)` 被 widget 创建（19:29:54.936）后回放的 pending 全窗 rect/size 事件覆盖（Chromium 视口 1318×866）。另：反汇编核对 CPF 事件枚举 `ET_WINDOW_SIZE_CHANGE=3 / WINDOW_CHANGE=4 / WINDOW_RECT_CHANGE=5 / STATUS_CHANGE=6 / CAPTION_BUTTON_RECT_CHANGE=7`，`NodeToplevelWindow::OnWindowEvent` 日志 `unknown event type: 3` → 不处理 SIZE_CHANGE、处理 RECT_CHANGE
+- [x] **r64 修改**：`WebAbility.padTopInset(windowClass)`（平板+普通模式且视频全屏标志 `AppStorage.bpcPadFs_<xcomponentId>`≠1 → TYPE_SYSTEM.topRect.height 82，否则 0）；`applyPadWindowRect(windowClass)` 去 status 参数；windowSizeChange/windowRectChange/windowEvent(WINDOW_SHOWN) 的 `OnWindowSizeChange`/`OnWindowRectChange` 统一 `top += inset, height -= inset`；`AppWindowAdapter.applyPadTopRect` 写 `AppStorage.bpcPadFs_<xcompId>=full?1:0`（setFullscreen→1 / unMaximize→0）；loadContent 前初始化 `bpcPadFs=0`；删 r62 `storage.bpcFsActive`；日志 `[pad-top] applyRect … inset=`
+- [x] **r64 构建（2026-12-28 19:41）**：`1.21.2.3124` / `102103124`（release，BUILD SUCCESSFUL in 37 s 945 ms）；asar 不变 50 补丁 `52b25866…`/79,245,921 B；signed HAP 309,088,997 B（`6f0de04c…`）/unsigned 307,463,391 B（`527627c9…`）；已复制 Download（`哔哩哔哩-1.21.2.3124-{signed,unsigned}.hap`）；**未上传 GitCode 发行版**；见 `docs/sessions/2026-12-28-r64-pad-top-native-rect-fix.md`
+- [ ] **待主人平板验证 r64**：顶部是否整体下移 82px（38.6vp）、状态栏区域主题底色无缝；视频全屏是否铺满（不留 82px 条）、退出恢复；日志应见 `[pad-top] applyRect top=82 h=1758 w=2800 inset=82`（不再有 top=0 fs=1）、原生 `OnWindowRectChange … pos:(0,82) size:(2800X1758)`、Chromium 视口 1318×827（而非 1318×866）
+- [ ] 待：若 r64 原生矩形仍不移动内容 → 转页面 DOM 注入（r59 的 `#app padding` 代码在 git `9cbe270:patches/features/2026-12-28-pad-ui-insets/`；需先 preload 诊断日志摸清顶栏 DOM 的 position，对 `position:fixed; top:0` 的顶栏单独 `top: var(--bpc-safe-top)` + 所有 100vh 改 calc；top 数据经 `/touch?type=state` 下发）；多窗口模式（独立播放窗/直播窗/外链窗）顶部避让也需补（当前只覆盖单窗口模式 browser1 内的所有 surface）
+
 ## r63（顶部避让：原生窗口内容矩形，已出包待验）
 
 - [x] **r62 平板实测（19:16–19:18 日志）**：① 滑动不再误弹右键菜单 ✓、② 菜单点别处能关 ✓、③ 进度条已抬高 ✓、⑤ 外链三键多余还原/最大化按钮已隐藏 ✓；**④ 顶部避让仍无变化**（`[pad-top] padNormal=1 top=82` 已写、页面 NodeHandleWindow、根 Stack padding 对 NodeContent 无效）

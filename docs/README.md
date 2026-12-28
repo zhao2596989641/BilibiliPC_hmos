@@ -25,6 +25,8 @@
 3. 涉及方案/边界的改动先看 [DECISIONS.md](DECISIONS.md) 与 [ARCHITECTURE.md](ARCHITECTURE.md)；
 4. 动手前后更新 STATUS / TASKS / LOGBOOK，并在 `sessions/` 留一轮记录。
 
-## 当前状态（2026-12-27，r51 · 触屏适配起步，已构建 1.21.2.3111 · release 构建）
+## 当前状态（2026-12-28，r64 · 平板顶部避让 r63 修正 · 1.21.2.3124 · release 构建）
+
+当前构建 **r64**：1.21.2.3124 / 102103124（release）；顶部避让 r63 修正（`padTopInset()` 状态栏高度 + 视频全屏独立标志 `AppStorage.bpcPadFs_<xcomponentId>`；windowSizeChange/windowRectChange/WINDOW_SHOWN 回调带 inset；`applyPadWindowRect` 去 status 参数；`AppWindowAdapter` setFullscreen/unMaximize 切标志）；signed HAP 309,088,997 B（`6f0de04c…`）、unsigned 307,463,391 B（`527627c9…`）；asar `52b25866…` / 79,245,921 B / 50 补丁。**专项交接见 [HANDOVER-2026-12-28-pad-top.md](HANDOVER-2026-12-28-pad-top.md)**；当前真相以 [STATUS.md](STATUS.md) 为准。
 
 当前构建 **r51**：1.21.2.3111 / 102103111（release）；系统返回改**文件桥**（.bpc-back-req → app.js 轮询 → webContents 历史后退）；signed HAP 309,032,728 B（`3cdac738…`）、unsigned 307,404,971 B（`0c265e41…`）；asar `2892047b…` / 79,209,397 B / 40 补丁。**交接文档见 [HANDOVER-2026-12-27.md](HANDOVER-2026-12-27.md)**；当前真相以 [STATUS.md](STATUS.md) 为准。

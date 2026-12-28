@@ -361,6 +361,12 @@ export class AppWindowAdapter extends BaseAdapter {
       if (!xcompId) {
         return;
       }
+      // fix(pad-top v3, 2026-12-28 / r64): 视频全屏独立标志（按窗口）——WebAbility.padTopInset() 读它决定
+      // inset=0（全屏铺满）还是状态栏高度（恢复避让）；不再用 window status（本机主窗启动即 FULL_SCREEN）。
+      try {
+        AppStorage.setOrCreate('bpcPadFs_' + xcompId, full ? 1 : 0);
+      } catch (eFsSet) {
+      }
       let topPx: number = 0;
       if (!full) {
         try {

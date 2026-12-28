@@ -1,3 +1,5 @@
+> **实施进度（19:4x 更新）**：r63 平板实测仍无效；r63 日志实证 r63 没测到 top=82（主窗启动即 FULL_SCREEN=1 → applyRect 三次 top=0；OnWindowInitSize(82/1758) 被 widget 创建后回放的 pending 全窗 rect/size 覆盖）→ r64 修正：`padTopInset()`（状态栏高度 + 视频全屏独立标志 AppStorage.bpcPadFs_<xcomponentId>）、applyPadWindowRect 去 status 参数、windowSizeChange/windowRectChange/WINDOW_SHOWN 回调带 inset、AppWindowAdapter 写标志。详见 `docs/sessions/2026-12-28-r64-pad-top-native-rect-fix.md`。
+
 > **实施进度（19:5x 更新）**：r62 平板验——右键菜单/菜单关闭/进度条/外链三键已通过；顶部避让仍无效（ArkUI 根 Stack padding 对 NodeContent 无效）→ r63 改原生窗口内容矩形（`storage.statusBarHeight=82` → `OnWindowInitSize` drawableRect 下移 + `OnWindowRectChange`；`AppWindowAdapter` 全屏→top 0、退出→top 82）。详见 `docs/sessions/2026-12-28-r63-pad-top-native-rect.md`。
 
 > **实施进度（18:4x 更新）**：r62（`1.21.2.3122`，已出包待验）：修 r61 平板反馈 5 项——preload 手势 v4（滑动不再误触长按右键菜单；菜单打开时点别处可关）、底部避让 CSS 注入重试（进度条抬高）、平板普通模式顶部避让（NodeHandleWindow/Index 根 Stack 整体 padding-top + 背景铺满，全屏归 0）、外链窗口 `.ohos-window-btn` 隐藏。详见 `docs/sessions/2026-12-28-r62-pad-fixes.md`。

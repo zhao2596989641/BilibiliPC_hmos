@@ -1,6 +1,21 @@
-# 交接：平板「顶部状态栏避让」问题（2026-12-28 19:35，r63 后）
+# 交接：平板「顶部状态栏避让」问题（2026-12-28 19:4x，r64 后）
 
-> 给接手对话：这里是「平板端顶部避让」专项的全部现状、证据和下一步建议。**先读本文件 + 最近日志**，代码基线是 `bilibili_PC` 仓库 main `0209737`（r63，`1.21.2.3123`）。
+> 给接手对话：这里是「平板端顶部避让」专项的全部现状、证据和下一步建议。**先读本文件 + 最近日志**，代码基线是 `bilibili_PC` 仓库 main（r64 提交，`1.21.2.3124`）。
+>
+> **⚠️ 最新（r64，2026-12-28 19:4x 出包，待主人平板验证）**：r63 实测仍无效；逐行核对 r63 日志（19:29，进程 31825）发现 **r63 实际没测到 top=82**：
+> - 主窗口启动即 `WindowStatusType.FULL_SCREEN(1)`（MCP《window-mode-overview》：非自由窗口主窗默认 FULL_SCREEN）+ `windowStatusChange` 不触发 → r63 `applyPadWindowRect(windowClass, status)` 把 FULL_SCREEN 当「视频全屏」→ 三次 `[pad-top] applyRect top=0 h=1840 w=2800 fs=1` 全是全窗；`OnWindowInitSize(drawableTop=82,h=1758)` 是唯一带 inset 的一次。
+> - 但 `NodeHandle` 的 widget 要等 `RunBrowser` 后才创建（`NodeToplevelWindow::OnCreateWindow` 19:29:54.936），之前 `OnWindowSizeChange`/`OnWindowRectChange` 全进 `pending_events`；widget 创建后回放 pending 把全窗 rect/size 覆盖了 `OnWindowInitSize`（Chromium 视口 19:29:56.262 变成 1318×866 = 全窗 CSS px）。全窗事件来自 r63 代码里的 `windowSizeChange`/`windowRectChange`/`windowEvent WINDOW_SHOWN` 三个回调（直接发全窗 bound）。
+> - 反汇编核对 CPF 事件枚举：`ET_WINDOW_SIZE_CHANGE=3 / ET_WINDOW_CHANGE=4 / ET_WINDOW_RECT_CHANGE=5 / ET_WINDOW_STATUS_CHANGE=6 / ET_WINDOW_CAPTION_BUTTON_RECT_CHANGE=7`；`NodeToplevelWindow::OnWindowEvent` 的 `unknown event type: 3` = SIZE_CHANGE 不处理，**RECT_CHANGE(5) 才是它处理的**（所以必须让 OnWindowRectChange 的 pos/size 带 inset）。
+>
+> **r64 改动**（详见 `docs/sessions/2026-12-28-r64-pad-top-native-rect-fix.md`）：
+> 1. `WebAbility.padTopInset(windowClass)`：平板+普通模式且视频全屏独立标志 `AppStorage.bpcPadFs_<xcomponentId>`≠1 → `TYPE_SYSTEM.topRect.height`（82），否则 0；
+> 2. `applyPadWindowRect(windowClass)` 去掉 status 参数，用 padTopInset（日志 `[pad-top] applyRect … inset=`）；
+> 3. `windowSizeChange`/`windowRectChange`/`windowEvent WINDOW_SHOWN` 三个回调发给 native 的 bound 统一 `top += inset, height -= inset`；
+> 4. `AppWindowAdapter.applyPadTopRect` 写 `AppStorage.bpcPadFs_<xcompId> = full ? 1 : 0`（`setFullscreen`→1 top=0 / `unMaximize`→0 top=82）；
+> 5. loadContent 前初始化 `bpcPadFs=0`；删除 r62 无消费方的 `storage.bpcFsActive`。
+>
+> 版本 `1.21.2.3124` / `102103124`，signed HAP **309,088,997 B**（sha256 `6f0de04c…`）/unsigned **307,463,391 B**（`527627c9…`），已复制 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3124-{signed,unsigned}.hap`；**未上传发行版（待平板验）**。
+> **若 r64 仍不动**：说明 NodeHandle 链路连 `OnWindowRectChange` 也不移动内容 → 走 §六.3 页面 DOM 注入（r59 代码 `9cbe270:patches/features/2026-12-28-pad-ui-insets/`）；若 r64 动了但全屏/还原不对 → 看 `[pad-top] appRect` 与 `windowStatus=` 日志调整标志切换点。
 > 项目路径：`/storage/Users/currentUser/Documents/codes/bilibili_hmos/codes/bilibili_PC`（注意此工作区根是 `.../bilibili_hmos`，不是 `.../bilibili_PC`；git 要用 `HOME=/storage/Users/currentUser /storage/Users/currentUser/.harmonybrew/bin/git`，远端 `gitcode main`）。
 > 主人设备：`59LYD25814200552`（MatePad，`tablet`，2800×1840，densityPixels 2.125，API 26）；安装器/日志都在主人 PC 上用 `hdc -t 59LYD25814200552 ...`。
 
@@ -93,6 +108,10 @@ CPF 官方壳本来就有平板顶部避让：
 ---
 
 ## 六、下一步建议（按优先级）
+
+> **r64 已按下面第 1 点完成**（固定 inset=82、修 windowSizeChange/windowRectChange 回调、视频全屏用独立标志而不是 window status）。**下一步先等主人平板验证 r64 的日志/截图**：
+> - 成功：主页/播放窗/直播窗/外链顶部下移 82px；视频全屏 top=0、退出恢复；视口 1318×827。→ 再做多窗口形态（非单窗口时 player/直播/外链是独立 ability，`WebNodeHandleWindow.setDefaultBounds` 只对 browser1 调 OnWindowInitSize、applyPadTopRect 要按窗口分别生效）与清理诊断日志。
+> - 失败：走第 3 点页面 DOM 注入。
 
 ### 1) 先验证“原生矩形到底能不能移动 NodeContent 的内容”（最小实验，最重要）
 - 在 r63 基础上，**暂时忽略 window 状态**，把 `applyPadWindowRect` 固定 `top=82, height=drawable+top-82`（仅 tablet && isPadNormalModel），在启动后 800/2000ms 发 `OnWindowRectChange(xcomponentId, {top:82,h:1758})`；同时**改掉 `WebAbility` 的 `data.on('windowRectChange')` 与 `windowSizeChange` 回调**（它们现在发全窗 2800×1840，可能立刻覆盖 inset）：给这两个回调也加 `+statusBarHeight / -statusBarHeight`（仅 tablet 普通模式），并打日志。
