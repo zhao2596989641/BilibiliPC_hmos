@@ -35,6 +35,7 @@ import { SystemThemeFile } from '../utils/SystemThemeFile';
 // fix(back-key v4, 2026-12-27 / r52): 系统返回请求写入（含 application 级路径）
 import { BackRequestFile } from '../utils/BackRequestFile';
 import { AutoStartFile } from '../utils/AutoStartFile';
+import { PadModeFile } from '../utils/PadModeFile';
 
 const TAG: string = 'WebAbility';
 
@@ -185,6 +186,20 @@ export class WebAbility extends WebBaseAbility {
   onWindowStageCreate(windowStage: window.WindowStage) {
     LogUtil.info(TAG, '[ohoswindow] in WebAbility onWindowStageCreate.');
     super.onWindowStageCreate(windowStage);
+    // feat(harmony-window-mode v1, 2026-12-29 / r70): 启动即把平台模式（普通=1 / 自由多窗·电脑=0）落盘给 app.js，
+    // 由主进程按「鸿蒙设置」计算有效 windowMode；判断源与 pad-top/三键/搜索框一致（isPadNormalModel → bpcPadNormal）。
+    try {
+      if (deviceInfo.deviceType === 'tablet') {
+        // 先同步一次 window_pcmode_switch_status（默认 false 会把自由多窗误判成普通模式），保证首写值正确。
+        try {
+          this.contextAdapter?.updateWindowPcmodeSwitchStatus(this.context);
+        } catch (ePcmodeUpd) {
+        }
+        const padModeInit: number = this.contextAdapter?.isPadNormalModel() === true ? 1 : 0;
+        PadModeFile.write(this.context, padModeInit);
+      }
+    } catch (ePadModeInit) {
+    }
     // feat(theme-system): onCreate 时若系统 colorMode 尚未下发，这里在加载页面前再同步一次。
     this.syncStartupSystemTheme('onWindowStageCreate');
     // feat(splash-overlay): 主窗（重新）创建时重置网页 splash 就绪标志，让 ArkUI logo 层先盖住黑屏。
@@ -722,6 +737,11 @@ export class WebAbility extends WebBaseAbility {
         if (res) {
           this.contextAdapter?.updateWindowPcmodeSwitchStatus(context);
         }
+        // feat(harmony-window-mode v1, 2026-12-29 / r70): 设置观察器就绪后再落盘一次平台模式，保证 app.js 拿到正确值。
+        try {
+          PadModeFile.write(this.context, this.contextAdapter?.isPadNormalModel() === true ? 1 : 0);
+        } catch (ePadModeReg) {
+        }
       }
 
       try {
@@ -1015,6 +1035,11 @@ export class WebAbility extends WebBaseAbility {
       } catch (ePrev) {
       }
       AppStorage.setOrCreate('bpcPadNormal', padNormal);
+      // feat(harmony-window-mode v1, 2026-12-29 / r70): 平台模式变化（普通模式 ↔ 自由多窗/电脑）落盘，app.js 即时切换单/多窗口行为。
+      try {
+        PadModeFile.write(this.context, padNormal);
+      } catch (ePadModeSync) {
+      }
       LogUtil.info(TAG, '[pad-top] padNormal sync=' + padNormal + ' prev=' + String(prev) +
         ' refresh=' + (refreshScale ? 1 : 0) + ' win=' + this.xcomponentId);
       if (win === undefined) {

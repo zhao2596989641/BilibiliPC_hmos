@@ -1,0 +1,200 @@
+  }, 80);
+
+  // ===== feat(harmony-window-mode v1, 2026-12-29 / r70): 鸿蒙窗口行为设置引擎 =====
+  // 平台模式（1=平板普通模式 / 0=自由多窗·电脑模式）由 ArkTS WebAbility 写 .bpc-pad-mode（与 pad-top/三键/搜索框
+  // 同一判断源 bpcPadNormal）。普通模式默认单窗口、自由多窗/电脑模式默认多窗口；各平台可设 单窗口/多窗口/跟随软件
+  // 设置（generalConfig.windowMode）。平台切换/设置修改后立即 switchMode；keepSoftware=true 的覆盖切换不改写软件设置。
+  (function () {
+    var __wmPadPath = "/data/storage/el2/base/cache/.bpc-pad-mode";
+    var __wmKeyPad = "BPC_HARMONY_WM_PAD";
+    var __wmKeyFree = "BPC_HARMONY_WM_FREE";
+    var __wmElectron = (typeof F !== "undefined" && F) ? F : null;
+    function __wmInfo(msg) { try { if (__bpcSelf && __bpcSelf["log"] && __bpcSelf["log"]["info"]) { __bpcSelf["log"]["info"]("[harmony-wm] " + msg); } } catch (eL) {} }
+    function __wmStore() { try { return __bpcSelf ? __bpcSelf["storeService"] : null; } catch (e0) { return null; } }
+    function __wmCfg() { try { return __bpcSelf ? __bpcSelf["configService"] : null; } catch (e1) { return null; } }
+    function __wmHost() { try { return __bpcSelf ? __bpcSelf["windowHostService"] : null; } catch (e2) { return null; } }
+    function __wmNorm(v, def) { return (v === "single" || v === "multi" || v === "follow") ? v : def; }
+    function __wmReadPad() {
+      try {
+        if (!__bpcFs || !__bpcFs.existsSync(__wmPadPath)) { return null; }
+        var t = String(__bpcFs.readFileSync(__wmPadPath, "utf8") || "").trim();
+        if (t === "0") { return 0; }
+        if (t === "1") { return 1; }
+        return null;
+      } catch (e3) { return null; }
+    }
+    function __wmReadSetting(scope) {
+      var def = scope === "pad" ? "single" : "multi";
+      try {
+        var st = __wmStore();
+        if (!st) { return def; }
+        var k = st["getDataStoreKey"](scope === "pad" ? __wmKeyPad : __wmKeyFree);
+        return __wmNorm(st["dataStore"]["get"](k), def);
+      } catch (e4) { return def; }
+    }
+    function __wmWriteSetting(scope, val) {
+      try {
+        var st = __wmStore();
+        if (!st) { return false; }
+        var k = st["getDataStoreKey"](scope === "pad" ? __wmKeyPad : __wmKeyFree);
+        st["dataStore"]["set"](k, val);
+        return true;
+      } catch (e5) { return false; }
+    }
+    function __wmSoftwareMode() {
+      try {
+        var st = __wmStore();
+        var g = st ? st["getGeneralConfig"]() : null;
+        return (g && g["windowMode"] === "single") ? "single" : "multi";
+      } catch (e6) {
+        try { var cfg = __wmCfg(); return cfg && cfg["windowMode"] === "single" ? "single" : "multi"; } catch (e7) { return "multi"; }
+      }
+    }
+    function __wmEffective(pad) {
+      var s = __wmReadSetting(pad === 1 ? "pad" : "free");
+      return s === "follow" ? __wmSoftwareMode() : s;
+    }
+    function __wmRuntimeMode() {
+      try { var cfg = __wmCfg(); return cfg && cfg["windowMode"] === "single" ? "single" : "multi"; } catch (e8) { return "multi"; }
+    }
+    function __wmSnapshot(pad) {
+      if (pad === null || pad === undefined) { pad = __wmReadPad(); }
+      var isPad = pad === 1;
+      return {
+        pad: pad === null ? null : (isPad ? 1 : 0),
+        padNormal: isPad,
+        settings: { pad: __wmReadSetting("pad"), free: __wmReadSetting("free") },
+        effective: pad === null ? null : __wmEffective(pad),
+        runtimeMode: __wmRuntimeMode(),
+        softwareMode: __wmSoftwareMode()
+      };
+    }
+    function __wmBroadcast() {
+      try {
+        var cfg = __wmCfg();
+        var mw = cfg ? cfg["mainWindow"] : null;
+        var wc = mw ? mw["webContents"] : null;
+        if (wc && !(wc["isDestroyed"] && wc["isDestroyed"]())) {
+          wc["send"]("bpc/harmony-window-mode-changed", { "data": __wmSnapshot() });
+        }
+      } catch (e9) {}
+    }
+    var __wmBusy = false;
+    function __wmSwitchMode(target, why, keepSoftware) {
+      return new Promise(function (resolve) {
+        try {
+          if (__wmBusy) { resolve({ "success": false, "reason": "busy" }); return; }
+          var cfg = __wmCfg(), host = __wmHost();
+          if (!cfg || !host || typeof host["switchMode"] !== "function") { resolve({ "success": false, "reason": "not-ready" }); return; }
+          if (cfg["isAppQuited"]) { resolve({ "success": false, "reason": "quitting" }); return; }
+          var mw = cfg["mainWindow"];
+          if (!mw || (mw["isDestroyed"] && mw["isDestroyed"]())) { resolve({ "success": false, "reason": "no-main-window" }); return; }
+          if (target !== "single" && target !== "multi") { resolve({ "success": false, "reason": "invalid" }); return; }
+          __wmBusy = true;
+          __wmInfo("switchMode " + __wmRuntimeMode() + " -> " + target + " keepSoftware=" + (keepSoftware ? 1 : 0) + " (" + why + ")");
+          var opts = { "from": null };
+          if (keepSoftware) { opts["keepSoftware"] = true; }
+          Promise.resolve(host["switchMode"](target, opts)).then(function (r) {
+            __wmBusy = false;
+            __wmInfo("switchMode done target=" + target + " result=" + JSON.stringify(r));
+            __wmBroadcast();
+            resolve(r || { "success": true });
+          }, function (e10) {
+            __wmBusy = false;
+            __wmInfo("switchMode failed: " + (e10 && e10.message));
+            __wmBroadcast();
+            resolve({ "success": false, "reason": "error" });
+          });
+        } catch (e11) { __wmBusy = false; resolve({ "success": false, "reason": "error" }); }
+      });
+    }
+    function __wmApply(why, pad) {
+      return new Promise(function (resolve) {
+        try {
+          if (pad === null || pad === undefined) { pad = __wmReadPad(); }
+          if (pad === null) { resolve({ "success": false, "reason": "pad-unknown" }); return; }
+          var eff = __wmEffective(pad);
+          if (eff === __wmRuntimeMode()) { resolve({ "success": true, "reason": "same", "effective": eff }); return; }
+          __wmSwitchMode(eff, why, true).then(resolve);
+        } catch (e12) { resolve({ "success": false, "reason": "error" }); }
+      });
+    }
+    // IPC：鸿蒙设置读写 / 原生设置页联动
+    try {
+      var __wmIpc = __wmElectron ? __wmElectron["ipcMain"] : null;
+      if (__wmIpc && typeof __wmIpc["handle"] === "function" && !global["__bpcHarmonyWmRegistered"]) {
+        global["__bpcHarmonyWmRegistered"] = true;
+        __wmIpc["handle"]("bpc/harmony-window-mode/get", function () { return __wmSnapshot(); });
+        __wmIpc["handle"]("bpc/harmony-window-mode/set", async function (ev, payload) {
+          try {
+            var p = payload || {};
+            var touched = false;
+            if (p["pad"] === "single" || p["pad"] === "multi" || p["pad"] === "follow") { __wmWriteSetting("pad", p["pad"]); touched = true; }
+            if (p["free"] === "single" || p["free"] === "multi" || p["free"] === "follow") { __wmWriteSetting("free", p["free"]); touched = true; }
+            if (p["scope"] === "pad" || p["scope"] === "free") {
+              var sv = __wmNorm(p["value"], null);
+              if (sv) { __wmWriteSetting(p["scope"], sv); touched = true; }
+            }
+            var pad = __wmReadPad();
+            var r = { "success": true, "reason": "same" };
+            if (pad !== null) { r = await __wmApply("harmony-set", pad); }
+            var snap = __wmSnapshot(pad);
+            __wmBroadcast();
+            __wmInfo("set " + JSON.stringify(p) + " touched=" + (touched ? 1 : 0) + " -> effective=" + snap["effective"] + " runtime=" + snap["runtimeMode"] + " software=" + snap["softwareMode"] + " result=" + JSON.stringify(r));
+            return { "success": true, "result": r, "snapshot": snap };
+          } catch (e13) { return { "success": false, "reason": "error" }; }
+        });
+        __wmIpc["handle"]("bpc/harmony-window-mode/local-set", async function (ev, payload) {
+          try {
+            var mode = payload && payload["mode"];
+            if (mode !== "single" && mode !== "multi") { return { "success": false, "reason": "invalid" }; }
+            var pad = __wmReadPad();
+            if (pad === null) { return { "success": false, "reason": "pad-unknown" }; }
+            var scope = pad === 1 ? "pad" : "free";
+            var setting = __wmReadSetting(scope);
+            var r;
+            if (setting === "follow") {
+              // 跟随软件设置：原生设置页改的就是软件设置本身（switchMode 会写 generalConfig.windowMode）。
+              r = await __wmSwitchMode(mode, "native-set-follow", false);
+            } else {
+              // 当前平台为显式覆盖：原生设置页的改动同步到本平台覆盖值，不改软件设置。
+              __wmWriteSetting(scope, mode);
+              r = await __wmApply("native-set-override", pad);
+            }
+            var snap = __wmSnapshot(pad);
+            __wmBroadcast();
+            __wmInfo("local-set mode=" + mode + " scope=" + scope + " setting=" + setting + " result=" + JSON.stringify(r));
+            return { "success": !(r && r["success"] === false), "reason": r && r["reason"] ? r["reason"] : undefined, "snapshot": snap };
+          } catch (e14) { return { "success": false, "reason": "error" }; }
+        });
+      }
+    } catch (eIpc) { __wmInfo("ipc register failed: " + (eIpc && eIpc.message)); }
+    // 平台模式/软件设置变化轮询（120ms；文件只在模式切换时写一次，开销极小）
+    var __wmLastPad = -1;
+    var __wmLastCur = "";
+    setInterval(function () {
+      try {
+        var pad = __wmReadPad();
+        if (pad === null) { return; }
+        var cfg = __wmCfg();
+        if (!cfg) { return; }
+        var cur = __wmRuntimeMode();
+        if (pad !== __wmLastPad) {
+          __wmLastPad = pad;
+          __wmLastCur = cur;
+          __wmInfo("pad mode=" + pad + " cur=" + cur + " eff=" + __wmEffective(pad));
+          __wmApply("pad-change", pad).then(function () { __wmBroadcast(); });
+          return;
+        }
+        if (cur !== __wmLastCur) {
+          __wmLastCur = cur;
+          // 外部直接改了软件设置（旧入口/兜底）：若当前平台是显式覆盖且与软件设置冲突，把覆盖值同步为 cur，保持原生设置页一致。
+          var scope = pad === 1 ? "pad" : "free";
+          var eff = __wmEffective(pad);
+          if (eff !== cur && __wmReadSetting(scope) !== "follow") { __wmWriteSetting(scope, cur); }
+          __wmBroadcast();
+        }
+      } catch (e15) {}
+    }, 120);
+  })();
+})(); } catch (__eI) {}

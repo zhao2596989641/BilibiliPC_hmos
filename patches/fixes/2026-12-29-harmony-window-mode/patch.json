@@ -1,0 +1,6 @@
+{
+  "inner": "main/app.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "feat(harmony-window-mode v1, 2026-12-29 / r70): app.js 注入鸿蒙窗口行为引擎——读 .bpc-pad-mode（ArkTS 写）/ dataStore 的 BPC_HARMONY_WM_PAD/FREE；普通模式默认 single、自由多窗·电脑模式默认 multi、follow=generalConfig.windowMode；平台变化 120ms 内 switchMode（keepSoftware 不改写软件设置）；IPC bpc/harmony-window-mode/get|set|local-set + 变更广播 bpc/harmony-window-mode-changed"
+}

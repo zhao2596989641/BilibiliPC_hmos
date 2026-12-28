@@ -1,0 +1,6 @@
+{
+  "inner": "main/app.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(window-mode-surprise v1, 2026-12-29 / r70): switchMode collectRestoreInfo 在多窗口模式下收集 liveRoomWindow/universalWindow 时补 !isWindowHide 判断（原来只看对象存在，隐藏的直播窗/内置浏览器窗会在切模式时被重新 show 出来）；playerWindow 原本已有 !isWindowHide"
+}

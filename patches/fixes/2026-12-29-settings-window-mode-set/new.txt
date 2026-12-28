@@ -1,0 +1,1 @@
+const __bpcR=await callNative("bpc/harmony-window-mode/local-set",{mode:s.mode});const i=(__bpcR&&__bpcR.data&&__bpcR.data.success!==undefined)?__bpcR.data:__bpcR;

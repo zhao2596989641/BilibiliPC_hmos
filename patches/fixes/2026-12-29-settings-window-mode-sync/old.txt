@@ -1,0 +1,1 @@
+F=ref(null),D=computed(()=>{var i;const s=((i=_.value)==null?void 0:i.windowMode)==="single"?"single":"multi";return n.find(I=>I.mode===s)}),{isSingleModeHit:w}=storeToRefs(useAbTestStore()),x=computed(()=>w.value||D.value.mode==="single");useIpcListener("window/windowModeSwitching",({data:s})=>{a.value=s});

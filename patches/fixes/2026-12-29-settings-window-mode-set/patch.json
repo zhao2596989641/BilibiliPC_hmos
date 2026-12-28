@@ -1,0 +1,6 @@
+{
+  "inner": "render/assets/Settings.b61bdda0.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "feat(harmony-settings-sync v1, 2026-12-29 / r70): 原生设置页切换窗口模式改走 bpc/harmony-window-mode/local-set（当前平台为跟随软件设置时改软件设置 generalConfig.windowMode；为显式覆盖时同步当前平台覆盖值并切换，均立即生效）"
+}

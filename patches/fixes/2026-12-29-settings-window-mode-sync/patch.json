@@ -1,0 +1,6 @@
+{
+  "inner": "render/assets/Settings.b61bdda0.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "feat(harmony-settings-sync v1, 2026-12-29 / r70): B 站原生设置页 WindowModeSettings 显示当前生效窗口模式（__bpcEff：取 bpc/harmony-window-mode/get + bpc/harmony-window-mode-changed 广播），鸿蒙设置/平台切换后实时同步下拉显示"
+}

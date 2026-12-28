@@ -1,0 +1,6 @@
+{
+  "inner": "main/app.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "feat(harmony-window-mode v1, 2026-12-29 / r70): windowHostService.switchMode 支持 keepSoftware 选项——鸿蒙覆盖/平台切换触发的单多窗口切换只改运行时 configService.windowMode，不覆写 generalConfig.windowMode（原生软件设置/跟随软件设置保持）；原生设置页走 local-set 时仅在 follow 下写软件设置"
+}

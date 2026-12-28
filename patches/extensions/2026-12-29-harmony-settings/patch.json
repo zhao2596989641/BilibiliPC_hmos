@@ -1,0 +1,6 @@
+{
+  "file": "web_engine/src/main/resources/resfile/resources/extensions/bilibili/page.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "feat(harmony-settings-tab v1, 2026-12-29 / r70): 扩展“插件设置”Tabs 在“漫游设置”前新增“鸿蒙设置”页——平板普通模式/自由多窗·电脑模式各自可选 单窗口模式/多窗口模式/跟随软件设置，通过 bpc/harmony-window-mode/get|set IPC 读写，监听 bpc/harmony-window-mode-changed 实时同步"
+}

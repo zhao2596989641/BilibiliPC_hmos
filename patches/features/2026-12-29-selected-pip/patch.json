@@ -1,0 +1,6 @@
+{
+  "mode": "prepend",
+  "inner": "main/assets/bili-preload.js",
+  "new": "selected-pip.js",
+  "desc": "fix(selected-pip v1, 2026-12-29 / r70): 平板普通模式精选页 .right-mini 小窗按钮改走 Chromium 原生画中画（requestPictureInPicture；已 PiP 再点退出），非 pad 模式保持 B 站原小窗；主世界 pause guard 防 PiP 期间 window/visibleChange false 把精选视频暂停"
+}

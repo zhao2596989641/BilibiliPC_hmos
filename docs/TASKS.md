@@ -255,6 +255,15 @@
 - [ ] **待主人平板验证 r63**：顶部是否整体下移 38.6vp、状态栏区域主题底色无缝；视频全屏是否铺满（不留 82px 条）；退出全屏恢复；日志 `[pad-top] init top=82`、`setDefaultBounds statusBarHeight=82 drawableTop=82 drawableH=1758`、`applyRect top=82 h=1758`、全屏 `appRect top=0 h=1840`、原生 `OnWindowRectChange … pos (0,82) size (2800X1758)`
 - [ ] 待：若 r63 原生矩形仍不移动 Chromium 内容 → 下一步只能页面 DOM 注入（顶栏 fixed 单独抵消）或非全屏窗口/隐藏状态栏方案；多窗口（独立播放窗/直播窗/外链窗）顶部避让也需补（当前只覆盖单窗口模式 browser1 内的所有 surface）
 
+## r70（精选页小窗原生 PiP + 鸿蒙窗口行为设置 + 原生设置页同步，已出包待验）
+
+- [x] **精选页小窗原生 PiP（2026-12-28 r70）**：新增 preload 前置 `2026-12-29-selected-pip`；平板普通模式 `.right-mini` 点击拦截 → 精选视频 `requestPictureInPicture`（已 PiP 再点 exit），非 pad 保持原小窗；主世界 pause guard 防 PiP 期间 `window/visibleChange false` 让 B 站精选页暂停视频。日志 `[pad-ui] selected mini -> pip` / `selpip pause suppressed (pip)`。
+- [x] **鸿蒙窗口行为设置（r70）**：`PadModeFile.ets` 把 `isPadNormalModel/bpcPadNormal` 写 `.bpc-pad-mode`；app.js 120ms 轮询 → 按鸿蒙设置计算有效 windowMode 并 `switchMode`（普通默认 single、自由多窗/电脑默认 multi、follow=generalConfig.windowMode；`keepSoftware` 不覆写软件设置）；IPC `bpc/harmony-window-mode/get|set|local-set` + `changed` 广播。扩展 `extensions/bilibili/page.js` 插件设置新增第一项“鸿蒙设置”（两组下拉：单窗口/多窗口/跟随软件设置；外部补丁 `patches/extensions/2026-12-29-harmony-settings` + `apply_extension_patch.py`）。原生设置页 `Settings.b61bdda0.js` 显示当前生效模式、切换走 local-set 并监听 changed（补丁 `settings-window-mode-sync/set`）。
+- [x] **防切模式意外弹窗（r70）**：`switchMode.collectRestoreInfo` 多窗口分支 live/universal 补 `!isWindowHide`；player 原本已有；无恢复项时 createOrFocusPlayerWindow 是 show:false 预热窗。
+- [x] **r70 构建（2026-12-28 23:39）**：`1.21.2.3130` / `102103130`（release，BUILD SUCCESSFUL in 1 min 7 s）；asar 67 补丁 `463f36ea…` / 79,336,788 B（verify_asar PASS；app/preload/Settings node --check PASS）；扩展 page.js +5,958 B；signed HAP 309,190,320 B（`b91a4249…`）/unsigned 307,566,259 B（`36d7642e…`）；已复制 Download；**未上传 GitCode 发行版**；session `docs/sessions/2026-12-28-r70-selected-pip-harmony-window-mode.md`
+- [ ] **待主人平板验证 r70**：① 精选页小窗出原生 PiP 且播放不暂停（`selected mini -> pip` / `pip enter ok` / `selpip pause suppressed`）；② 插件设置第一项“鸿蒙设置”两组下拉默认 单窗口/多窗口 并可改，改后立即生效；③ 切普通↔自由多窗后按对应平台设置生效（`[harmony-wm] pad mode=` / `switchMode … keepSoftware=1`）；④ 跟随软件设置在原生设置页改窗口模式立即跟随，原生设置页显示生效模式；⑤ 只开主页切换不弹播放/直播窗；⑥ r69/r68 回归
+- [ ] 待：r70 验过后上传 GitCode 发行版 `v1.21.2.3130`（latest；当前最新仍是 v1.21.2.3121）
+
 ## r69（r68 平板反馈四项修复：自由多窗顶部空白 / PiP 返回无视频 / 卡片长按 hover 自动播放 / 播放页清晰度·倍速菜单，已出包待验）
 
 - [x] **r69 修改（2026-12-28 22:5x–23:0x）**：① 自由多窗顶部空白：`Index.ets`/`NodeHandleWindow.ets` `getPadTop()` 非平板普通模式返回 0（原来回退 LocalStorage `statusBarHeight`=82）；② PiP 返回无视频：`handleIsWindowVisible(event,__bpcArg)` 收到 `__bpcPipRecover` 且可见时向该 surface 补发 `window/playerWindowRecover`；preload `leavepictureinpicture` 发 `ipc.sendSync('window/isVisible','__bpcPipRecover')`（0/150/450ms），恢复 B 站播放页 `store.isVisible`；③ 卡片长按 hover 自动播放：v5 `openCardHover/closeCardHover` 与 r68 `openMenu` 都去掉 wrap `mouseenter`，r69 CSS 显示 `.bili-watch-later`、隐藏 `.bili-video-card__mask`；④ 清晰度/倍速菜单：v5 `suppressTouchHover` 对播放器控制区放行 hover 兼容事件 + r69 前置脚本 click 兜底合成 mouseenter/点外合成 mouseleave。新增 5 个补丁（1 prepend + 4 replace）。
