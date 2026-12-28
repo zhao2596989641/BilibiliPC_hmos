@@ -1,0 +1,6 @@
+{
+  "inner": "main/assets/bili-preload.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(touch-gestures v3, 2026-12-28 / r60): 在 r55 手势 v2 上修「竖滑同时左右滑带动进度条」——锁轴改为 >12px 主轴即锁（竖向 ady>=adx / 横向 adx>ady），竖向锁定后捕获阶段 stopImmediatePropagation 拦 touchmove（Hammer 收不到竖滑后续移动）；双指按下清空单指手势；保留 r55 的 --bpc-bottom-avoid 底部避让 CSS（值来自 /touch?type=state bottom，壳层数据源在 r60 修）"
+}

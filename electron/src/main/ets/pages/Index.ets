@@ -21,8 +21,6 @@ let storage = LocalStorage.getShared();
 struct Index {
   @LocalStorageLink('xcomponentId') xComponentId: string = '';
   @LocalStorageProp('statusBarHeight') statusBarHeight: number = 0;
-  // feat(pad-immersive-bg, 2026-12-27 / r57): 主题底色（WebAbility startupBackgroundColor 写入，深色 #17181A / 浅色 #FFFFFF）
-  @LocalStorageProp('initialBackgroundColor') initialBackgroundColor: string = '#FFFFFF';
   // feat(touch-gestures v1, 2026-12-27 / r54): 系统媒体音量（隐藏系统音量条，网页 HUD 反馈）。
   @StorageProp('bpcTouchVolLevel') touchVolLevel: number = 50;
   @StorageProp('bpcTouchVolReady') touchVolReady: boolean = false;
@@ -66,10 +64,8 @@ struct Index {
           }
         }
       })
-      .backgroundColor(this.initialBackgroundColor)
       .width('100%')
       .height('100%')
-      // fix(pad-ui v1, 2026-12-28 / r59): 回到 r55 做法（ArkUI 不避让；preload 注入 B 站页面 padding）
       .padding({
         top: this.getStatusBarHeight(),
       })

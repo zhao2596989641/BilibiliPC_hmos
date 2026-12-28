@@ -1,4 +1,4 @@
-// ===== feat(touch-input v3, 2026-12-27 / r56): 平板/触屏视频页手势（按输入源严格分流）=====
+// ===== feat(touch-input v3, 2026-12-28 / r60): 平板/触屏视频页手势（按输入源严格分流；r55 基础上修竖滑联动进度条）=====
 // 设计（r55，替换 r54 的「按设备类型启用 B 站触屏模式」）：
 //   · 不再看 deviceType！触屏/键鼠靠事件真实来源分流：
 //       - 触摸（pointerType=touch/pen）→ 本脚本手势：单指轻点=显隐播放器 UI（延迟 320ms 判双击）、
@@ -9,10 +9,10 @@
 //   · core.js 补丁（2026-12-27-touch-input-core）已让 Hammer 只用 TouchInput（鼠标不触发手势）、桌面 click/dblclick
 //     永远挂载（仅忽略 firesTouchEvents 事件）、屏蔽 Hammer 的 singletap/doubletap 与竖滑音量，并监听 document 上的
 //     "bpc-ctl" 事件（detail="toggle"|"playPause"）驱动显隐/播放暂停（隔离世界不能直接读 window 全局，故用 DOM 事件桥）。
-//   · HUD：挂到 document.fullscreenElement（全屏时也能看见），竖条左右分区；底部小横条/顶部状态栏避让改由壳层「非沉浸式布局」
-//     （setWindowLayoutFullScreen(false)，r56）整体完成，本脚本不再做 --bpc-bottom-avoid 上移（避免双重避让）。
-//   · r56：竖滑锁轴后捕获阶段拦截 touchmove，不让 B 站 Hammer 看到后续移动 → 上下滑时同时左右滑不再带动进度条；
-//     锁轴判定改为「先超 12px 的主轴即锁定」（竖向 ady>=adx / 横向 adx>ady）。
+//   · HUD：挂到 document.fullscreenElement（全屏时也能看见），竖条左右分区；底部小横条避让用 /touch/state 的 bottom(px)。
+//   · r60：竖滑锁轴（>12px 主轴即锁：竖向 ady>=adx / 横向 adx>ady）后在捕获阶段拦 touchmove（stopImmediatePropagation），
+//     B 站 Hammer 收不到竖滑后续移动 → 上下滑音量/亮度时同时左右滑不再带动进度条；双指按下清空单指手势；
+//     保留 r55 的 --bpc-bottom-avoid 底部避让 CSS（值来自 /touch?type=state 的 bottom，r60 壳层已修数据源）。
 //   · 关闭开关：localStorage.__bili_touchgesture_off='1' 后重载。
 (function () {
   try {
@@ -34,7 +34,8 @@
       var styleEl = document.createElement('style');
       styleEl.id = 'bpc-touch-style';
       styleEl.textContent =
-        '.bpx-player-video-area,.bpx-player-video-wrap,.bpx-player-video-perch{touch-action:none!important}';
+        '.bpx-player-video-area,.bpx-player-video-wrap,.bpx-player-video-perch{touch-action:none!important}' +
+        'html.bpc-avoid-bottom .bpx-player-control-wrap{bottom:var(--bpc-bottom-avoid,0px)!important}';
       (document.head || document.documentElement).appendChild(styleEl);
     } catch (eCss) {}
 
@@ -87,9 +88,17 @@
     // ③ 状态：系统音量/窗口亮度/底部避让高度
     var WID = 0;
     var cur = { volume: 0.5, brightness: 0.5 };
-    var bottomCss = 0; // 仅诊断日志：避让高度由壳层非沉浸式布局统一处理（r56），脚本不再设置 CSS 上移
+    var bottomCss = 0;
     var stateInFlight = false;
-    function applyAvoid() { /* r56: 非沉浸式布局由壳层负责，保留空实现以兼容旧调用点 */ }
+    function applyAvoid() {
+      try {
+        var root = document.documentElement;
+        if (!root) { return; }
+        var fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+        root.style.setProperty('--bpc-bottom-avoid', (bottomCss > 0 ? bottomCss : 0) + 'px');
+        if (bottomCss > 0 && !fsEl) { root.classList.add('bpc-avoid-bottom'); } else { root.classList.remove('bpc-avoid-bottom'); }
+      } catch (eAv) {}
+    }
     function refreshState() {
       if (stateInFlight) { return; }
       stateInFlight = true;
@@ -311,8 +320,8 @@
         if (adx > g.moved) { g.moved = adx; }
         if (ady > g.moved) { g.moved = ady; }
         if (!g.kind) {
-          // r56: 超过 12px 即按主轴锁定（竖向 ady>=adx / 横向 adx>ady）；竖向锁定后拦截 touchmove（见 onTouchMoveBlock），
-          // 让 Hammer 看不到后续移动 → 竖滑时同时左右滑不会带动进度条；横向锁定则完全放行给 B 站 Hammer 拖进度。
+          // r60: 超过 12px 即按主轴锁定（竖向 ady>=adx / 横向 adx>ady）；竖向锁定后拦截 touchmove（见下方 onTouchMoveBlock），
+          // Hammer 收不到后续移动 → 竖滑时同时左右滑不带动进度条；横向锁定放行给 B 站 Hammer 拖进度。
           if (ady > 12 && ady >= adx) {
             g.kind = 'vertical';
             g.startY = g.y;
@@ -372,7 +381,7 @@
     window.addEventListener('pointermove', onMove, { capture: true, passive: true });
     window.addEventListener('pointerup', onUp, { capture: true, passive: true });
     window.addEventListener('pointercancel', onCancel, true);
-    // r56: 竖向手势锁定后，在捕获阶段截住 touchmove，不让 B 站 Hammer（TouchInput 监听 videoPerch 的 touchmove）看到移动；
+    // r60: 竖向手势锁定后，在捕获阶段截住 touchmove，不让 B 站 Hammer（TouchInput 监听 videoPerch 的 touchmove）看到移动；
     // touchstart/touchend 不拦，Hammer 仍能正常收尾（singletap/doubletap 已在 core.js 置空，无副作用）。
     try {
       window.addEventListener('touchmove', function (e) {
@@ -396,7 +405,7 @@
     function logCtlDiag(tag) {
       try {
         var ctl = document.documentElement && document.documentElement.getAttribute('data-bpc-ctl');
-        tlog('diag ' + tag + ' ctl=' + (ctl || '0') + ' bottom=' + bottomCss.toFixed(1) + ' dpr=' + (window.devicePixelRatio || 1) + ' avoidCss=0');
+        tlog('diag ' + tag + ' ctl=' + (ctl || '0') + ' bottom=' + bottomCss.toFixed(1) + ' dpr=' + (window.devicePixelRatio || 1) + ' v3=1');
       } catch (e15) {}
     }
     try { setTimeout(function () { logCtlDiag('2.5s'); }, 2500); setTimeout(function () { logCtlDiag('6s'); }, 6000); } catch (e16) {}

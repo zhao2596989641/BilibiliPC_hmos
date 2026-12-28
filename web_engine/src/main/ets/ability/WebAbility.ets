@@ -381,15 +381,10 @@ export class WebAbility extends WebBaseAbility {
 
       if (deviceInfo.deviceType === "tablet") {
         try {
-          // feat(pad-safe v1, 2026-12-28 / r58): 回到「窗口全屏布局方案」（MCP《开发应用沉浸式效果》窗口全屏布局方案 /《窗口沉浸式》方案四）：
-          // 沉浸式布局 + 状态栏/导航条透明 → 状态栏与底部导航条区域都透传 Row 的背景色（主题底色 #17181A/#FFFFFF = B 站 --bg1，
-          // 无系统默认黑/白条、无白分隔线）；避让高度（TYPE_SYSTEM 顶 / TYPE_NAVIGATION_INDICATOR 底）写 AppStorage，
-          // 由 NodeHandleWindow/Index 的 Row padding(top,bottom) 把 Electron 内容限制在安全区（r56 的非沉浸式避让效果保留）。
-          // 视频全屏时 AppWindowAdapter.setFullscreen 置 bpcFsActive=true → padding 归 0 铺满；退出全屏恢复。
           let isLayoutFullScreen = true;
           data.setWindowLayoutFullScreen(isLayoutFullScreen)
             .then(() => {
-              LogUtil.info(TAG, 'Succeeded in setting the window layout to full-screen mode (immersive + page padding avoid).');
+              LogUtil.info(TAG, 'Succeeded in setting the window layout to full-screen mode.');
             })
             .catch((err: BusinessError) => {
               LogUtil.error(TAG, 'Failed to set the window layout to full-screen mode. Cause:' + JSON.stringify(err));
@@ -414,57 +409,39 @@ export class WebAbility extends WebBaseAbility {
             .catch((err: BusinessError) => {
               LogUtil.error(TAG, 'Failed to set the system bar properties. Cause: ' + JSON.stringify(err));
             });
-          // fix(pad-ui v1, 2026-12-28 / r59): 避让改由 preload 给 B 站页面注入 padding（#app padding-top/bottom）；
-          // 这里把「平板且普通（非 PC 模式）」标志 + 避让高度（px）写 AppStorage，MediaSessionAdapter /touch?type=state 下发。
+          // fix(touch-avoid v1, 2026-12-28 / r60): 底部导航条（小横条）避让高度 → AppStorage.bpcBottomAvoidPx（px）。
+          // r55 把读取放在 onPadWindowStageCreate（本机 isSystemModePc=true 不执行）→ /touch?type=state 的 bottom 恒 0、
+          // preload 的 .bpc-avoid-bottom（--bpc-bottom-avoid）不生效；这里改到平板通用块读取，并监听 avoidAreaChange 更新。
           try {
-            const padNormal: number = this.contextAdapter?.isPadNormalModel() === true ? 1 : 0;
-            AppStorage.setOrCreate('bpcPadNormal', padNormal);
-            LogUtil.info(TAG, '[pad-ui] padNormal=' + padNormal);
-          } catch (ePadN) {
-            LogUtil.warn(TAG, '[pad-ui] set padNormal failed: ' + JSON.stringify(ePadN));
-          }
-          // 避让高度（px）→ AppStorage；视频全屏时 bpcFsActive=true 期间忽略更新。
-          try {
-            const readPadInsets = (): void => {
+            const readNavBottom = (): void => {
               try {
-                const sysArea = data.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
                 const navArea = data.getWindowAvoidArea(window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR);
-                const topPx: number = sysArea.topRect.height > 0 ? sysArea.topRect.height : 0;
-                const bottomPx: number = navArea.bottomRect.height > 0 ? navArea.bottomRect.height : 0;
-                const fsActive: boolean = AppStorage.get<boolean>('bpcFsActive') === true;
-                if (!fsActive) {
-                  AppStorage.setOrCreate('bpcSafeTopPx', topPx);
-                  AppStorage.setOrCreate('bpcSafeBottomPx', bottomPx);
+                let nb: number = navArea.bottomRect.height;
+                if (nb < 0) {
+                  nb = 0;
                 }
-                LogUtil.info(TAG, '[pad-safe] insets top=' + topPx + ' bottom=' + bottomPx + ' fs=' + (fsActive ? 1 : 0));
-              } catch (eI) {
-                LogUtil.warn(TAG, '[pad-safe] read insets failed: ' + JSON.stringify(eI));
+                AppStorage.setOrCreate('bpcBottomAvoidPx', nb);
+                LogUtil.info(TAG, '[touch] navAvoid bottom=' + nb);
+              } catch (eNb) {
+                LogUtil.warn(TAG, '[touch] navAvoid read failed: ' + JSON.stringify(eNb));
               }
             };
-            readPadInsets();
+            readNavBottom();
             data.on('avoidAreaChange', (ev: window.AvoidAreaOptions) => {
               try {
-                if (ev.type !== window.AvoidAreaType.TYPE_SYSTEM &&
-                  ev.type !== window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR) {
-                  return;
+                if (ev.type === window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR) {
+                  let nb: number = ev.area.bottomRect.height;
+                  if (nb < 0) {
+                    nb = 0;
+                  }
+                  AppStorage.setOrCreate('bpcBottomAvoidPx', nb);
+                  LogUtil.info(TAG, '[touch] navAvoid change bottom=' + nb);
                 }
-                if (AppStorage.get<boolean>('bpcFsActive') === true) {
-                  return;
-                }
-                if (ev.type === window.AvoidAreaType.TYPE_SYSTEM) {
-                  const tPx: number = ev.area.topRect.height > 0 ? ev.area.topRect.height : 0;
-                  AppStorage.setOrCreate('bpcSafeTopPx', tPx);
-                  LogUtil.info(TAG, '[pad-safe] avoid change top=' + tPx);
-                } else {
-                  const bPx: number = ev.area.bottomRect.height > 0 ? ev.area.bottomRect.height : 0;
-                  AppStorage.setOrCreate('bpcSafeBottomPx', bPx);
-                  LogUtil.info(TAG, '[pad-safe] avoid change bottom=' + bPx);
-                }
-              } catch (eEv) {
+              } catch (eNb2) {
               }
             });
-          } catch (ePadSafe) {
-            LogUtil.warn(TAG, '[pad-safe] setup failed: ' + JSON.stringify(ePadSafe));
+          } catch (eNav0) {
+            LogUtil.warn(TAG, '[touch] navAvoid setup failed: ' + JSON.stringify(eNav0));
           }
         } catch (exception) {
           LogUtil.error(TAG, 'Failed to set window status on pad onWindowStageCreate');

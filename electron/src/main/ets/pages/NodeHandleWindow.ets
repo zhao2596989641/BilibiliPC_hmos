@@ -151,8 +151,6 @@ struct NodeHandleWindow {
       .opacity(this.opacity_)
       .width('100%')
       .height('100%')
-      // fix(pad-ui v1, 2026-12-28 / r59): 回到 r55 的做法——ArkUI 页不做避让（padding 仅沿用 statusBarHeight，本机为 0），
-      // 窗口沉浸式铺满整屏；上下避让改由 preload 给 B 站页面注入 padding（.bpc-pad-safe，平板普通模式）。
       .padding({
         top: this.getStatusBarHeight(),
       })
@@ -190,5 +188,4 @@ struct NodeHandleWindow {
   getStatusBarHeight(): number {
     return this.getUIContext().px2vp(this.statusBarHeight);
   }
-
 }

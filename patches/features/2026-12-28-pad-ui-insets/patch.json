@@ -1,6 +1,0 @@
-{
-  "mode": "prepend",
-  "inner": "main/assets/bili-preload.js",
-  "new": "pad-insets.js",
-  "desc": "fix(pad-ui v1, 2026-12-28 / r59): preload 前置 pad-insets——/touch?type=state 取 pad（平板普通模式）/top（状态栏高度）/bottom（底部导航条高度）→ html.bpc-pad-safe 给 #app 加 padding-top/bottom（px→CSS px），顺带修正 .app_layout--sidebar/--content、.b_full_page、.p_cover_fixed 的 100vh；html/body 背景铺满状态栏/底部导航条区域（--bg1 同色）；HTML 全屏时移除 class（padding 归 0，视频全屏铺满）"
-}

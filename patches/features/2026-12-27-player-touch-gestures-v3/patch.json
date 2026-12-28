@@ -1,6 +1,0 @@
-{
-  "inner": "main/assets/bili-preload.js",
-  "old": "old.txt",
-  "new": "new.txt",
-  "desc": "feat(touch-input v3, 2026-12-27 / r56): preload 手势 v3（替换 v2 片段）——① 竖滑锁轴（超 12px 主轴即锁：竖向 ady>=adx / 横向 adx>ady）后在捕获阶段 stopImmediatePropagation 拦 touchmove，B 站 Hammer 收不到竖滑后续移动 → 上下滑同时左右滑不再带动进度条；双指按下清空单指手势；② 去掉 --bpc-bottom-avoid CSS 上移（r56 改由壳层非沉浸式布局统一避让状态栏/导航条，避免双重避让）；其余同 v2：按 pointerType 分流（不按 deviceType）、单击延迟 320ms 判双击、竖滑亮度/系统音量+HUD 跟随 fullscreenElement、兼容鼠标事件拦截"
-}

@@ -1,4 +1,4 @@
-> **实施进度（00:2x 更新）**：r59（1.21.2.3119）按主人决定「改 UI」：壳层回 r55 窗口全屏沉浸布局（内容/背景铺满整窗），避让改由 preload 注入 B 站页面 `#app{padding-top/bottom}`（仅平板普通模式 `pad=1`；避让高度 82/59px 由 `/touch?type=state` 下发，px÷dpr）；HTML 全屏移除 padding；2in1/PC 不注入。r56 已修：竖滑锁轴拦 touchmove；r55 已验：输入源严格分流、单击延迟 320ms 判双击、全屏返回退全屏、全屏 HUD。待做：触屏 UI hover-only 控件/进度条 touch 拖动、长按倍速、点击后光标 hover 等按实测再排；详见 `docs/sessions/2026-12-28-r59-pad-ui-insets.md`。
+> **实施进度（09:3x 更新）**：r60（1.21.2.3120，未出包）按主人指示**回退到 r55**（r56–r59 的平板避让壳层实验全部撤销），并在 r55 上修两个 bug：① 竖滑音量/亮度时同时左右滑不再带动进度条（preload 手势 v3：锁轴 >12px 主轴即锁、竖向锁定后捕获拦 touchmove、双指清空手势）；② 非全屏播放器底部控制条避让小横条（WebAbility 平板块直接读 TYPE_NAVIGATION_INDICATOR 底 59px → AppStorage.bpcBottomAvoidPx → /touch state bottom → r55 的 --bpc-bottom-avoid CSS）。r55 已验：输入源严格分流、单击延迟 320ms 判双击、全屏返回退全屏、全屏 HUD、状态栏显示。待做：HDR（下一轮）、触屏 UI hover-only 控件/进度条 touch 拖动、长按倍速、点击后光标 hover 等；详见 `docs/sessions/2026-12-28-r60-revert-r55-fixes.md`。
 
 # 触屏适配规划（r49+）· 视频页触摸手势 + 触屏 UI
 
