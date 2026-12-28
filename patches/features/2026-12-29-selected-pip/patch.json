@@ -2,5 +2,5 @@
   "mode": "prepend",
   "inner": "main/assets/bili-preload.js",
   "new": "selected-pip.js",
-  "desc": "fix(selected-pip v1, 2026-12-29 / r70): 平板普通模式精选页 .right-mini 小窗按钮改走 Chromium 原生画中画（requestPictureInPicture；已 PiP 再点退出），非 pad 模式保持 B 站原小窗；主世界 pause guard 防 PiP 期间 window/visibleChange false 把精选视频暂停"
+  "desc": "fix(selected-pip v2, 2026-12-29 / r70-r71): 平板普通模式精选页 .right-mini 小窗按钮改走 Chromium 原生画中画（requestPictureInPicture；已 PiP 再点退出），非 pad 模式保持 B 站原小窗；主世界 pause guard 防 PiP 期间 window/visibleChange false 把精选视频暂停；r71 选视频改用真正激活项 .app_selected--player.app_selected--shown（不再用 hover 类 .app_selected--item-active，修暂停后开小窗变成上一个视频）"
 }

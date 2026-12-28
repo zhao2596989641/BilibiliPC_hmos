@@ -255,6 +255,16 @@
 - [ ] **待主人平板验证 r63**：顶部是否整体下移 38.6vp、状态栏区域主题底色无缝；视频全屏是否铺满（不留 82px 条）；退出全屏恢复；日志 `[pad-top] init top=82`、`setDefaultBounds statusBarHeight=82 drawableTop=82 drawableH=1758`、`applyRect top=82 h=1758`、全屏 `appRect top=0 h=1840`、原生 `OnWindowRectChange … pos (0,82) size (2800X1758)`
 - [ ] 待：若 r63 原生矩形仍不移动 Chromium 内容 → 下一步只能页面 DOM 注入（顶栏 fixed 单独抵消）或非全屏窗口/隐藏状态栏方案；多窗口（独立播放窗/直播窗/外链窗）顶部避让也需补（当前只覆盖单窗口模式 browser1 内的所有 surface）
 
+## r71（r70 平板反馈三项修复 + 插件设置默认鸿蒙设置，已出包待验）
+
+- [x] **精选页 PiP 选错视频（r71）**：r70 日志 23:47:41 双击暂停、23:47:42 `selected mini -> pip` 进入的是上一个视频；`SelectedItem` 的 `app_selected--item-active` 是 mousemove/touch 1s hover 类（触控切视频后残留在上一项），真正激活项是 `.app_selected--player.app_selected--shown`（`activeId===info.cid`）→ `selected-pip v2` 首选 shown、兜底按视口可见面积最大 item、不再按 paused 抢选（Node 假 DOM 验证：旧 prev / 新 cur）。
+- [x] **DPI 切换后播放/直播/外链窗视口不重算（r71）**：r70 日志 `browser17` 于 23:48:25.521 在 scale 2.125 建窗 2313x1408（viewport 1090x664），25.734 scale→1.8 只重算主窗，播放窗 Ability 27.555 才启动无 windowStatusChange、27.849 viewport 仍 1090x664 → 右/下空白；37.7 重显示（status 3→4）r68 nudge 后 38.085 才变 1285x783 → `WebAbility` 每实例 `display.on('change')` 250/900ms 抖动；非主窗 `loadContent` 后 700/1500ms + `WINDOW_SHOWN` 250/900ms `scheduleViewportNudge`（`applyPadWindowRect(-1,0)`→+170ms 还原）；播放/直播/外链窗同走 WebAbility。
+- [x] **平板普通模式多窗口返回回桌面（r71）**：日志 23:48:05.351 主窗 Hide(id:252)，23:48:08.726 `[back] no history window=3 -> close non-main window` → `App deactivated!`；新补丁 `2026-12-29-back-pad-multi-main`：非主窗无历史分支读 `.bpc-pad-mode`（1=普通模式）→ `__w.close()` 后 150ms `windowHostService.showMain()`（回退 restore/show/focus）；0（自由多窗/电脑）保持原行为。
+- [x] **插件设置默认“鸿蒙设置”（r71）**：扩展 `page.js` `aW()` Tabs `defaultActiveKey` 1→0（key0=鸿蒙设置，漫游设置仍可选）；同步 `patches/extensions/2026-12-29-harmony-settings/new.txt` 与 resources。
+- [x] **r71 构建（2026-12-29 00:03）**：`1.21.2.3131` / `102103131`（release，BUILD SUCCESSFUL in 43 s）；asar 68 补丁 `6df26aeb…` / 79,340,179 B（verify_asar PASS；app.js 993,333 B / preload 256,900 B；app/preload/page `node --check` PASS）；扩展 page.js 8,569,349 B（HAP 内 defaultActiveKey 0 已核验）；signed HAP 309,201,377 B（`2b1c096f…`）/unsigned 307,571,586 B（`e10bd7a9…`）；已复制 Download；**未上传 GitCode 发行版**；session `docs/sessions/2026-12-29-r71-pad-feedback-fixes.md`
+- [ ] **待主人平板验证 r71**：① 精选页暂停当前视频开小窗应出当前视频 PiP；② 普通模式（多窗口）→自由多窗→点同一视频，视频页铺满无右/下空白；直播页/外链页同样；日志 `[pad-top] viewport nudge scheduled win=browserN` / `applyRect … nudge=-1,0 win=browserN` 后 viewport 按 1.8 换算（如 1285x783）；③ 普通模式多窗口视频页无历史侧滑返回回主窗主页，日志 `[back] showMain after close non-main window=…`；④ 插件设置默认打开“鸿蒙设置”；⑤ r70/r69 回归
+- [ ] 待：r71 验过后上传 GitCode 发行版 `v1.21.2.3131`（latest；当前最新仍是 v1.21.2.3121）
+
 ## r70（精选页小窗原生 PiP + 鸿蒙窗口行为设置 + 原生设置页同步，已出包待验）
 
 - [x] **精选页小窗原生 PiP（2026-12-28 r70）**：新增 preload 前置 `2026-12-29-selected-pip`；平板普通模式 `.right-mini` 点击拦截 → 精选视频 `requestPictureInPicture`（已 PiP 再点 exit），非 pad 保持原小窗；主世界 pause guard 防 PiP 期间 `window/visibleChange false` 让 B 站精选页暂停视频。日志 `[pad-ui] selected mini -> pip` / `selpip pause suppressed (pip)`。

@@ -121,13 +121,14 @@
       "patches/fixes/2026-12-29-restore-info-visible-guard (fix(window-mode-surprise v1, 2026-12-29 / r70): collectRestoreInfo 多窗口模式下 liveRoomWindow/universalWindow 补 !isWindowHide（防隐藏的直播窗/内置浏览器窗在切模式时突然被 show）)",
       "patches/fixes/2026-12-29-settings-window-mode-sync (feat(harmony-settings-sync v1, 2026-12-29 / r70): B 站原生设置页 WindowModeSettings 显示当前生效窗口模式（bpc/harmony-window-mode/get + changed 广播实时同步）)",
       "patches/fixes/2026-12-29-settings-window-mode-set (feat(harmony-settings-sync v1, 2026-12-29 / r70): B 站原生设置页切换窗口模式改走 bpc/harmony-window-mode/local-set（follow 改软件设置；显式覆盖同步当前平台覆盖值并立即切换）)",
-      "patches/features/2026-12-29-selected-pip (fix(selected-pip v1, 2026-12-29 / r70): 平板普通模式精选页 .right-mini 小窗按钮接入 Chromium 原生画中画（requestPictureInPicture；非 pad 保持原小窗；PiP 期间主世界 pause guard 防 visibleChange false 暂停精选视频）)"
+      "patches/features/2026-12-29-selected-pip (fix(selected-pip v2, 2026-12-29 / r70-r71): 平板普通模式精选页 .right-mini 小窗按钮改走 Chromium 原生画中画（requestPictureInPicture；已 PiP 再点退出），非 pad 模式保持 B 站原小窗；主世界 pause guard 防 PiP 期间 window/visibleChange false 把精选视频暂停；r71 选视频改用真正激活项 .app_selected--player.app_selected--shown（不再用 hover 类 .app_selected--item-active，修暂停后开小窗变成上一个视频）)",
+      "patches/fixes/2026-12-29-back-pad-multi-main (fix(back-pad-multi v1, 2026-12-29 / r71): 返回键桥非主窗无历史分支——平板普通模式（.bpc-pad-mode=1）关闭播放窗/直播窗等子窗后调用 windowHostService.showMain() 恢复并聚焦主窗（返回主页），不再直接退回桌面；自由多窗/电脑模式保持原行为)"
     ],
     "result": {
       "path": "web_engine/src/main/resources/resfile/resources/app.asar",
-      "size": 79336788,
-      "sha256": "ae6bfd76d16f57df25bf6b06f6704ec50d07e78d78089e7b601164a3813d4839",
-      "md5": "463f36ea4d0b6cbdd1e64330c5a52779",
+      "size": 79340179,
+      "sha256": "470acee6c8563a647e0a281924912a003fda4fce85faebd14c15d7b7d0d915ed",
+      "md5": "6df26aebf8e1a0954b191d4e5f570381",
       "files_changed_vs_upstream": [
         {
           "file": "index.js",
@@ -137,15 +138,15 @@
         },
         {
           "file": "main/app.js",
-          "size": 991513,
-          "delta": 32166,
-          "note": "tray-menu（去退出、tray-mute v3）+ tray-nav + close-owner v3 + download-notify v2 + live-show v2（show 后 400ms loadURL + did-fail-load 重试/日志）+ player-show v1 + live-show v2 (250ms/retry/watchdog/did-start-loading/dom-ready) + player-show 实际生效 + r28 handleSetFullScreen 三级复验 + Ctrl+W before-input-event + r29 E7 预热窗延后/O5 bili-helper+watchAppLog 跳过/D2 gamepad 延后+空安全 + r30 E7 守卫/timer 清理、D2 closed/hide 判空 + r32 fs-exit 代次（__bpcFsGen/enter-full-screen）+ o5-applog watchAppLogChange 入口 OHOS return + r50 --bpc-back argv + r51 .bpc-back-req 轮询（v1）+ r52 返回文件桥 v2（[back] 日志 / 单窗口 surface closeBySurface / 主窗 goBack；无历史 minimize 回桌面） + r53 返回只触发一次/页内浮层优先（back-overlay-once） + r55 返回先退全屏（__bpcProbeFs → document.exitFullscreen） + r68 window/isVisible 对单窗口 surface 返回可见时同步 sendToSurface(window/visibleChange,true)（修 PiP 返回后 B 站 isVisible 缓存 false 反暂停） + r69 window/isVisible 第 2 参标记 __bpcPipRecover → 向该 surface 补发 window/playerWindowRecover（PiP 返回恢复 B 站 store.isVisible） + r70 harmony-window-mode（.bpc-pad-mode/普通模式·自由多窗·电脑模式窗口行为/跟随软件设置/平台切换即时 switchMode keepSoftware/local-set IPC）+ switchMode keepSoftware + collectRestoreInfo 隐藏窗口保护"
+          "size": 993333,
+          "delta": 33986,
+          "note": "tray-menu（去退出、tray-mute v3）+ tray-nav + close-owner v3 + download-notify v2 + live-show v2（show 后 400ms loadURL + did-fail-load 重试/日志）+ player-show v1 + live-show v2 (250ms/retry/watchdog/did-start-loading/dom-ready) + player-show 实际生效 + r28 handleSetFullScreen 三级复验 + Ctrl+W before-input-event + r29 E7 预热窗延后/O5 bili-helper+watchAppLog 跳过/D2 gamepad 延后+空安全 + r30 E7 守卫/timer 清理、D2 closed/hide 判空 + r32 fs-exit 代次（__bpcFsGen/enter-full-screen）+ o5-applog watchAppLogChange 入口 OHOS return + r50 --bpc-back argv + r51 .bpc-back-req 轮询（v1）+ r52 返回文件桥 v2（[back] 日志 / 单窗口 surface closeBySurface / 主窗 goBack；无历史 minimize 回桌面） + r53 返回只触发一次/页内浮层优先（back-overlay-once） + r55 返回先退全屏（__bpcProbeFs → document.exitFullscreen） + r68 window/isVisible 对单窗口 surface 返回可见时同步 sendToSurface(window/visibleChange,true)（修 PiP 返回后 B 站 isVisible 缓存 false 反暂停） + r69 window/isVisible 第 2 参标记 __bpcPipRecover → 向该 surface 补发 window/playerWindowRecover（PiP 返回恢复 B 站 store.isVisible） + r70 harmony-window-mode（.bpc-pad-mode/普通模式·自由多窗·电脑模式窗口行为/跟随软件设置/平台切换即时 switchMode keepSoftware/local-set IPC）+ switchMode keepSoftware + collectRestoreInfo 隐藏窗口保护 + r71 back-pad-multi-main（平板普通模式多窗口视频页无历史侧滑返回：close 非主窗后 showMain 恢复主窗，避免直接回桌面）"
         },
         {
           "file": "main/assets/bili-preload.js",
-          "size": 255329,
-          "delta": 85234,
-          "note": "theme 19,561 B（含 hide-web-splash CSS）+ media-bridge 73,826 B（含 unread-notify / syswinbtn v2 / adblock v4 / share-card pageTick / splash 260ms / theme-decor / hide-pause / 计时） + quickbar nav: 分支 + forceClose gone + goneSent 重新武装 + perf-e0 删 bridgePortInfo sendSync + [mb-t] 打点 + live-load v1 [perf] 打点 + r28 fsx/fullscreenchange + perf 修正 + r29 O3 降频/splashReady 100ms + r32 theme rawTheme 5s 缓存/followMain 归并 + media-bridge fullscreenImageUrl 2s 缓存、classifyUrl 记忆化、injectWinBtnHideCss 成功停轮询、去重复 miniMode probe + r33 media-bridge artist 改上报 mediaSession.metadata.artist（不再硬编码哔哩哔哩，过滤占位值） + r34 media-bridge 上报 state=buffering/rate/ev，新增 waiting/stalled/seeking/playing/ratechange/ended 事件 + r36 media-bridge report() 主窗 index.html 早退（页面内 hover 预览 video 不建播控）+ 状态 payload 增 top=topUrl() + r43 single-decor：preload 监听 Electron 主进程 window/mainCoveredChange → probe singleSurface（covered/surface/wid），供壳层调整单窗口主窗系统三键 decorHeight/右边距 + r44 autostart-detect preload 拦截（config/getIsAppOpenAtLogin 读 .bpc-autostart.json / setIsAppOpenAtLogin 吞掉） + r54 touch-gestures：平板播放页触屏手势（localStorage.__bpc_touch_mode 标记 / 视频区竖滑亮度·系统音量 / HUD / /touch 媒体桥） + r54 触屏手势 v1 已被 r55 v2 替换（按输入源分流 / 延迟单击双击 / HUD 跟随全屏 / 底部避让） + r60 手势 v3（r55 v2 片段替换为 v3：锁轴拦 touchmove，修竖滑联动进度条） + r61 前置 hdr-log（HDR 能力自检日志） + r62 手势 v4（r60 v3 片段替换为 v4：contextmenu 按触摸位移/手势锁定拦截、菜单打开时点击放行关闭+合成 click 兜底、底部避让 CSS 注入 DOMContentLoaded/定时重试、avoid/style/ctxmenu 诊断日志） + r66 前置 pad-ui-pip（pad=1 时 html.bpc-pad-ui：网页三键占位 display:none；player.html 小窗按钮 → Chromium 原生画中画） + r67 前置 touch-mobile-v5（触控按 pointerType 分流：屏蔽触控 hover/右键菜单，主页卡片长按显示稍后再看/三点，视频/精选页长按 3x，直播 iframe 竖滑亮度·音量+双击暂停，精选页双击暂停；平板普通模式隐藏分割线/置顶/主页搜索框右移；PiP 后台恢复重刷视频层+恢复播放） + r68 前置 touch-mobile-v5-r68（精选页搜索框 right=92px 与小窗按钮左右等距；卡片长按直接打开 MoreDropdown 三点菜单并吞掉释放首击） + r69 touch-mobile v5.2：卡片长按去 wrap mouseenter（CSS 显示稍后再看/隐藏遮罩）+ 播放器控制区放行 hover 兼容事件（清晰度/倍速菜单）+ PiP leavepictureinpicture 发 __bpcPipRecover 标记 + r70 selected-pip：精选页 .right-mini 改 Chromium 原生 PiP + pause guard"
+          "size": 256900,
+          "delta": 86805,
+          "note": "theme 19,561 B（含 hide-web-splash CSS）+ media-bridge 73,826 B（含 unread-notify / syswinbtn v2 / adblock v4 / share-card pageTick / splash 260ms / theme-decor / hide-pause / 计时） + quickbar nav: 分支 + forceClose gone + goneSent 重新武装 + perf-e0 删 bridgePortInfo sendSync + [mb-t] 打点 + live-load v1 [perf] 打点 + r28 fsx/fullscreenchange + perf 修正 + r29 O3 降频/splashReady 100ms + r32 theme rawTheme 5s 缓存/followMain 归并 + media-bridge fullscreenImageUrl 2s 缓存、classifyUrl 记忆化、injectWinBtnHideCss 成功停轮询、去重复 miniMode probe + r33 media-bridge artist 改上报 mediaSession.metadata.artist（不再硬编码哔哩哔哩，过滤占位值） + r34 media-bridge 上报 state=buffering/rate/ev，新增 waiting/stalled/seeking/playing/ratechange/ended 事件 + r36 media-bridge report() 主窗 index.html 早退（页面内 hover 预览 video 不建播控）+ 状态 payload 增 top=topUrl() + r43 single-decor：preload 监听 Electron 主进程 window/mainCoveredChange → probe singleSurface（covered/surface/wid），供壳层调整单窗口主窗系统三键 decorHeight/右边距 + r44 autostart-detect preload 拦截（config/getIsAppOpenAtLogin 读 .bpc-autostart.json / setIsAppOpenAtLogin 吞掉） + r54 touch-gestures：平板播放页触屏手势（localStorage.__bpc_touch_mode 标记 / 视频区竖滑亮度·系统音量 / HUD / /touch 媒体桥） + r54 触屏手势 v1 已被 r55 v2 替换（按输入源分流 / 延迟单击双击 / HUD 跟随全屏 / 底部避让） + r60 手势 v3（r55 v2 片段替换为 v3：锁轴拦 touchmove，修竖滑联动进度条） + r61 前置 hdr-log（HDR 能力自检日志） + r62 手势 v4（r60 v3 片段替换为 v4：contextmenu 按触摸位移/手势锁定拦截、菜单打开时点击放行关闭+合成 click 兜底、底部避让 CSS 注入 DOMContentLoaded/定时重试、avoid/style/ctxmenu 诊断日志） + r66 前置 pad-ui-pip（pad=1 时 html.bpc-pad-ui：网页三键占位 display:none；player.html 小窗按钮 → Chromium 原生画中画） + r67 前置 touch-mobile-v5（触控按 pointerType 分流：屏蔽触控 hover/右键菜单，主页卡片长按显示稍后再看/三点，视频/精选页长按 3x，直播 iframe 竖滑亮度·音量+双击暂停，精选页双击暂停；平板普通模式隐藏分割线/置顶/主页搜索框右移；PiP 后台恢复重刷视频层+恢复播放） + r68 前置 touch-mobile-v5-r68（精选页搜索框 right=92px 与小窗按钮左右等距；卡片长按直接打开 MoreDropdown 三点菜单并吞掉释放首击） + r69 touch-mobile v5.2：卡片长按去 wrap mouseenter（CSS 显示稍后再看/隐藏遮罩）+ 播放器控制区放行 hover 兼容事件（清晰度/倍速菜单）+ PiP leavepictureinpicture 发 __bpcPipRecover 标记 + r70 selected-pip：精选页 .right-mini 改 Chromium 原生 PiP + pause guard + r71 selected-pip v2（.app_selected--player.app_selected--shown 精确取当前激活视频，修暂停后开小窗变成上一个视频）"
         },
         {
           "file": "render/assets/index.458ec876.js",
@@ -265,10 +266,11 @@
       "patches/fixes/2026-12-29-restore-info-visible-guard",
       "patches/fixes/2026-12-29-settings-window-mode-sync",
       "patches/fixes/2026-12-29-settings-window-mode-set",
-      "patches/features/2026-12-29-selected-pip"
+      "patches/features/2026-12-29-selected-pip",
+      "patches/fixes/2026-12-29-back-pad-multi-main"
     ],
     "extension_patches": [
-      "patches/extensions/2026-12-29-harmony-settings (feat(harmony-settings-tab v1, 2026-12-29 / r70): 扩展插件设置新增“鸿蒙设置”页——平板普通模式/自由多窗·电脑模式各设 单窗口/多窗口/跟随软件设置，IPC bpc/harmony-window-mode/get|set + changed 广播；用 patches/apply_extension_patch.py 应用)"
+      "patches/extensions/2026-12-29-harmony-settings (feat(harmony-settings-tab v2, 2026-12-29 / r70-r71): 扩展“插件设置”Tabs 在“漫游设置”前新增“鸿蒙设置”页并默认激活（defaultActiveKey=0）——平板普通模式/自由多窗·电脑模式各自可选 单窗口模式/多窗口模式/跟随软件设置，通过 bpc/harmony-window-mode/get|set IPC 读写，监听 bpc/harmony-window-mode-changed 实时同步)"
     ]
   }
 }

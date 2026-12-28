@@ -1,0 +1,6 @@
+{
+  "inner": "main/app.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(back-pad-multi v1, 2026-12-29 / r71): 返回键桥非主窗无历史分支——平板普通模式（.bpc-pad-mode=1）关闭播放窗/直播窗等子窗后调用 windowHostService.showMain() 恢复并聚焦主窗（返回主页），不再直接退回桌面；自由多窗/电脑模式保持原行为"
+}

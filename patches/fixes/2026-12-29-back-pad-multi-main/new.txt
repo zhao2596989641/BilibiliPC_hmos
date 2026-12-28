@@ -1,0 +1,37 @@
+      if (!__isMain) {
+        __bpcProbeFs(__wc, function (exited) {
+          if (exited) { __bpcLog("exit fullscreen non-main window=" + __w["id"]); return; }
+          if (__bpcTryHistory(__wc)) { __bpcLog("goBack ok window=" + __w["id"]); return; }
+          __bpcLog("no history window=" + __w["id"] + " -> close non-main window");
+          try { if (typeof __w["close"] === "function") { __w["close"](); } } catch (__eC) {}
+          // fix(back-pad-multi v1, 2026-12-29 / r71): 平板普通模式 + 多窗口时，打开播放窗会隐藏主窗（r70 日志 23:48:05 Hide id:252），
+          // 视频页无历史侧滑返回若只 close 播放窗会直接落到桌面（App deactivated）；这里关闭后恢复并聚焦主窗（等价返回主页）。
+          // 自由多窗/电脑模式（.bpc-pad-mode=0）保持原行为：关闭子窗即可。
+          try {
+            var __padNormalNow = false;
+            try {
+              if (__bpcFs && __bpcFs.existsSync("/data/storage/el2/base/cache/.bpc-pad-mode")) {
+                __padNormalNow = String(__bpcFs.readFileSync("/data/storage/el2/base/cache/.bpc-pad-mode", "utf8")).trim() === "1";
+              }
+            } catch (__ePadRead) {}
+            if (__padNormalNow) {
+              setTimeout(function () {
+                try {
+                  if (__host && typeof __host["showMain"] === "function") {
+                    __host["showMain"]();
+                    __bpcLog("showMain after close non-main window=" + __w["id"]);
+                    return;
+                  }
+                  if (__mainWin && !(__mainWin["isDestroyed"] && __mainWin["isDestroyed"]())) {
+                    try { if (typeof __mainWin["isMinimized"] === "function" && __mainWin["isMinimized"]() && typeof __mainWin["restore"] === "function") { __mainWin["restore"](); } } catch (__eMin) {}
+                    __mainWin["show"]();
+                    __mainWin["focus"]();
+                    __bpcLog("mainWindow show after close non-main window=" + __w["id"]);
+                  }
+                } catch (__eMainShow) { __bpcLog("showMain after close failed: " + (__eMainShow && __eMainShow.message)); }
+              }, 150);
+            }
+          } catch (__ePadBack) {}
+        });
+        return;
+      }

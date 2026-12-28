@@ -67,4 +67,4 @@ function bpcHarmonySettingsPanel(){
     re.jsx("p",{style:{color:"#888"},children:"当前平台："+padText+"；当前生效："+effText})
   ]});
 }
-function aW(){const{t:e}=Fr(),t=n=>{};return re.jsx(re.Fragment,{children:re.jsx(gp,{defaultActiveKey:"1",items:[{key:"0",label:"鸿蒙设置",children:re.jsx(bpcHarmonySettingsPanel,{})},{key:"1",label:e("漫游设置"),children:re.jsx(Uq,{})},{key:"2",label:e("B站弹幕"),children:re.jsx(Wq,{})},{key:"3",label:e("弹弹Play"),children:re.jsx(wq,{})},{key:"4",label:e("弹幕设定"),children:re.jsx(Nq,{})},{key:"5",label:e("播放设定"),children:re.jsx(pq,{})},{key:"6",label:e("其它设定"),children:re.jsx(rW,{})}],onChange:t})})}
+function aW(){const{t:e}=Fr(),t=n=>{};return re.jsx(re.Fragment,{children:re.jsx(gp,{defaultActiveKey:"0",items:[{key:"0",label:"鸿蒙设置",children:re.jsx(bpcHarmonySettingsPanel,{})},{key:"1",label:e("漫游设置"),children:re.jsx(Uq,{})},{key:"2",label:e("B站弹幕"),children:re.jsx(Wq,{})},{key:"3",label:e("弹弹Play"),children:re.jsx(wq,{})},{key:"4",label:e("弹幕设定"),children:re.jsx(Nq,{})},{key:"5",label:e("播放设定"),children:re.jsx(pq,{})},{key:"6",label:e("其它设定"),children:re.jsx(rW,{})}],onChange:t})})}

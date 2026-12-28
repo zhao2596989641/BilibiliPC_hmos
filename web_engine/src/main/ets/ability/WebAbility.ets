@@ -5,6 +5,7 @@
 import LogUtil from '../utils/LogUtil';
 import fs from '@ohos.file.fs';
 import window from '@ohos.window';
+import { display } from '@kit.ArkUI';
 import Want from '@ohos.app.ability.Want';
 import AbilityConstant from '@ohos.app.ability.AbilityConstant';
 import { ContextAdapter } from '../adapter/ContextAdapter';
@@ -64,6 +65,24 @@ export class WebAbility extends WebBaseAbility {
   private windowSystemId: number = 0;
   // fix(pad-r68 v1): 上一次 windowStatus，用于识别自由多窗(FLOATING=4) ↔ 普通全屏/最大化切换。
   private lastWindowStatus: number = -1;
+  // fix(pad-r71 v1, 2026-12-29): display scale 变化（普通模式 ↔ 自由多窗 dpi 2.125↔1.8）时本窗口视口重算。
+  private displayChangeRegistered: boolean = false;
+  private onDisplayChangeForViewport = (displayId: number): void => {
+    try {
+      if (deviceInfo.deviceType !== 'tablet') {
+        return;
+      }
+      const win: window.Window | undefined = this.abilityManager?.getProxy(this.xcomponentId)?.getWindow();
+      if (win === undefined) {
+        return;
+      }
+      LogUtil.info(TAG, '[pad-top] display change id=' + displayId + ' -> nudge win=' + this.xcomponentId);
+      this.scheduleViewportNudge(win, 250);
+      this.scheduleViewportNudge(win, 900);
+    } catch (eDispCb) {
+      LogUtil.warn(TAG, '[pad-top] display change nudge failed: ' + JSON.stringify(eDispCb));
+    }
+  };
   // perf(o2, 2026-12-25): setDecorButtonStyle 失败记忆（同一 sig 最多试 3 次，之后放弃直到 sig 变化）。
   private decorFailSig: string = '';
   private decorFailCount: number = 0;
@@ -237,6 +256,18 @@ export class WebAbility extends WebBaseAbility {
 
     this.abilityManager?.addProxy(this);
 
+    // fix(pad-r71 v1, 2026-12-29): 每个 WebAbility 实例（主窗/播放窗/直播窗/外链窗）各自监听 display change，
+    // 在密度切换后对自身窗口做 1px 视口重算（r70 日志：自由多窗预加载的播放窗 browser17 在 2.125 下建窗、
+    // display scale 变 1.8 后 viewport 仍 1090x664 → 视频页右侧/下侧空白；直播/外链窗同链路）。
+    try {
+      if (this.displayChangeRegistered !== true && deviceInfo.deviceType === 'tablet') {
+        display.on('change', this.onDisplayChangeForViewport);
+        this.displayChangeRegistered = true;
+      }
+    } catch (eDispReg) {
+      LogUtil.warn(TAG, '[pad-top] register display change failed: ' + JSON.stringify(eDispReg));
+    }
+
     let mainWindow = windowStage.getMainWindowSync();
     this.nativeContext.OnWindowCreated(this.abilityId, this.originWindowId, this.getWindowName(mainWindow),
       this.xcomponentId, AdapterType.kAppWindow);
@@ -363,6 +394,12 @@ export class WebAbility extends WebBaseAbility {
               height: prop.windowRect.height - prop.drawableRect.left - prop.drawableRect.top - padInset,
             };
             this.nativeContext.OnWindowRectChange(this.xcomponentId, windowBound, 0);
+            // fix(pad-r71 v1, 2026-12-29): 播放窗/直播窗/外链窗首次（或再次）显示时做一次视口抖动，
+            // 防止 Chromium 建窗时的旧 scale viewport 残留（见 scheduleViewportNudge 注释）。
+            if (this.xcomponentId !== ConfigData.DEFAULT_WINDOW_ID) {
+              this.scheduleViewportNudge(data, 250);
+              this.scheduleViewportNudge(data, 900);
+            }
           }
           this.nativeContext.OnWindowEvent(this.xcomponentId, type.valueOf());
         });
@@ -623,6 +660,13 @@ export class WebAbility extends WebBaseAbility {
       }
 
       let window: window.Window = windowStage.getMainWindowSync();
+      // fix(pad-r71 v1, 2026-12-29): 非主窗（播放窗/直播窗/外链窗）页面加载完成后补两轮 1px 视口抖动：
+      // 这类窗口的 Chromium BrowserWindow 往往在模式切换（旧 scale）时就已建好，HarmonyOS Ability 稍后才真正启动；
+      // 启动时 display scale 已是新值，但 Chromium 不会主动重算已有窗口 viewport → 右侧/下侧空白。
+      if (this.xcomponentId !== ConfigData.DEFAULT_WINDOW_ID) {
+        this.scheduleViewportNudge(window, 700);
+        this.scheduleViewportNudge(window, 1500);
+      }
       // hide title bar
       // fix(loadcontent-try v1, 2026-12-26): 这几个 window API 可同步抛 801/1300002/1300004；
       // 不包 try 的话一次抛错会跳过后面的 decorTimer/rect 监听/limits 整段初始化。
@@ -774,6 +818,13 @@ export class WebAbility extends WebBaseAbility {
 
   onWindowStageDestroy() {
     LogUtil.info(TAG, '[ohoswindow] in WebAbility onWindowStageDestroy.');
+    try {
+      if (this.displayChangeRegistered === true) {
+        display.off('change', this.onDisplayChangeForViewport);
+        this.displayChangeRegistered = false;
+      }
+    } catch (eDispOff) {
+    }
     if (this.decorTimer >= 0) {
       clearInterval(this.decorTimer);
       this.decorTimer = -1;
@@ -1022,6 +1073,32 @@ export class WebAbility extends WebBaseAbility {
         (deltaW !== 0 || deltaH !== 0 ? ' nudge=' + deltaW + ',' + deltaH : '') + ' win=' + this.xcomponentId);
     } catch (ePadRect) {
       LogUtil.warn(TAG, '[pad-top] applyRect failed: ' + JSON.stringify(ePadRect));
+    }
+  }
+
+  // fix(pad-r71 v1, 2026-12-29): 用 1px 矩形抖动触发 Chromium OnBoundsChanged，按当前 display scale 重算 viewport。
+  // 仅平板生效（applyPadWindowRect 内部再判 deviceInfo.tablet）。baseDelay 时缩 1px、+170ms 还原；
+  // 调用方按需调度两轮（如 250/900 或 700/1500）覆盖系统 density 回调先后与 Ability/窗口创建时序不定。
+  private scheduleViewportNudge(win: window.Window | undefined, baseDelay: number): void {
+    if (win === undefined || deviceInfo.deviceType !== 'tablet') {
+      return;
+    }
+    try {
+      setTimeout(() => {
+        try {
+          this.applyPadWindowRect(win, -1, 0);
+        } catch (eNudge1) {
+        }
+      }, baseDelay);
+      setTimeout(() => {
+        try {
+          this.applyPadWindowRect(win, 0, 0);
+        } catch (eNudge2) {
+        }
+      }, baseDelay + 170);
+      LogUtil.info(TAG, '[pad-top] viewport nudge scheduled win=' + this.xcomponentId + ' delay=' + baseDelay);
+    } catch (eNudge) {
+      LogUtil.warn(TAG, '[pad-top] viewport nudge schedule failed: ' + JSON.stringify(eNudge));
     }
   }
 

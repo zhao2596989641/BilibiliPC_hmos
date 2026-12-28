@@ -1,4 +1,4 @@
-// ===== fix(selected-pip v1, 2026-12-29 / r70): 精选页小窗按钮接入 Chromium 原生画中画 =====
+// ===== fix(selected-pip v2, 2026-12-29 / r70-r71): 精选页小窗按钮接入 Chromium 原生画中画 =====
 // 平板普通模式（html.bpc-pad-ui）下，主窗精选页（#/page/selected）右上角 .right-mini 小窗按钮原来走 B 站自己的
 // window/miniMainWindow（把整个主窗缩成迷你窗，日志 Mini main window!）。这里与视频页 pad-ui-pip 保持一致：
 // 点击时拦截，改为对当前精选视频 requestPictureInPicture()；已处于 PiP 再点则 exitPictureInPicture。
@@ -55,28 +55,53 @@
     function isPadUi() {
       try { return document.documentElement.classList.contains('bpc-pad-ui'); } catch (e5) { return false; }
     }
+    function rectOfVideo(v) {
+      try { return (v && v.getBoundingClientRect) ? v.getBoundingClientRect() : null; } catch (eR0) { return null; }
+    }
+    function videoUsable(v) {
+      var r = rectOfVideo(v);
+      return !!v && (!r || (r.width >= 40 && r.height >= 40));
+    }
     function pickVideo() {
       try {
-        var active = document.querySelector('.app_container--selected .app_selected--item-active video');
-        if (active) {
-          var ra = active.getBoundingClientRect ? active.getBoundingClientRect() : null;
-          if (!ra || (ra.width >= 40 && ra.height >= 40)) { return active; }
-        }
-        var item = document.querySelector('.app_container--selected .app_selected--item');
-        var cands = [];
-        if (item) { var v0 = item.querySelector('video'); if (v0) { cands.push(v0); } }
-        var nodes = document.querySelectorAll('.app_container--selected .bpx-player-container video, .app_container--selected video');
-        for (var i = 0; i < nodes.length; i++) { if (cands.indexOf(nodes[i]) < 0) { cands.push(nodes[i]); } }
-        var first = null;
-        for (var j = 0; j < cands.length; j++) {
-          var v = cands[j];
+        var root = document.querySelector('.app_container--selected') || document;
+        // fix(selected-pip v2, 2026-12-29 / r71): 优先取真正激活的 item —— SelectedItem 仅在 activeId === info.cid 时
+        // 给播放器容器加 .app_selected--shown。原来的 .app_selected--item-active 是 mousemove/touch 触发的 1 秒
+        // hover 类；触控从上一个视频滑到当前视频后，该类可能仍残留在上一项 → 选中上一个视频（r70 日志反馈）。
+        var shown = root.querySelector('.app_selected--item .app_selected--player.app_selected--shown video') ||
+          root.querySelector('.app_selected--item.app_selected--shown video');
+        if (shown && videoUsable(shown)) { return shown; }
+        // 兜底：视口内可见面积最大的 item（当前屏上的那个）；不按 paused 抢选 —— 暂停当前视频时相邻项可能仍在预加载/播放。
+        var items = root.querySelectorAll('.app_selected--item');
+        var vw = window.innerWidth || document.documentElement.clientWidth || 0;
+        var vh = window.innerHeight || document.documentElement.clientHeight || 0;
+        var best = null;
+        var bestScore = -1;
+        for (var i = 0; i < items.length; i++) {
+          var it = items[i];
+          var v = it.querySelector('video');
           if (!v) { continue; }
-          var r = v.getBoundingClientRect ? v.getBoundingClientRect() : null;
-          if (r && (r.width < 40 || r.height < 40)) { continue; }
-          if (!first) { first = v; }
-          if (!v.paused && v.readyState >= 2) { return v; }
+          var r = it.getBoundingClientRect ? it.getBoundingClientRect() : null;
+          if (!r || r.width < 40 || r.height < 40) { continue; }
+          if (r.bottom <= 0 || r.top >= vh || r.right <= 0 || r.left >= vw) { continue; }
+          var ix = Math.max(0, Math.min(r.right, vw) - Math.max(r.left, 0));
+          var iy = Math.max(0, Math.min(r.bottom, vh) - Math.max(r.top, 0));
+          var score = ix * iy;
+          if (score > bestScore) { bestScore = score; best = v; }
         }
-        return first;
+        if (best) { return best; }
+        // 再兜底：可见面积最大的 video。
+        var nodes = root.querySelectorAll('video');
+        var best2 = null;
+        var bestArea = -1;
+        for (var j = 0; j < nodes.length; j++) {
+          var r2 = rectOfVideo(nodes[j]);
+          if (!r2 || r2.width < 40 || r2.height < 40) { continue; }
+          var a = r2.width * r2.height;
+          if (a > bestArea) { bestArea = a; best2 = nodes[j]; }
+        }
+        if (best2) { return best2; }
+        return root.querySelector('.app_selected--item-active video') || null;
       } catch (e6) { return null; }
     }
     function requestPip(v) {
