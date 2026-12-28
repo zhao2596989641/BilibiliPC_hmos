@@ -255,6 +255,14 @@
 - [ ] **待主人平板验证 r63**：顶部是否整体下移 38.6vp、状态栏区域主题底色无缝；视频全屏是否铺满（不留 82px 条）；退出全屏恢复；日志 `[pad-top] init top=82`、`setDefaultBounds statusBarHeight=82 drawableTop=82 drawableH=1758`、`applyRect top=82 h=1758`、全屏 `appRect top=0 h=1840`、原生 `OnWindowRectChange … pos (0,82) size (2800X1758)`
 - [ ] 待：若 r63 原生矩形仍不移动 Chromium 内容 → 下一步只能页面 DOM 注入（顶栏 fixed 单独抵消）或非全屏窗口/隐藏状态栏方案；多窗口（独立播放窗/直播窗/外链窗）顶部避让也需补（当前只覆盖单窗口模式 browser1 内的所有 surface）
 
+## r68（自由多窗/普通模式切换 + PiP 反暂停 + 卡片长按菜单 + 精选搜索框，已出包待验）
+
+- [x] **r68 修改（2026-12-28 22:0x）**：① `WebAbility` 实时同步 `bpcPadNormal`（windowStatusChange FLOATING↔非、`window_pcmode_switch_status` 观察）+ 立即刷新三键/矩形 + 切换后 1px 矩形抖动（350/520/900/1070ms）让 Chromium 按 density 1.8↔2.125 重算 viewport；`applyPadWindowRect` 自由多窗复位整窗；② CPF `main/app.js` `handleIsWindowVisible` 对单窗口 surface 可见时同步 `window/visibleChange=true`（补丁 `2026-12-28-visible-change-sync`）修 PiP 返回 B 站 `Ue.value=false` 反暂停；③ preload 前置 `2026-12-28-touch-mobile-v5-r68`：卡片长按直接派发 `.more_dropdown` mouseenter 打开三点菜单 + 吞掉释放首击 + 点外收起；精选页搜索框 right=92px（小窗按钮左右各 30px），首页 28px，激活态居中
+- [x] **r68 构建（2026-12-28 22:01）**：`1.21.2.3128` / `102103128`（release，BUILD SUCCESSFUL in 2 min 722 ms）；asar 56 补丁 `c9625c69…`/79,310,493 B（verify PASS；preload node --check PASS）；signed HAP 309,165,325 B（sha256 `d25441e62d201a7b08632dbf05eb8f2ae290bcbd8cd73582183d9e55880b8f09`）/unsigned 307,534,519 B（`1bac98090f9e04424bb26c2bcbaa0d40c9c0c5f2c925c09d078880af394e7957`）；已复制 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3128-{signed,unsigned}.hap`；未上传发行版；见 `docs/sessions/2026-12-28-r68-freemulti-pip-cardmenu.md`
+- [ ] **待主人平板验证 r68**：① 自由多窗 ↔ 普通模式无溢出/紧缩，且自由多窗下顶部避让/搜索框/三键/置顶/小窗形式还原，切回普通模式平板优化恢复（日志 `[pad-top] padNormal sync=0/1`、`applyRect … nudge=-1,0`、Chromium viewport 914×686 / 1318×828）；② PiP 退桌面返回有画面且继续播放（`pip leave … paused=true` 后 `pip resume final paused=false`）；③ 主页卡片长按直接弹三点菜单（`card longpress menu open`）、菜单项可点、外部收起；④ 精选页搜索框与小窗按钮左右等距（约 30px），首页 28px、激活态居中；⑤ r67 项回归
+- [ ] 待：r68 验过后上传 GitCode 发行版 `v1.21.2.3128`（latest；当前最新仍是 v1.21.2.3121）
+- [ ] 备注：如果系统在**不切换窗口模式**时单独改 DPI/显示大小，目前未监听 display change；主人遇到再补
+
 ## r67（平板触控交互与 UI 修正，已出包待验）
 
 - [x] **r67 修改（2026-12-28 21:3x）**：新增 preload 前置 `patches/features/2026-12-28-touch-mobile-v5`（+47,975 B；asar 54 补丁 `1dcf3595…`/79,303,022 B）；① PiP 返回空白恢复（`enter/leavepictureinpicture` 后台标记 + `repaintVideo` + `video.play` 重试 + 主世界临时 `pause` 屏蔽）；② 平板普通模式隐藏顶部分割线/置顶按钮、主页搜索框 `right:28px`；③ 触控 hover 兼容事件屏蔽 + 卡片 `:hover` 三点覆盖；④ 主页卡片长按 420ms 显示稍后再看/三点；⑤ 视频页长按 3x 倍速 + 触控右键菜单屏蔽；⑥ 精选页双击暂停 + 长按 3x（不拦竖滑）；⑦ 直播 `.blanc` iframe 竖滑亮度/系统音量 + 双击播放暂停（触控 dblclick 被吞不放大）。全部输入源按 `pointerType`/`firesTouchEvents` 判断

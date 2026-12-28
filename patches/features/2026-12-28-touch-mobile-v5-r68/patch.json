@@ -1,0 +1,6 @@
+{
+  "mode": "prepend",
+  "inner": "main/assets/bili-preload.js",
+  "new": "touch-mobile-v5-r68.js",
+  "desc": "fix(touch-mobile v5.1, 2026-12-28 / r68): 精选页搜索框 right=92px（小窗按钮左右等距；首页仍 28px，激活态保持居中）；主页卡片长按 420ms 打开 MoreDropdown 三点菜单（派发 .more_dropdown mouseenter）并吞掉长按释放后的首个 click，点外部收起菜单"
+}

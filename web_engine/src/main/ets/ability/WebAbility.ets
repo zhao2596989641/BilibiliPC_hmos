@@ -61,6 +61,8 @@ export class WebAbility extends WebBaseAbility {
   private decorBtnState: string = '';
   private decorHeightSig: string = '';
   private windowSystemId: number = 0;
+  // fix(pad-r68 v1): 上一次 windowStatus，用于识别自由多窗(FLOATING=4) ↔ 普通全屏/最大化切换。
+  private lastWindowStatus: number = -1;
   // perf(o2, 2026-12-25): setDecorButtonStyle 失败记忆（同一 sig 最多试 3 次，之后放弃直到 sig 变化）。
   private decorFailSig: string = '';
   private decorFailCount: number = 0;
@@ -272,6 +274,15 @@ export class WebAbility extends WebBaseAbility {
           // applyPadWindowRect 的 top 算成 0（日志三次 applyRect 全是 top=0）→ 避让矩形实际从未下发。
           // 顶部避让统一由 padTopInset()（状态栏高度 + 视频全屏标志 AppStorage.bpcPadFs）计算。
           LogUtil.info(TAG, '[pad-top] windowStatus=' + status + ' win=' + this.xcomponentId);
+          // fix(pad-r68 v1, 2026-12-28): 自由多窗 ↔ 普通模式切换时同步 bpcPadNormal（页面根 padding / /touch pad /
+          // 三键显隐），并在密度切换后做一次 1px 矩形抖动，让 Chromium 按新 scale 重算现有窗口 viewport
+          // （r67 日志：FLOATING 窗口 1644x1233 在 scale 2.125 时算成 774x581，随后 scale 变 1.8 不重算 →
+          // 元素溢出；回普通模式 scale 2.125 后停在 1556x978 → 元素紧缩）。
+          const prevStatus: number = this.lastWindowStatus;
+          this.lastWindowStatus = status;
+          const modeChanged: boolean = status !== prevStatus &&
+            (status === window.WindowStatusType.FLOATING || prevStatus === window.WindowStatusType.FLOATING);
+          this.syncPadNormalState(data, modeChanged);
           this.applyPadWindowRect(data);
           if (status === window.WindowStatusType.MINIMIZE || this.deviceModeChangeEvent === undefined) {
             return;
@@ -701,6 +712,11 @@ export class WebAbility extends WebBaseAbility {
         let res: boolean = settings.registerKeyObserver(context,
           'window_pcmode_switch_status', settings.domainName.USER_PROPERTY, () => {
           this.contextAdapter?.updateWindowPcmodeSwitchStatus(context);
+          // fix(pad-r68 v1): 模式设置变化后立即同步 bpcPadNormal，不等下一次 windowStatusChange。
+          try {
+            this.syncPadNormalState(windowStage.getMainWindowSync(), true);
+          } catch (ePadSync) {
+          }
         });
         LogUtil.info(TAG, 'register window_pcmode_switch_status,res:' + res + ',xcomponentId:' + this.xcomponentId);
         if (res) {
@@ -959,9 +975,11 @@ export class WebAbility extends WebBaseAbility {
   // fix(pad-top v3, 2026-12-28 / r64): 去掉 status 参数 —— 不再用 window status 判全屏（本机启动即 FULL_SCREEN=1），
   // 改由 padTopInset() 统一算（状态栏高度 / 视频全屏标志）。OnWindowRectChange 的 pos/size 语义：
   // pos=(left, top=状态栏高度)、size=(宽, 全高-状态栏高度)，即原生把 Chromium 内容窗口放在状态栏下方。
-  private applyPadWindowRect(windowClass: window.Window): void {
+  private applyPadWindowRect(windowClass: window.Window, deltaW: number = 0, deltaH: number = 0): void {
     try {
-      if (deviceInfo.deviceType !== 'tablet' || this.contextAdapter?.isPadNormalModel() !== true) {
+      // fix(pad-r68 v1): 不再在非普通模式早退——自由多窗需要把原生内容矩形复位为整窗（padTopInset() 此时=0）；
+      // 否则模式切换后可能残留 top=82 的旧矩形。仅非平板跳过。
+      if (deviceInfo.deviceType !== 'tablet') {
         return;
       }
       const topPx: number = this.padTopInset(windowClass);
@@ -975,14 +993,69 @@ export class WebAbility extends WebBaseAbility {
       const windowBound: window.Rect = {
         left: prop.windowRect.left + dLeft,
         top: prop.windowRect.top + dTop + topPx - dTop,
-        width: dWidth,
-        height: fullHeight - topPx,
+        width: dWidth + deltaW,
+        height: fullHeight - topPx + deltaH,
       };
       this.nativeContext.OnWindowRectChange(this.xcomponentId, windowBound, 0);
       LogUtil.info(TAG, '[pad-top] applyRect top=' + windowBound.top + ' h=' + windowBound.height +
-        ' w=' + windowBound.width + ' inset=' + topPx + ' win=' + this.xcomponentId);
+        ' w=' + windowBound.width + ' inset=' + topPx +
+        (deltaW !== 0 || deltaH !== 0 ? ' nudge=' + deltaW + ',' + deltaH : '') + ' win=' + this.xcomponentId);
     } catch (ePadRect) {
       LogUtil.warn(TAG, '[pad-top] applyRect failed: ' + JSON.stringify(ePadRect));
+    }
+  }
+
+  // fix(pad-r68 v1): 同步「平板普通模式」标志；free multi-window / 2in1 时归 0，页面根 padding 与 /touch pad 随之复位。
+  private syncPadNormalState(win: window.Window | undefined, refreshScale: boolean): void {
+    try {
+      const padNormal: number = this.contextAdapter?.isPadNormalModel() === true ? 1 : 0;
+      let prev: number | undefined = undefined;
+      try {
+        prev = AppStorage.get<number>('bpcPadNormal');
+      } catch (ePrev) {
+      }
+      AppStorage.setOrCreate('bpcPadNormal', padNormal);
+      LogUtil.info(TAG, '[pad-top] padNormal sync=' + padNormal + ' prev=' + String(prev) +
+        ' refresh=' + (refreshScale ? 1 : 0) + ' win=' + this.xcomponentId);
+      if (win === undefined) {
+        return;
+      }
+      // 立即应用新 pad 状态下的内容矩形，并让系统三键立即按新模式刷新（不必等 decorTimer）。
+      this.applyPadWindowRect(win);
+      try {
+        this.applySystemButtons(win, this.xcomponentId ? this.xcomponentId : ConfigData.DEFAULT_WINDOW_ID);
+      } catch (eBtn) {
+      }
+      try {
+        this.applyDecorButtonColor(win, this.xcomponentId ? this.xcomponentId : ConfigData.DEFAULT_WINDOW_ID);
+      } catch (eClr) {
+      }
+      if (!refreshScale || deviceInfo.deviceType !== 'tablet') {
+        return;
+      }
+      // 密度切换后 Chromium OhosScreen::OnDisplayEvent 只更新 display scale，不重算已有窗口的 viewport；
+      // 用 1px 尺寸变化触发 OnBoundsChanged，再恢复原尺寸（两次，覆盖系统 density 回调先后不定）。
+      try {
+        setTimeout(() => {
+          try { this.applyPadWindowRect(win, -1, 0); } catch (eN1) {
+          }
+        }, 350);
+        setTimeout(() => {
+          try { this.applyPadWindowRect(win, 0, 0); } catch (eN2) {
+          }
+        }, 520);
+        setTimeout(() => {
+          try { this.applyPadWindowRect(win, -1, 0); } catch (eN3) {
+          }
+        }, 900);
+        setTimeout(() => {
+          try { this.applyPadWindowRect(win, 0, 0); } catch (eN4) {
+          }
+        }, 1070);
+      } catch (eNudge) {
+      }
+    } catch (eSync) {
+      LogUtil.warn(TAG, '[pad-top] padNormal sync failed: ' + JSON.stringify(eSync));
     }
   }
 

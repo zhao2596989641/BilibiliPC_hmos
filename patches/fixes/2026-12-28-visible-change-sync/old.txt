@@ -1,0 +1,1 @@
+async ["handleIsWindowVisible"](aH) {const FR = FK, aI = this["getSenderEmbedded"](aH);if (aI) return (aH["returnValue"] = this["configService"]["isSurfaceShown"](aI, {"isMinimizedVisible": !![]}), aH["returnValue"]);const aJ = this[FR(2663, "[V2Z")](aH);return (aH["returnValue"] = !this["utilsService"]["isWindowHide"](aJ), aH["returnValue"]);}

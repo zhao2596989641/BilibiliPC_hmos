@@ -108,13 +108,15 @@
       "patches/features/2026-12-28-pad-ui-pip (feat(pad-ui v1, 2026-12-28 / r66): preload 前置 pad-ui-pip——平板普通模式网页三键占位 display:none + player.html 小窗按钮改 Chromium 原生画中画 requestPictureInPicture；/touch state 增 pad 标志)",
       "patches/features/2026-12-28-pad-ui-pip-v2 (fix(pad-ui v1.1, 2026-12-28 / r66): 小窗按钮→画中画时若在 HTML 全屏，先 exitFullscreen 等其完成再 requestPictureInPicture)",
       "patches/features/2026-12-28-pad-ui-pip-v3 (fix(pad-ui v1.2, 2026-12-28 / r66): requestPictureInPicture 前清掉 video 的 disablePictureInPicture)",
-      "patches/features/2026-12-28-touch-mobile-v5 (feat(touch-mobile v5, 2026-12-28 / r67): 平板普通模式隐藏顶部分割线/置顶按钮、主页搜索框右移；触控按 pointerType 分流——屏蔽触控 hover 兼容事件、主页卡片长按显示稍后再看/三点、视频页长按 3x 倍速并屏蔽触控右键菜单、精选页双击暂停+长按 3x 且不拦竖滑、直播页 iframe 竖滑亮度/系统音量+双击暂停且双击不放大；PiP 后台恢复时视频层重刷+恢复播放（含诊断日志）)"
+      "patches/features/2026-12-28-touch-mobile-v5 (feat(touch-mobile v5, 2026-12-28 / r67): 平板普通模式隐藏顶部分割线/置顶按钮、主页搜索框右移；触控按 pointerType 分流——屏蔽触控 hover 兼容事件、主页卡片长按显示稍后再看/三点、视频页长按 3x 倍速并屏蔽触控右键菜单、精选页双击暂停+长按 3x 且不拦竖滑、直播页 iframe 竖滑亮度/系统音量+双击暂停且双击不放大；PiP 后台恢复时视频层重刷+恢复播放（含诊断日志）)",
+      "patches/fixes/2026-12-28-visible-change-sync (fix(visible-change-sync v1, 2026-12-28 / r68): window/isVisible 对单窗口 surface 返回可见时，同步 sendToSurface(surface, window/visibleChange, true)——修 PiP 退桌面返回后 B 站播放页 isVisible 缓存仍为 false 导致 Player_Play 里 le.pause() 反暂停（r67 日志：pip recover 多次 video.play 后 paused 仍 true）)",
+      "patches/features/2026-12-28-touch-mobile-v5-r68 (fix(touch-mobile v5.1, 2026-12-28 / r68): 精选页搜索框 right=92px（小窗按钮左右等距；首页仍 28px，激活态保持居中）；主页卡片长按 420ms 打开 MoreDropdown 三点菜单（派发 .more_dropdown mouseenter）并吞掉长按释放后的首个 click，点外部收起菜单)"
     ],
     "result": {
       "path": "web_engine/src/main/resources/resfile/resources/app.asar",
-      "size": 79303022,
-      "sha256": "02655d150f3ba16b24c9d290eefe80eb3114eb486488eaae7bc42514f2d8e772",
-      "md5": "1dcf359584032eb27aa60ad8814fdbf9",
+      "size": 79310493,
+      "sha256": "6f1f8637fc4b44a373ad1ab56128368b0fc0a2bf8537c7229d80f8c3757fded3",
+      "md5": "c9625c6911f559866dfc4a0494ea56dc",
       "files_changed_vs_upstream": [
         {
           "file": "index.js",
@@ -124,15 +126,15 @@
         },
         {
           "file": "main/app.js",
-          "size": 980369,
-          "delta": 21022,
-          "note": "tray-menu（去退出、tray-mute v3）+ tray-nav + close-owner v3 + download-notify v2 + live-show v2（show 后 400ms loadURL + did-fail-load 重试/日志）+ player-show v1 + live-show v2 (250ms/retry/watchdog/did-start-loading/dom-ready) + player-show 实际生效 + r28 handleSetFullScreen 三级复验 + Ctrl+W before-input-event + r29 E7 预热窗延后/O5 bili-helper+watchAppLog 跳过/D2 gamepad 延后+空安全 + r30 E7 守卫/timer 清理、D2 closed/hide 判空 + r32 fs-exit 代次（__bpcFsGen/enter-full-screen）+ o5-applog watchAppLogChange 入口 OHOS return + r50 --bpc-back argv + r51 .bpc-back-req 轮询（v1）+ r52 返回文件桥 v2（[back] 日志 / 单窗口 surface closeBySurface / 主窗 goBack；无历史 minimize 回桌面） + r53 返回只触发一次/页内浮层优先（back-overlay-once） + r55 返回先退全屏（__bpcProbeFs → document.exitFullscreen）"
+          "size": 980506,
+          "delta": 21159,
+          "note": "tray-menu（去退出、tray-mute v3）+ tray-nav + close-owner v3 + download-notify v2 + live-show v2（show 后 400ms loadURL + did-fail-load 重试/日志）+ player-show v1 + live-show v2 (250ms/retry/watchdog/did-start-loading/dom-ready) + player-show 实际生效 + r28 handleSetFullScreen 三级复验 + Ctrl+W before-input-event + r29 E7 预热窗延后/O5 bili-helper+watchAppLog 跳过/D2 gamepad 延后+空安全 + r30 E7 守卫/timer 清理、D2 closed/hide 判空 + r32 fs-exit 代次（__bpcFsGen/enter-full-screen）+ o5-applog watchAppLogChange 入口 OHOS return + r50 --bpc-back argv + r51 .bpc-back-req 轮询（v1）+ r52 返回文件桥 v2（[back] 日志 / 单窗口 surface closeBySurface / 主窗 goBack；无历史 minimize 回桌面） + r53 返回只触发一次/页内浮层优先（back-overlay-once） + r55 返回先退全屏（__bpcProbeFs → document.exitFullscreen） + r68 window/isVisible 对单窗口 surface 返回可见时同步 sendToSurface(window/visibleChange,true)（修 PiP 返回后 B 站 isVisible 缓存 false 反暂停）"
         },
         {
           "file": "main/assets/bili-preload.js",
-          "size": 233243,
-          "delta": 63148,
-          "note": "theme 19,561 B（含 hide-web-splash CSS）+ media-bridge 73,826 B（含 unread-notify / syswinbtn v2 / adblock v4 / share-card pageTick / splash 260ms / theme-decor / hide-pause / 计时） + quickbar nav: 分支 + forceClose gone + goneSent 重新武装 + perf-e0 删 bridgePortInfo sendSync + [mb-t] 打点 + live-load v1 [perf] 打点 + r28 fsx/fullscreenchange + perf 修正 + r29 O3 降频/splashReady 100ms + r32 theme rawTheme 5s 缓存/followMain 归并 + media-bridge fullscreenImageUrl 2s 缓存、classifyUrl 记忆化、injectWinBtnHideCss 成功停轮询、去重复 miniMode probe + r33 media-bridge artist 改上报 mediaSession.metadata.artist（不再硬编码哔哩哔哩，过滤占位值） + r34 media-bridge 上报 state=buffering/rate/ev，新增 waiting/stalled/seeking/playing/ratechange/ended 事件 + r36 media-bridge report() 主窗 index.html 早退（页面内 hover 预览 video 不建播控）+ 状态 payload 增 top=topUrl() + r43 single-decor：preload 监听 Electron 主进程 window/mainCoveredChange → probe singleSurface（covered/surface/wid），供壳层调整单窗口主窗系统三键 decorHeight/右边距 + r44 autostart-detect preload 拦截（config/getIsAppOpenAtLogin 读 .bpc-autostart.json / setIsAppOpenAtLogin 吞掉） + r54 touch-gestures：平板播放页触屏手势（localStorage.__bpc_touch_mode 标记 / 视频区竖滑亮度·系统音量 / HUD / /touch 媒体桥） + r54 触屏手势 v1 已被 r55 v2 替换（按输入源分流 / 延迟单击双击 / HUD 跟随全屏 / 底部避让） + r60 手势 v3（r55 v2 片段替换为 v3：锁轴拦 touchmove，修竖滑联动进度条） + r61 前置 hdr-log（HDR 能力自检日志） + r62 手势 v4（r60 v3 片段替换为 v4：contextmenu 按触摸位移/手势锁定拦截、菜单打开时点击放行关闭+合成 click 兜底、底部避让 CSS 注入 DOMContentLoaded/定时重试、avoid/style/ctxmenu 诊断日志） + r66 前置 pad-ui-pip（pad=1 时 html.bpc-pad-ui：网页三键占位 display:none；player.html 小窗按钮 → Chromium 原生画中画） + r67 前置 touch-mobile-v5（触控按 pointerType 分流：屏蔽触控 hover/右键菜单，主页卡片长按显示稍后再看/三点，视频/精选页长按 3x，直播 iframe 竖滑亮度·音量+双击暂停，精选页双击暂停；平板普通模式隐藏分割线/置顶/主页搜索框右移；PiP 后台恢复重刷视频层+恢复播放）"
+          "size": 240577,
+          "delta": 70482,
+          "note": "theme 19,561 B（含 hide-web-splash CSS）+ media-bridge 73,826 B（含 unread-notify / syswinbtn v2 / adblock v4 / share-card pageTick / splash 260ms / theme-decor / hide-pause / 计时） + quickbar nav: 分支 + forceClose gone + goneSent 重新武装 + perf-e0 删 bridgePortInfo sendSync + [mb-t] 打点 + live-load v1 [perf] 打点 + r28 fsx/fullscreenchange + perf 修正 + r29 O3 降频/splashReady 100ms + r32 theme rawTheme 5s 缓存/followMain 归并 + media-bridge fullscreenImageUrl 2s 缓存、classifyUrl 记忆化、injectWinBtnHideCss 成功停轮询、去重复 miniMode probe + r33 media-bridge artist 改上报 mediaSession.metadata.artist（不再硬编码哔哩哔哩，过滤占位值） + r34 media-bridge 上报 state=buffering/rate/ev，新增 waiting/stalled/seeking/playing/ratechange/ended 事件 + r36 media-bridge report() 主窗 index.html 早退（页面内 hover 预览 video 不建播控）+ 状态 payload 增 top=topUrl() + r43 single-decor：preload 监听 Electron 主进程 window/mainCoveredChange → probe singleSurface（covered/surface/wid），供壳层调整单窗口主窗系统三键 decorHeight/右边距 + r44 autostart-detect preload 拦截（config/getIsAppOpenAtLogin 读 .bpc-autostart.json / setIsAppOpenAtLogin 吞掉） + r54 touch-gestures：平板播放页触屏手势（localStorage.__bpc_touch_mode 标记 / 视频区竖滑亮度·系统音量 / HUD / /touch 媒体桥） + r54 触屏手势 v1 已被 r55 v2 替换（按输入源分流 / 延迟单击双击 / HUD 跟随全屏 / 底部避让） + r60 手势 v3（r55 v2 片段替换为 v3：锁轴拦 touchmove，修竖滑联动进度条） + r61 前置 hdr-log（HDR 能力自检日志） + r62 手势 v4（r60 v3 片段替换为 v4：contextmenu 按触摸位移/手势锁定拦截、菜单打开时点击放行关闭+合成 click 兜底、底部避让 CSS 注入 DOMContentLoaded/定时重试、avoid/style/ctxmenu 诊断日志） + r66 前置 pad-ui-pip（pad=1 时 html.bpc-pad-ui：网页三键占位 display:none；player.html 小窗按钮 → Chromium 原生画中画） + r67 前置 touch-mobile-v5（触控按 pointerType 分流：屏蔽触控 hover/右键菜单，主页卡片长按显示稍后再看/三点，视频/精选页长按 3x，直播 iframe 竖滑亮度·音量+双击暂停，精选页双击暂停；平板普通模式隐藏分割线/置顶/主页搜索框右移；PiP 后台恢复重刷视频层+恢复播放） + r68 前置 touch-mobile-v5-r68（精选页搜索框 right=92px 与小窗按钮左右等距；卡片长按直接打开 MoreDropdown 三点菜单并吞掉释放首击）"
         },
         {
           "file": "render/assets/index.458ec876.js",
@@ -239,7 +241,9 @@
       "patches/features/2026-12-28-pad-ui-pip",
       "patches/features/2026-12-28-pad-ui-pip-v2",
       "patches/features/2026-12-28-pad-ui-pip-v3",
-      "patches/features/2026-12-28-touch-mobile-v5"
+      "patches/features/2026-12-28-touch-mobile-v5",
+      "patches/fixes/2026-12-28-visible-change-sync",
+      "patches/features/2026-12-28-touch-mobile-v5-r68"
     ]
   }
 }

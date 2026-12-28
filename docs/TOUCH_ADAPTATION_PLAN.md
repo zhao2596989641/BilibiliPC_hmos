@@ -1,3 +1,5 @@
+> **实施进度（22:0x 更新）**：r68 修正（待验）：卡片长按直接弹三点菜单（不再只显示三点）；精选页搜索框 92px 与小窗按钮左右等距；自由多窗↔普通模式切换实时同步 `bpcPadNormal` 并 1px 抖动刷新 Chromium viewport（density 2.125↔1.8 溢出/紧缩）；CPF 补发 `window/visibleChange` 修 PiP 返回反暂停。详见 `docs/sessions/2026-12-28-r68-freemulti-pip-cardmenu.md`。
+
 > **实施进度（21:3x 更新）**：r67 触控与 UI 修正（待验）：preload `touch-mobile-v5`（PiP 返回恢复、隐藏分割线/置顶/搜索框右移、触控 hover 屏蔽、卡片长按显示稍后再看/三点、视频页长按 3x、精选页双击暂停+长按 3x、直播 iframe 竖滑亮度/音量+双击暂停）。输入源按 `pointerType`/`firesTouchEvents` 严格分流。详见 `docs/sessions/2026-12-28-r67-touch-mobile-ui-fixes.md`。另记录 DPI 变化越界/黑边待复现（TASKS r68 待办）。
 
 > **实施进度（20:5x 更新）**：r66 平板 UI（待验）：① 全屏视频隐藏状态栏+底部导航条；② 平板普通模式隐藏系统三键 + 网页三键占位 display:none（所有页面）；③ 播放页小窗按钮改 Chromium 原生画中画（仅平板普通模式）。详见 `docs/sessions/2026-12-28-r66-pad-ui-pip-sysbars.md`。

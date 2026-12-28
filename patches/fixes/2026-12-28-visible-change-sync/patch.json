@@ -1,0 +1,6 @@
+{
+  "inner": "main/app.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(visible-change-sync v1, 2026-12-28 / r68): window/isVisible 对单窗口 surface 返回可见时，同步 sendToSurface(surface, \"window/visibleChange\", true)——修 PiP 退桌面返回后 B 站播放页 isVisible 缓存仍为 false 导致 Player_Play 里 le.pause() 反暂停（r67 日志：pip recover 多次 video.play 后 paused 仍 true）"
+}
