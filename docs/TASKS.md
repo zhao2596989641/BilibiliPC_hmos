@@ -235,8 +235,9 @@
 - [x] **r64 平板实测（主人截图 19:53 + 日志 19:44–19:45）**：rect 生效 size（`OnBoundsChanged … new size: 2800x1758`、视口 1318×828），但 **pos(0,82) 不生效**——内容仍从 y=0 开始、底部空 82px。CPF-Chromium 源码核对（gitcode CPF-Chromium/chromium v144-openharmony `ui/ozone/platform/ohos/host/node_handle/`）：`NativeNodeWindow` 的原生节点是 `ARKUI_NODE_XCOMPONENT`（`createNode` 后只设 ID/BG/FOCUSABLE/DEFAULT_FOCUS/RENDER_FIT，无 WIDTH/HEIGHT/POSITION）→ 位置尺寸由 ArkUI 布局（父容器）；`NodeToplevelWindow::UpdateBoundsChanges` 只写 `bounds_in_pixels_` + `Applied()`（Chromium 缓冲尺寸），pos 不移动节点。**r62「ArkUI 根容器 padding 无效」结论错误**：r62 `bpcFsActive` 在 `new LocalStorage` 后按 `getWindowStatus()===FULL_SCREEN` 初始化为 true（本机主窗启动即 FULL_SCREEN=1）→ 页面 `getPadTop()` 恒 0（padding 从没生效）。
 - [x] **r65 修改**：`NodeHandleWindow`/`Index` 加 `@StorageProp('bpcPadNormal'/'bpcSafeTopPx'/'bpcPadFs')` + 根 Stack `.padding({top: getPadTop()})`（padNormal=1 → px2vp(padFs===1?0:safeTopPx)；否则 getStatusBarHeight()）；视频全屏标志改全局 `AppStorage.bpcPadFs`（WebAbility 初始化 0、`padTopInset()` 读它；`AppWindowAdapter.applyPadTopRect` 写 full?1:0）；保留 r64 原生矩形（size 1758）
 - [x] **r65 构建（2026-12-28 20:05）**：`1.21.2.3125` / `102103125`（release，BUILD SUCCESSFUL in 2 min 44 s 65 ms）；asar 不变 50 补丁 `52b25866…`/79,245,921 B；signed HAP 309,094,350 B（`57ec3901…`）/unsigned 307,466,231 B（`05e8d587…`）；已复制 Download；**未上传 GitCode 发行版**；见 `docs/sessions/2026-12-28-r65-pad-top-padding-fix.md`
-- [ ] **待主人平板验证 r65**：顶部下移 82px、状态栏区域主题底色；底部铺到屏幕底（不再空 82）；视频全屏铺满/退出恢复。日志 `[pad-top] applyRect top=82 h=1758 w=2800 inset=82`、视口 1318×828、全屏 `appRect top=0 h=1840`
-- [ ] 待：若 r65 仍不动 → XComponent 不随父容器 padding（恐须 DOM 注入 r59 路线或强制 pages/Index XComponent 链路）
+- [x] **r65 平板验通过（主人 20:1x「好好好！终于好了」）**：平板普通模式顶部整体下移 82px、状态栏区域=主题底色、底部铺到屏幕底（不再空 82px）；r62 其他 4 项回归 OK。**顶部避让专项结束**，完结交接 → `docs/HANDOVER-2026-12-28-pad-top.md`
+- [ ] 待（可选，不阻塞）：视频全屏进出实际验证（`bpcPadFs` 切换 → `[pad-top] appRect top=0 h=1840 fs=1` / `fs=0`）；日志里尚未见 `appRect`（r65 当天未进全屏）
+- [x] **发行版未上传**（主人 20:2x 指示「先不上传 release」）；最新已上传仍是 `v1.21.2.3121`（latest，仅 signed）
 
 ## r64（顶部避让 r63 修正：不用 window status 判全屏 + 窗口矩形事件带 inset，已出包待验）
 

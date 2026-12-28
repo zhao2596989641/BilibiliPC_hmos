@@ -1,3 +1,5 @@
+> **实施进度（20:2x 更新）**：r65 平板验通过 ✓ 顶部避让专项结束（根容器 padding 重新启用 + 原生矩形只负责 size 1758；全屏标志 `AppStorage.bpcPadFs`）。发行版未上传（主人指示）。详见完结交接 `docs/HANDOVER-2026-12-28-pad-top.md` 与 `docs/sessions/2026-12-28-r65-pad-top-padding-fix.md`。
+
 > **实施进度（20:0x 更新）**：r64 实测半成功（rect 只生效 size、pos 不生效）→ CPF-Chromium 源码确认 NodeHandle 原生节点是 `ARKUI_NODE_XCOMPONENT`（位置尺寸归 ArkUI 布局）、`UpdateBoundsChanges` 只改 Chromium bounds；且发现 r62 `bpcFsActive` 按 FULL_SCREEN 初始化为 true → 根容器 padding 从没生效（r62「ArkUI padding 无效」结论错误）。r65：页面根 Stack padding-top 重新启用（bpcPadNormal/bpcSafeTopPx/bpcPadFs 全局标志）+ 保留 r64 原生矩形。详见 `docs/sessions/2026-12-28-r65-pad-top-padding-fix.md`。
 
 > **实施进度（19:4x 更新）**：r63 平板实测仍无效；r63 日志实证 r63 没测到 top=82（主窗启动即 FULL_SCREEN=1 → applyRect 三次 top=0；OnWindowInitSize(82/1758) 被 widget 创建后回放的 pending 全窗 rect/size 覆盖）→ r64 修正：`padTopInset()`（状态栏高度 + 视频全屏独立标志 AppStorage.bpcPadFs_<xcomponentId>）、applyPadWindowRect 去 status 参数、windowSizeChange/windowRectChange/WINDOW_SHOWN 回调带 inset、AppWindowAdapter 写标志。详见 `docs/sessions/2026-12-28-r64-pad-top-native-rect-fix.md`。
