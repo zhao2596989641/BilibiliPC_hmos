@@ -1,0 +1,7 @@
+          if (document.fullscreenElement || document.webkitFullscreenElement) {
+            try {
+              var ex = document.exitFullscreen ? document.exitFullscreen() : null;
+              if (ex && ex.catch) { ex.catch(function () {}); }
+            } catch (eFs) {}
+          }
+          togglePip();

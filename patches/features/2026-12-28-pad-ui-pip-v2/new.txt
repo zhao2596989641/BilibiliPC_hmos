@@ -1,0 +1,10 @@
+          if (document.fullscreenElement || document.webkitFullscreenElement) {
+            try {
+              var ex = document.exitFullscreen ? document.exitFullscreen() : null;
+              if (ex && ex.then) {
+                ex.then(function () { togglePip(); }).catch(function () { togglePip(); });
+              } else { togglePip(); }
+            } catch (eFs) { togglePip(); }
+          } else {
+            togglePip();
+          }

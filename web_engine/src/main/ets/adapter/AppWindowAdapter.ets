@@ -368,13 +368,39 @@ export class AppWindowAdapter extends BaseAdapter {
         AppStorage.setOrCreate('bpcPadFs', full ? 1 : 0);
       } catch (eFsSet) {
       }
+      // fix(pad-ui v1, 2026-12-28 / r66): 视频全屏 → 隐藏系统状态栏 + 底部导航条（沉浸）；退出全屏/还原 → 恢复显示。
+      // 本机 maximize(ENTER_IMMERSIVE) 不支持，系统不会自动隐藏系统栏，必须显式切换。
+      try {
+        const showBars: boolean = !full;
+        windowClass.setSpecificSystemBarEnabled('status', showBars).then(() => {
+          LogUtil.info(TAG, '[pad-top] sysbar status=' + (showBars ? 1 : 0) + ' win=' + xcompId);
+        }).catch((errBar: BusinessError) => {
+          LogUtil.warn(TAG, '[pad-top] sysbar status failed: ' + JSON.stringify(errBar));
+        });
+        windowClass.setSpecificSystemBarEnabled('navigationIndicator', showBars).then(() => {
+          LogUtil.info(TAG, '[pad-top] sysbar nav=' + (showBars ? 1 : 0) + ' win=' + xcompId);
+        }).catch((errBar: BusinessError) => {
+          LogUtil.warn(TAG, '[pad-top] sysbar nav failed: ' + JSON.stringify(errBar));
+        });
+      } catch (eSysBar) {
+        LogUtil.warn(TAG, '[pad-top] sysbar threw: ' + JSON.stringify(eSysBar));
+      }
       let topPx: number = 0;
       if (!full) {
         try {
-          const sysArea = windowClass.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
-          topPx = sysArea.topRect.height > 0 ? sysArea.topRect.height : 0;
-        } catch (eArea) {
-          topPx = 0;
+          const storedTop: number | undefined = AppStorage.get<number>('bpcSafeTopPx');
+          if (storedTop !== undefined && storedTop > 0) {
+            topPx = storedTop;
+          }
+        } catch (eStoredTop) {
+        }
+        if (topPx <= 0) {
+          try {
+            const sysArea = windowClass.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
+            topPx = sysArea.topRect.height > 0 ? sysArea.topRect.height : 0;
+          } catch (eArea) {
+            topPx = 0;
+          }
         }
       }
       const prop = windowClass.getWindowProperties();

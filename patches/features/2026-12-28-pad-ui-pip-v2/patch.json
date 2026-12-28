@@ -1,0 +1,6 @@
+{
+  "inner": "main/assets/bili-preload.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(pad-ui v1.1, 2026-12-28 / r66): 小窗按钮→画中画时若在 HTML 全屏，先 exitFullscreen 等其完成再 requestPictureInPicture（避免全屏态下 PiP 请求被拒）"
+}

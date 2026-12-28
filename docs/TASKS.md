@@ -255,6 +255,16 @@
 - [ ] **待主人平板验证 r63**：顶部是否整体下移 38.6vp、状态栏区域主题底色无缝；视频全屏是否铺满（不留 82px 条）；退出全屏恢复；日志 `[pad-top] init top=82`、`setDefaultBounds statusBarHeight=82 drawableTop=82 drawableH=1758`、`applyRect top=82 h=1758`、全屏 `appRect top=0 h=1840`、原生 `OnWindowRectChange … pos (0,82) size (2800X1758)`
 - [ ] 待：若 r63 原生矩形仍不移动 Chromium 内容 → 下一步只能页面 DOM 注入（顶栏 fixed 单独抵消）或非全屏窗口/隐藏状态栏方案；多窗口（独立播放窗/直播窗/外链窗）顶部避让也需补（当前只覆盖单窗口模式 browser1 内的所有 surface）
 
+## r66（平板 UI：全屏系统栏 + 隐藏三键/取消占位 + 播放页小窗改 Chromium 画中画，已出包待验）
+
+- [x] **r66 构建（2026-12-28 20:4x）**：`1.21.2.3126` / `102103126`（release）；asar 53 补丁 `759c47dc…`/79,255,047 B（verify_asar PASS）；signed HAP 309,099,558 B（sha256 `109a1702…`）/unsigned 307,477,405 B（`d77e517e…`）；已复制 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3126-{signed,unsigned}.hap`；**未上传 GitCode 发行版（主人 20:2x 指示先不上传）**
+- [x] ① 全屏视频隐藏系统栏：`AppWindowAdapter.applyPadTopRect` → `setSpecificSystemBarEnabled('status'/'navigationIndicator', !full)`（仅 tablet+普通模式；本机 maximize(ENTER_IMMERSIVE) 不支持）；隐藏期间 `avoidAreaChange` top=0 不覆盖 `bpcSafeTopPx`；`padTopInset`/退出全屏使用记录值 82 恢复
+- [x] ② 平板普通模式隐藏系统三键：`WebAbility.applySystemButtons` → `setWindowTitleButtonVisible(false,false,false)`、state `000`、跳过 decorHeight/右边距；`applyDecorButtonColor` 跳过；其它模式原样
+- [x] ② 网页三键占位取消（所有页面）：新 preload `patches/features/2026-12-28-pad-ui-pip`（+v2/v3）：`/touch state` 增 `pad`；`html.bpc-pad-ui` 下 `.app_header--right-btns`/`.right-window-btns`/`.min/.max/.close/.ohos-window-btn`/`.app_video--dragbar-right .ico_close` `display:none!important`
+- [x] ③ 播放页小窗 → Chromium 原生画中画：`pad=1` + `player.html` + 点`.app_player--header-icon`（含 `.icon-mini` / title 小窗）→ 捕获拦截（不触发 `window/miniPlayerWindow`）、`video.requestPictureInPicture()`；已 PiP 再点 exit；HTML 全屏先 exitFullscreen；清 `disablePictureInPicture`；PiP 不可用/无 video 不拦截；其它模式 pad=0 不拦截
+- [ ] **待主人平板验证 r66**：① 全屏视频状态栏+底部导航条都消失、退出恢复（日志 `[pad-top] appRect top=0 … fs=1`、`sysbar status=0/nav=0` / `fs=0` + `1`）；② 平板普通模式所有页面右上角无系统三键、网页三键占位也没了（`winbtn: pad-normal hide all=000`、`[pad-ui] pad=1 path=…`）；③ 播放页小窗按钮出 Chromium 原生画中画小窗（`[pad-ui] mini button -> pip`、`pip enter ok`；失败 `pip enter fail …`）；④ 其它模式（2in1/自由多窗/电脑模式）三键、原小窗不变
+- [ ] 待：r66 验过后上传 GitCode 发行版 `v1.21.2.3126`（latest；当前最新仍是 v1.21.2.3121）
+
 ## r62（平板适配重启：5 项反馈，已出包待验）
 
 - [x] **r62 构建（2026-12-28 18:39）**：`1.21.2.3122` / `102103122`（release）；asar 50 补丁 `52b25866…` / 79,245,921 B（verify_asar PASS）；signed HAP 309,089,736 B（sha256 `7285f2e6…`）/unsigned 307,462,651 B（`85a82a1e…`）；已复制 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3122-{signed,unsigned}.hap`；**未上传 GitCode 发行版**；见 `docs/sessions/2026-12-28-r62-pad-fixes.md`

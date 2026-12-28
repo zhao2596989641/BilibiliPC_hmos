@@ -484,21 +484,27 @@ export class WebAbility extends WebBaseAbility {
                   if (tp < 0) {
                     tp = 0;
                   }
-                  AppStorage.setOrCreate('bpcSafeTopPx', tp);
-                  // fix(pad-top v2, 2026-12-28 / r63): 同步本窗口 LocalStorage.statusBarHeight 与原生窗口内容矩形。
-                  try {
-                    storage.setOrCreate('statusBarHeight', tp);
-                  } catch (eStT) {
-                  }
-                  try {
-                    this.displayAdapter?.setStatusBarHeight(tp);
-                  } catch (eDispT) {
-                  }
-                  try {
-                    if (deviceInfo.sdkApiVersion >= 20) {
-                      this.nativeContext.OnAvoidAreaChangeCallback(tp);
+                  // fix(pad-top v5, 2026-12-28 / r66): 全屏视频时状态栏被隐藏 → TYPE_SYSTEM.top 会变 0；此时不要把 0
+                  // 写进 bpcSafeTopPx/storage（退出全屏后要恢复 82）。正常平板普通模式下状态栏不会为 0 → 忽略 0 兜底。
+                  if (tp > 0) {
+                    AppStorage.setOrCreate('bpcSafeTopPx', tp);
+                    // fix(pad-top v2, 2026-12-28 / r63): 同步本窗口 LocalStorage.statusBarHeight 与原生窗口内容矩形。
+                    try {
+                      storage.setOrCreate('statusBarHeight', tp);
+                    } catch (eStT) {
                     }
-                  } catch (eCbT) {
+                    try {
+                      this.displayAdapter?.setStatusBarHeight(tp);
+                    } catch (eDispT) {
+                    }
+                    try {
+                      if (deviceInfo.sdkApiVersion >= 20) {
+                        this.nativeContext.OnAvoidAreaChangeCallback(tp);
+                      }
+                    } catch (eCbT) {
+                    }
+                  } else {
+                    LogUtil.info(TAG, '[pad-top] change top=0 ignored (keep last) win=' + this.xcomponentId);
                   }
                   this.applyPadWindowRect(data);
                   LogUtil.info(TAG, '[pad-top] change top=' + tp + ' win=' + this.xcomponentId);
@@ -926,8 +932,24 @@ export class WebAbility extends WebBaseAbility {
       if (fs === 1) {
         return 0;
       }
-      const sysArea = windowClass.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
-      return sysArea.topRect.height > 0 ? sysArea.topRect.height : 0;
+      let inset: number = 0;
+      try {
+        const sysArea = windowClass.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
+        inset = sysArea.topRect.height > 0 ? sysArea.topRect.height : 0;
+      } catch (eInsetArea) {
+        inset = 0;
+      }
+      // fix(pad-top v5, 2026-12-28 / r66): 退出全屏瞬间状态栏可能尚未恢复上报（top=0）→ 回退到上次记录的非零值。
+      if (inset <= 0) {
+        try {
+          const storedTop: number | undefined = AppStorage.get<number>('bpcSafeTopPx');
+          if (storedTop !== undefined && storedTop > 0) {
+            inset = storedTop;
+          }
+        } catch (eInsetStored) {
+        }
+      }
+      return inset;
     } catch (eInset) {
       return 0;
     }
@@ -1142,6 +1164,20 @@ export class WebAbility extends WebBaseAbility {
       if (deviceInfo.deviceType !== '2in1' && !isPadButtonSupported) {
         return;
       }
+      // fix(pad-ui v1, 2026-12-28 / r66): 平板普通模式（isPadNormalModel）不需要系统三键 → 所有窗口/页面统一隐藏
+      // 最小化/最大化/关闭三键；也不做 decorHeight/右边距等「三键避让」几何对齐（网页占位另由 preload CSS display:none 取消）。
+      if (deviceInfo.deviceType === 'tablet' && this.contextAdapter?.isPadNormalModel() === true) {
+        if (this.decorBtnState !== '000') {
+          try {
+            win.setWindowTitleButtonVisible(false, false, false);
+            this.decorBtnState = '000';
+            LogUtil.info(TAG, 'winbtn: pad-normal hide all=000 (win=' + winId + ')');
+          } catch (ePadBtn) {
+            LogUtil.warn(TAG, 'winbtn: pad-normal hide failed: ' + JSON.stringify(ePadBtn));
+          }
+        }
+        return;
+      }
       const mini: boolean = this.isMiniWindow(winId);
       const loginWin: boolean = this.isLoginWindow();
       let ctrlVisible: boolean = true;
@@ -1194,6 +1230,10 @@ export class WebAbility extends WebBaseAbility {
     try {
       const isPadButtonSupported: boolean = deviceInfo.deviceType === 'tablet' && deviceInfo.sdkApiVersion >= 18;
       if (deviceInfo.deviceType !== '2in1' && !isPadButtonSupported) {
+        return;
+      }
+      // fix(pad-ui v1, 2026-12-28 / r66): 平板普通模式系统三键已隐藏 → 不做三键颜色/几何（右边距）避让。
+      if (deviceInfo.deviceType === 'tablet' && this.contextAdapter?.isPadNormalModel() === true) {
         return;
       }
       let dark: number = -1;

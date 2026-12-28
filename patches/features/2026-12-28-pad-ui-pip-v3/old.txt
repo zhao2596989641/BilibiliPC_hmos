@@ -1,0 +1,3 @@
+        var v = pickVideo();
+        if (!v || typeof v.requestPictureInPicture !== 'function') { tlog('pip no video'); return false; }
+        var p = v.requestPictureInPicture();

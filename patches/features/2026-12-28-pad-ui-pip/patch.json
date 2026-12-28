@@ -1,0 +1,6 @@
+{
+  "mode": "prepend",
+  "inner": "main/assets/bili-preload.js",
+  "new": "pad-ui-pip.js",
+  "desc": "feat(pad-ui v1, 2026-12-28 / r66): preload 前置 pad-ui-pip——所有页面 /touch?type=state 取 pad(平板普通模式) 后注入 html.bpc-pad-ui，网页自绘三键容器/按钮 display:none（取消占位/避让）；player.html 平板普通模式下点播放页小窗按钮改走 Chromium 原生画中画（requestPictureInPicture，和直播页同套），其它模式保持原小窗"
+}

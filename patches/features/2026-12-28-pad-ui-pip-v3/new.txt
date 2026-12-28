@@ -1,0 +1,6 @@
+        var v = pickVideo();
+        if (!v || typeof v.requestPictureInPicture !== 'function') { tlog('pip no video'); return false; }
+        // 部分站点给 video 设 disablePictureInPicture；去掉后再请求（失败日志会带 name/message 便于定位）。
+        try { if (v.hasAttribute && v.hasAttribute('disablePictureInPicture')) { v.removeAttribute('disablePictureInPicture'); } } catch (eDp0) {}
+        try { v.disablePictureInPicture = false; } catch (eDp1) {}
+        var p = v.requestPictureInPicture();

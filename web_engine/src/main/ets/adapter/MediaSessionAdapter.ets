@@ -2359,10 +2359,20 @@ export class MediaSessionAdapter extends BaseAdapter {
         }
       } catch (eBt0) {
       }
+      // feat(pad-ui v1, 2026-12-28 / r66): pad = 平板普通模式标志（1/0），preload（pad-ui snippet）据此取消网页三键占位
+      // 并对 player.html 的“小窗模式”按钮改走 Chromium 原生画中画；其它模式 pad=0（保持原小窗逻辑）。
+      let padFlag: number = 0;
+      try {
+        const pv: number | undefined = AppStorage.get<number>('bpcPadNormal');
+        if (pv === 1) {
+          padFlag = 1;
+        }
+      } catch (ePd0) {
+      }
       const reply: string = '{"ok":true,"volume":' + this.touchVolPercent().toFixed(4) +
         ',"brightness":' + b.toFixed(4) + ',"windowKey":' + winKey +
         ',"volumeLevel":' + this.touchVolCurrent() + ',"volumeMin":' + this.touchVolMin() +
-        ',"volumeMax":' + this.touchVolMax() + ',"bottom":' + bottomPx + '}';
+        ',"volumeMax":' + this.touchVolMax() + ',"bottom":' + bottomPx + ',"pad":' + padFlag + '}';
       this.respond(cid, client, 200, reply, closeAfter);
       return;
     }

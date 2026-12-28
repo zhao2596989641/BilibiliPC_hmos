@@ -1,0 +1,6 @@
+{
+  "inner": "main/assets/bili-preload.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(pad-ui v1.2, 2026-12-28 / r66): requestPictureInPicture 前清掉 video 的 disablePictureInPicture（部分站点会禁用）"
+}
