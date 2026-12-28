@@ -270,7 +270,7 @@ export class WebAbility extends WebBaseAbility {
           // fix(pad-top v3, 2026-12-28 / r64): 不再用 window status 判「视频全屏」——本机主窗口启动即
           // FULL_SCREEN(1)（非自由窗口主窗默认状态，见 MCP《window-mode-overview》），r63 据此把
           // applyPadWindowRect 的 top 算成 0（日志三次 applyRect 全是 top=0）→ 避让矩形实际从未下发。
-          // 顶部避让统一由 padTopInset()（状态栏高度 + 独立视频全屏标志 AppStorage.bpcPadFs_<xcomponentId>）计算。
+          // 顶部避让统一由 padTopInset()（状态栏高度 + 视频全屏标志 AppStorage.bpcPadFs）计算。
           LogUtil.info(TAG, '[pad-top] windowStatus=' + status + ' win=' + this.xcomponentId);
           this.applyPadWindowRect(data);
           if (status === window.WindowStatusType.MINIMIZE || this.deviceModeChangeEvent === undefined) {
@@ -558,11 +558,11 @@ export class WebAbility extends WebBaseAbility {
       } catch (eSbInit) {
       }
     }
-    // fix(pad-top v3, 2026-12-28 / r64): 视频全屏独立标志（仅平板普通模式消费）：初始 0，
+    // fix(pad-top v3, 2026-12-28 / r64): 视频全屏标志（仅平板普通模式消费）：初始 0，
     // AppWindowAdapter.setFullscreen → 1（top=0 铺满）、unMaximize → 0（top=82 恢复避让）。
-    // 按 xcomponentId 分开存，避免多窗口时一个窗口全屏影响别的窗口。
+    // r65：改成全局 key（页面 @StorageProp 需要静态 key 才能响应；当前平板普通模式=单窗口 browser1）。
     try {
-      AppStorage.setOrCreate('bpcPadFs_' + this.xcomponentId, 0);
+      AppStorage.setOrCreate('bpcPadFs', 0);
     } catch (eFsInit) {
     }
     // fix(pad-top v2, 2026-12-28 / r63): 页面加载后再补两次顶部避让矩形（保证 OnWindowInitSize 之后原生窗口也收到调整；
@@ -909,7 +909,7 @@ export class WebAbility extends WebBaseAbility {
 
   // fix(pad-top v3, 2026-12-28 / r64): 平板普通模式顶部避让高度（px）。
   // - 非平板 / 非普通模式（2in1、自由多窗、电脑模式）→ 0（不做避让）；
-  // - 视频全屏（AppWindowAdapter.setFullscreen → AppStorage bpcPadFs_<xcomponentId>=1）→ 0（内容铺满整窗）；
+  // - 视频全屏（AppWindowAdapter.setFullscreen → AppStorage bpcPadFs=1）→ 0（内容铺满整窗）；
   // - 其余 → 状态栏高度（TYPE_SYSTEM.topRect.height，本机 82px）。
   private padTopInset(windowClass: window.Window): number {
     try {
@@ -918,7 +918,7 @@ export class WebAbility extends WebBaseAbility {
       }
       let fs: number = 0;
       try {
-        const fsVal: number | undefined = AppStorage.get<number>('bpcPadFs_' + this.xcomponentId);
+        const fsVal: number | undefined = AppStorage.get<number>('bpcPadFs');
         fs = fsVal === undefined ? 0 : fsVal;
       } catch (eFsRead) {
         fs = 0;

@@ -1,8 +1,10 @@
-# 交接：平板「顶部状态栏避让」问题（2026-12-28 19:4x，r64 后）
+# 交接：平板「顶部状态栏避让」问题（2026-12-28 20:0x，r65 后）
 
 > 给接手对话：这里是「平板端顶部避让」专项的全部现状、证据和下一步建议。**先读本文件 + 最近日志**，代码基线是 `bilibili_PC` 仓库 main（r64 提交，`1.21.2.3124`）。
 >
-> **⚠️ 最新（r64，2026-12-28 19:4x 出包，待主人平板验证）**：r63 实测仍无效；逐行核对 r63 日志（19:29，进程 31825）发现 **r63 实际没测到 top=82**：
+> **⚠️ 最新（r65，2026-12-28 20:05 出包，待主人平板验证）**：r64 实测「半成功」——rect 只生效 size（2800×1758、视口 1318×828），**pos(0,82) 不生效**（内容仍从顶部开始、底部空 82px）。从 CPF-Chromium 源码（gitcode `CPF-Chromium/chromium` v144-openharmony `ui/ozone/platform/ohos/host/node_handle/`）确认：NodeHandle 原生节点是 `ARKUI_NODE_XCOMPONENT`（无 WIDTH/HEIGHT/POSITION 属性 → 位置尺寸归 ArkUI 布局），`NodeToplevelWindow::UpdateBoundsChanges` 只改 Chromium `bounds_in_pixels_`（缓冲尺寸），pos 不移动 XComponent。**同时发现 r62「ArkUI 根容器 padding 无效」结论是错的**：r62 `bpcFsActive` 在 storage 创建时按 `getWindowStatus()===FULL_SCREEN` 初始化为 true（本机主窗启动即 FULL_SCREEN=1）→ `getPadTop()` 恒 0，padding 从没生效（与 r63 applyRect top=0 同坑）。r65 改动：① `NodeHandleWindow`/`Index` 加 `@StorageProp('bpcPadNormal'/'bpcSafeTopPx'/'bpcPadFs')`，根 Stack `.padding({top: getPadTop()})`（padNormal=1 → px2vp(padFs===1 ? 0 : safeTopPx)；否则 getStatusBarHeight()）；② 视频全屏标志改全局 `AppStorage.bpcPadFs`（WebAbility 初始化 0、`padTopInset()` 读它；`AppWindowAdapter.applyPadTopRect` 写 full?1:0）；③ 保留 r64 原生矩形（只负责 size 1758）。版本 `1.21.2.3125` / `102103125`，signed 309,094,350 B（`57ec3901…`）/unsigned 307,466,231 B（`05e8d587…`）。详见 `docs/sessions/2026-12-28-r65-pad-top-padding-fix.md`。
+>
+> **（r64，已被 r65 覆盖）**：r63 实测仍无效；逐行核对 r63 日志（19:29，进程 31825）发现 **r63 实际没测到 top=82**：
 > - 主窗口启动即 `WindowStatusType.FULL_SCREEN(1)`（MCP《window-mode-overview》：非自由窗口主窗默认 FULL_SCREEN）+ `windowStatusChange` 不触发 → r63 `applyPadWindowRect(windowClass, status)` 把 FULL_SCREEN 当「视频全屏」→ 三次 `[pad-top] applyRect top=0 h=1840 w=2800 fs=1` 全是全窗；`OnWindowInitSize(drawableTop=82,h=1758)` 是唯一带 inset 的一次。
 > - 但 `NodeHandle` 的 widget 要等 `RunBrowser` 后才创建（`NodeToplevelWindow::OnCreateWindow` 19:29:54.936），之前 `OnWindowSizeChange`/`OnWindowRectChange` 全进 `pending_events`；widget 创建后回放 pending 把全窗 rect/size 覆盖了 `OnWindowInitSize`（Chromium 视口 19:29:56.262 变成 1318×866 = 全窗 CSS px）。全窗事件来自 r63 代码里的 `windowSizeChange`/`windowRectChange`/`windowEvent WINDOW_SHOWN` 三个回调（直接发全窗 bound）。
 > - 反汇编核对 CPF 事件枚举：`ET_WINDOW_SIZE_CHANGE=3 / ET_WINDOW_CHANGE=4 / ET_WINDOW_RECT_CHANGE=5 / ET_WINDOW_STATUS_CHANGE=6 / ET_WINDOW_CAPTION_BUTTON_RECT_CHANGE=7`；`NodeToplevelWindow::OnWindowEvent` 的 `unknown event type: 3` = SIZE_CHANGE 不处理，**RECT_CHANGE(5) 才是它处理的**（所以必须让 OnWindowRectChange 的 pos/size 带 inset）。

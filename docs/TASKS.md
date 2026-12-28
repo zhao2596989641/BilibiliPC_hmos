@@ -230,6 +230,14 @@
 - [ ] 待办（主人 22:11 指定）：触屏点击仍是鼠标逻辑——点击后光标停留在点击位置，可能触发 hover；后续加「触摸后隐藏光标/移开 hover」处理
 - [ ] 待：r54 之后 P3/P4 项（easy_go `mouse2TouchEventMode`、触屏 UI hover-only 按钮/进度条 touch 拖动、长按倍速、下滑最小化等）按实测再排
 
+## r65（顶部避让：r62 根容器 padding 其实从未生效（bpcFsActive 误真）+ 原生矩形配合，已出包待验）
+
+- [x] **r64 平板实测（主人截图 19:53 + 日志 19:44–19:45）**：rect 生效 size（`OnBoundsChanged … new size: 2800x1758`、视口 1318×828），但 **pos(0,82) 不生效**——内容仍从 y=0 开始、底部空 82px。CPF-Chromium 源码核对（gitcode CPF-Chromium/chromium v144-openharmony `ui/ozone/platform/ohos/host/node_handle/`）：`NativeNodeWindow` 的原生节点是 `ARKUI_NODE_XCOMPONENT`（`createNode` 后只设 ID/BG/FOCUSABLE/DEFAULT_FOCUS/RENDER_FIT，无 WIDTH/HEIGHT/POSITION）→ 位置尺寸由 ArkUI 布局（父容器）；`NodeToplevelWindow::UpdateBoundsChanges` 只写 `bounds_in_pixels_` + `Applied()`（Chromium 缓冲尺寸），pos 不移动节点。**r62「ArkUI 根容器 padding 无效」结论错误**：r62 `bpcFsActive` 在 `new LocalStorage` 后按 `getWindowStatus()===FULL_SCREEN` 初始化为 true（本机主窗启动即 FULL_SCREEN=1）→ 页面 `getPadTop()` 恒 0（padding 从没生效）。
+- [x] **r65 修改**：`NodeHandleWindow`/`Index` 加 `@StorageProp('bpcPadNormal'/'bpcSafeTopPx'/'bpcPadFs')` + 根 Stack `.padding({top: getPadTop()})`（padNormal=1 → px2vp(padFs===1?0:safeTopPx)；否则 getStatusBarHeight()）；视频全屏标志改全局 `AppStorage.bpcPadFs`（WebAbility 初始化 0、`padTopInset()` 读它；`AppWindowAdapter.applyPadTopRect` 写 full?1:0）；保留 r64 原生矩形（size 1758）
+- [x] **r65 构建（2026-12-28 20:05）**：`1.21.2.3125` / `102103125`（release，BUILD SUCCESSFUL in 2 min 44 s 65 ms）；asar 不变 50 补丁 `52b25866…`/79,245,921 B；signed HAP 309,094,350 B（`57ec3901…`）/unsigned 307,466,231 B（`05e8d587…`）；已复制 Download；**未上传 GitCode 发行版**；见 `docs/sessions/2026-12-28-r65-pad-top-padding-fix.md`
+- [ ] **待主人平板验证 r65**：顶部下移 82px、状态栏区域主题底色；底部铺到屏幕底（不再空 82）；视频全屏铺满/退出恢复。日志 `[pad-top] applyRect top=82 h=1758 w=2800 inset=82`、视口 1318×828、全屏 `appRect top=0 h=1840`
+- [ ] 待：若 r65 仍不动 → XComponent 不随父容器 padding（恐须 DOM 注入 r59 路线或强制 pages/Index XComponent 链路）
+
 ## r64（顶部避让 r63 修正：不用 window status 判全屏 + 窗口矩形事件带 inset，已出包待验）
 
 - [x] **r63 日志核对（19:29，/tmp/pad-hilog.txt）**：r63 三次 `[pad-top] applyRect top=0 h=1840 w=2800 fs=1`（主窗启动即 FULL_SCREEN=1 → 被当视频全屏处理成 top=0）→ **r63 从未下发 top=82**；`OnWindowInitSize(drawableTop=82,h=1758)` 被 widget 创建（19:29:54.936）后回放的 pending 全窗 rect/size 事件覆盖（Chromium 视口 1318×866）。另：反汇编核对 CPF 事件枚举 `ET_WINDOW_SIZE_CHANGE=3 / WINDOW_CHANGE=4 / WINDOW_RECT_CHANGE=5 / STATUS_CHANGE=6 / CAPTION_BUTTON_RECT_CHANGE=7`，`NodeToplevelWindow::OnWindowEvent` 日志 `unknown event type: 3` → 不处理 SIZE_CHANGE、处理 RECT_CHANGE

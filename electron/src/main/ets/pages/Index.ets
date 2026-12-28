@@ -21,6 +21,10 @@ let storage = LocalStorage.getShared();
 struct Index {
   @LocalStorageLink('xcomponentId') xComponentId: string = '';
   @LocalStorageProp('statusBarHeight') statusBarHeight: number = 0;
+  // fix(pad-top v4, 2026-12-28 / r65): 同 NodeHandleWindow —— 平板普通模式根容器 padding-top=状态栏高度（视频全屏归 0）。
+  @StorageProp('bpcPadNormal') padNormal: number = 0;
+  @StorageProp('bpcSafeTopPx') safeTopPx: number = 0;
+  @StorageProp('bpcPadFs') padFs: number = 0;
   // feat(theme-system): 根容器底色（首帧主题色，铺满状态栏区域）。
   @LocalStorageProp('initialBackgroundColor') initialBackgroundColor: string = '#FFFFFF';
   // feat(touch-gestures v1, 2026-12-27 / r54): 系统媒体音量（隐藏系统音量条，网页 HUD 反馈）。
@@ -81,10 +85,20 @@ struct Index {
     .width('100%')
     .height('100%')
     // fix(pad-top v1, 2026-12-28 / r62): 根容器背景铺满整窗（状态栏区域透出主题底色）。
-    // fix(pad-top v2, 2026-12-28 / r63): 顶部避让改由 WebAbility 走原生 OnWindowInitSize/OnWindowRectChange。
+    // fix(pad-top v4, 2026-12-28 / r65): 平板普通模式根容器 padding-top=状态栏高度（视频全屏归 0）。
     .backgroundColor(this.initialBackgroundColor)
+    .padding({ top: this.getPadTop() })
   }
   getStatusBarHeight(): number {
     return this.getUIContext().px2vp(this.statusBarHeight);
+  }
+  getPadTop(): number {
+    try {
+      if (this.padNormal === 1) {
+        return this.getUIContext().px2vp(this.padFs === 1 ? 0 : this.safeTopPx);
+      }
+    } catch (ePad0) {
+    }
+    return this.getStatusBarHeight();
   }
 }

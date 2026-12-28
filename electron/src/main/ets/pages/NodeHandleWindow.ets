@@ -61,6 +61,13 @@ struct NodeHandleWindow {
   };
   @LocalStorageLink('xcomponentId') xComponentId: string = '';
   @LocalStorageProp('statusBarHeight') statusBarHeight: number = 0;
+  // fix(pad-top v4, 2026-12-28 / r65): 平板普通模式顶部避让——根容器 Stack padding-top。
+  // r62 曾用同一写法但 `bpcFsActive` 在 storage 创建时被初始化为 (getWindowStatus()===FULL_SCREEN)=true
+  //（非自由窗口主窗启动即 FULL_SCREEN=1）→ getPadTop() 恒 0，r62「ArkUI padding 无效」的结论是错的；
+  // r65 改用 AppStorage 的 bpcPadNormal / bpcSafeTopPx / bpcPadFs（视频全屏标志），不再读 window status。
+  @StorageProp('bpcPadNormal') padNormal: number = 0;
+  @StorageProp('bpcSafeTopPx') safeTopPx: number = 0;
+  @StorageProp('bpcPadFs') padFs: number = 0;
   // feat(theme-system): 深色开屏第一帧的 ArkUI 底色（由 WebAbility 按系统/应用主题传入，默认白）。
   @LocalStorageProp('initialBackgroundColor') initialBackgroundColor: string = '#FFFFFF';
   // feat(splash-overlay, 2026-12-23): 主窗在网页内容就绪前盖一层与 startWindow 同款的 logo，
@@ -181,12 +188,26 @@ struct NodeHandleWindow {
     .width('100%')
     .height('100%')
     // fix(pad-top v1, 2026-12-28 / r62): 根容器背景铺满整窗（状态栏区域透出主题底色）。
-    // fix(pad-top v2, 2026-12-28 / r63): 根容器 padding 对 NodeContent(ContentSlot) 不生效（r62 实测），
-    // 顶部避让改由 WebAbility 走原生 OnWindowInitSize/OnWindowRectChange（statusBarHeight 下移 Chromium 窗口内容）。
+    // fix(pad-top v4, 2026-12-28 / r65): r62 的 padding 因 bpcFsActive 误真恒 0（从未生效过，结论被推翻）；
+    // 现与 r64 的原生内容矩形（Chromium 内容 2800×1758）配合：根容器 padding-top=82px → Row/ContentSlot 的
+    // XComponent 节点被 ArkUI 布局到 y=82（高 1758）→ Chromium 内容落到 82..1840；视频全屏 padFs=1 → padding 0。
     .backgroundColor(this.backgroundColor_)
+    .padding({ top: this.getPadTop() })
   }
 
   getStatusBarHeight(): number {
     return this.getUIContext().px2vp(this.statusBarHeight);
+  }
+
+  // fix(pad-top v4, 2026-12-28 / r65): 平板普通模式（bpcPadNormal=1）→ 状态栏高度；视频全屏（bpcPadFs=1）→ 0；
+  // 其余形态（2in1 / 自由多窗 / 电脑模式）→ 原 getStatusBarHeight()（本机为 0）。
+  getPadTop(): number {
+    try {
+      if (this.padNormal === 1) {
+        return this.getUIContext().px2vp(this.padFs === 1 ? 0 : this.safeTopPx);
+      }
+    } catch (ePad0) {
+    }
+    return this.getStatusBarHeight();
   }
 }

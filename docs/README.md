@@ -25,7 +25,9 @@
 3. 涉及方案/边界的改动先看 [DECISIONS.md](DECISIONS.md) 与 [ARCHITECTURE.md](ARCHITECTURE.md)；
 4. 动手前后更新 STATUS / TASKS / LOGBOOK，并在 `sessions/` 留一轮记录。
 
-## 当前状态（2026-12-28，r64 · 平板顶部避让 r63 修正 · 1.21.2.3124 · release 构建）
+## 当前状态（2026-12-28，r65 · 平板顶部避让：r62 根容器 padding 其实从未生效 + 原生矩形配合 · 1.21.2.3125 · release 构建）
+
+当前构建 **r65**：1.21.2.3125 / 102103125（release）；顶部避让：页面根容器 Stack padding-top 重新启用（bpcPadNormal/bpcSafeTopPx/bpcPadFs 全局标志，视频全屏归 0）+ r64 原生内容矩形（size 2800×1758）；signed HAP 309,094,350 B（`57ec3901…`）、unsigned 307,466,231 B（`05e8d587…`）；asar `52b25866…` / 79,245,921 B / 50 补丁。**专项交接见 [HANDOVER-2026-12-28-pad-top.md](HANDOVER-2026-12-28-pad-top.md)**；当前真相以 [STATUS.md](STATUS.md) 为准。
 
 当前构建 **r64**：1.21.2.3124 / 102103124（release）；顶部避让 r63 修正（`padTopInset()` 状态栏高度 + 视频全屏独立标志 `AppStorage.bpcPadFs_<xcomponentId>`；windowSizeChange/windowRectChange/WINDOW_SHOWN 回调带 inset；`applyPadWindowRect` 去 status 参数；`AppWindowAdapter` setFullscreen/unMaximize 切标志）；signed HAP 309,088,997 B（`6f0de04c…`）、unsigned 307,463,391 B（`527627c9…`）；asar `52b25866…` / 79,245,921 B / 50 补丁。**专项交接见 [HANDOVER-2026-12-28-pad-top.md](HANDOVER-2026-12-28-pad-top.md)**；当前真相以 [STATUS.md](STATUS.md) 为准。
 

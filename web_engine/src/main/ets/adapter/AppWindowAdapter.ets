@@ -361,10 +361,11 @@ export class AppWindowAdapter extends BaseAdapter {
       if (!xcompId) {
         return;
       }
-      // fix(pad-top v3, 2026-12-28 / r64): 视频全屏独立标志（按窗口）——WebAbility.padTopInset() 读它决定
-      // inset=0（全屏铺满）还是状态栏高度（恢复避让）；不再用 window status（本机主窗启动即 FULL_SCREEN）。
+      // fix(pad-top v3, 2026-12-28 / r64): 视频全屏独立标志——WebAbility.padTopInset() 与页面根容器 padding
+      //（@StorageProp('bpcPadFs')）都读它：1=全屏铺满、0=状态栏高度避让；不再用 window status（本机主窗启动即 FULL_SCREEN）。
+      // r65：全局 key（当前平板普通模式=单窗口 browser1；自由多窗/2in1 不走这里）。
       try {
-        AppStorage.setOrCreate('bpcPadFs_' + xcompId, full ? 1 : 0);
+        AppStorage.setOrCreate('bpcPadFs', full ? 1 : 0);
       } catch (eFsSet) {
       }
       let topPx: number = 0;
