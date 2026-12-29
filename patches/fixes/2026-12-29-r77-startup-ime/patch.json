@@ -1,0 +1,6 @@
+{
+  "inner": "render/assets/index.458ec876.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(r77, 2026-12-29): 冷启动唤醒输入法一次又消失——主界面入口 mc() 创建离屏隐藏 input 并 focus()、200ms 后 blur()；保留 focus/blur 时序，给隐藏 input 设 readonly + inputmode=\"none\"，避免软键盘设备（平板）冷启动弹出输入法"
+}

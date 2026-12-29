@@ -5,7 +5,7 @@
 
 ⚠️ **非官方项目**，与哔哩哔哩官方无关。客户端本体版权归上海宽娱数码科技有限公司所有；许可与第三方声明见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
 
-> 📌 **当前阶段（2026-12-29，r76 · 播放页顶栏扩展按钮配色/字体/间距 · 1.21.2.3135，待验）**：**版本 1.21.2.3135 / versionCode 102103135**（r75 待验）。r76：播放页顶栏「扩展功能/弹幕时间轴」图标由硬编码白色改 `currentColor`（跟随播放页 `bili_light/bili_dark` 的 `--text1`，不跟系统/主页）；`.text` 显式继承字体/颜色、图标右距 4px 对齐原生「回到主界面」；`.extension{margin-left:10px}` 让前进/后退箭头左右间距一致（左/中不动）；扩展补丁 `bilibili.css`（extension_patches 2 条）；asar **82 补丁** `41c6ed02…` / 79,348,552 B（verify_asar PASS）；signed HAP **309,210,187 B**（`0b1753aa…`）、unsigned **307,587,353 B**（`e5a57424…`）；在 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3135-{signed,unsigned}.hap`；**未上传发行版（待主人验证后放行）**；见 [docs/sessions/2026-12-29-r76-player-header-buttons.md](docs/sessions/2026-12-29-r76-player-header-buttons.md)。
+> 📌 **当前阶段（2026-12-29，r77 · 冷启动隐藏 input 唤醒输入法 · 1.21.2.3136，待验）**：**版本 1.21.2.3136 / versionCode 102103136**（r76/r75 已验通过：主人 2026-12-29 22:5x 反馈「可以了」）。r77：冷启动时不再唤醒输入法——`render/assets/index.458ec876.js` 主界面入口 `mc()` 创建离屏隐藏 input 并 `focus()`、200ms 后 `blur()`，平板等带虚拟键盘设备会弹出输入法约半秒后消失；修：保留 focus/blur 时序，给隐藏 input 加 `readOnly=!0` + `inputmode="none"` 抑制虚拟键盘（补丁 `patches/fixes/2026-12-29-r77-startup-ime`，1 新补丁）；asar **83 补丁** `5c7be749…` / 79,348,735 B（verify_asar PASS）；扩展补丁 2 条不变；signed HAP **309,210,004 B**（`c38d962a…`）、unsigned **307,587,536 B**（`3c71000d…`）；在 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3136-{signed,unsigned}.hap`；**未上传发行版（待主人验证后放行）**；见 [docs/sessions/2026-12-29-r77-startup-ime.md](docs/sessions/2026-12-29-r77-startup-ime.md)。
 > 旧项目保留在同级 [`../bilibili-electron-HarmonyOS`](../bilibili-electron-HarmonyOS)（已独立为旧仓库根），只作参考与回退，不再在新项目里继续缝补。
 
 ---

@@ -1,0 +1,1 @@
+/*bpc(r77): 离屏隐藏 input 仅用于启动抓焦点，加 readonly+inputmode=none 防止平板/虚拟键盘设备弹出输入法*/const o=document.createElement("input");o.readOnly=!0,o.setAttribute("inputmode","none");if(o.style.position="fixed",o.style.left="-1000px",document.body.append(o),o.focus(),setTimeout(()=>o.blur(),200),_o("window/focusChange"

@@ -4,18 +4,25 @@
 > 每条尽量带验收判据；完成后在 LOGBOOK 记一笔。
 > **收尾说明（2026-12-26 21:34）**：主人决定「先改到这里」。当前构建 **r38**（见 STATUS）。本文件 r30–r38 段中旧的「待验收/待：」行多为历史过程记录：r34–r36 相关主人已反馈暂未见问题（未逐项复验）；r37/r38 待安装验收；其余可选项已暂缓（见文末「十一、后续（暂缓）」）。
 
-## r76（播放页顶栏扩展按钮配色/字体/间距，已出包待验）
+## r77（冷启动隐藏 input 唤醒输入法，已出包待验）
+
+- [x] **冷启动隐藏 input 唤醒输入法**：根因 `render/assets/index.458ec876.js` 主界面入口 `mc()`（`app/mainProcessReady` 后执行、冷启动一次）创建离屏隐藏 `input`（`left:-1000px`）并 `focus()`、200ms 后 `blur()`；平板等带虚拟键盘设备冷启动时输入法弹出约 0.5s 后消失。修：补丁 `patches/fixes/2026-12-29-r77-startup-ime` 在 focus 前给该隐藏 input 加 `readOnly=!0` + `setAttribute("inputmode","none")`，保留原 focus/blur 时序；1 个补丁，总 83 补丁。
+- [x] **r77 构建（2026-12-29 23:1x）**：`1.21.2.3136` / `102103136` release（BUILD SUCCESSFUL in 1 min 12 s 288 ms）；asar 83 补丁 `5c7be749…` / 79,348,735 B（verify_asar PASS；index.458ec876.js 534,114 B / delta +408）；signed HAP 309,210,004 B（`c38d962a…`）/unsigned 307,587,536 B（`3c71000d…`）；已复制 Download；未上传发行版。
+- [ ] **待主人平板验证 r77**：冷启动（彻底结束后台重开）不再唤醒/闪现输入法；进入主页后点搜索框、登录输入框等输入法仍能正常弹出与输入；键盘快捷键（B/G 切窗等）与鼠标/触控正常
+- [ ] 待主人放行：上传 GitCode 发行版 `v1.21.2.3136`（latest；当前最新仍是 v1.21.2.3121）
+
+## r76（播放页顶栏扩展按钮配色/字体/间距，已验通过）
 
 - [x] **顶栏扩展按钮（扩展功能/弹幕时间轴）图标/文字/间距修正**：根因 `extensions/bilibili/page.js` 注入的两个按钮 SVG path 硬编码 `fill="#ffffff"`（不跟播放页主题）；`.extension` 无左间距（箭头组左 10px、右 0）。修：新扩展补丁 `patches/extensions/2026-12-29-r76-player-header`（`extensions/bilibili/bilibili.css`）：图标 `fill:currentColor!important`（跟随 `html.bili_light/bili_dark` 的 `--text1`，即播放页自身主题）、`.text` 显式继承字体/颜色、图标右距 4px（对齐原生 `.mr_4`）、`.extension{margin-left:10px}`（与左侧间距对齐；原生按钮/箭头组不动）。
 - [x] **r76 构建（2026-12-29 22:3x）**：`1.21.2.3135` / `102103135` release（BUILD SUCCESSFUL in 38 s 510 ms）；asar 82 补丁不变 `41c6ed02…` / 79,348,552 B（verify_asar PASS，extension_patches 2 条）；signed HAP 309,210,187 B（`0b1753aa…`）/unsigned 307,587,353 B（`e5a57424…`）；已复制 Download；**未上传发行版**；session `docs/sessions/2026-12-29-r76-player-header-buttons.md`
-- [ ] **待主人平板验证 r76**：浅色播放页（含播放页单独浅色/系统深色）两图标变深色、深色变浅色；三按钮文字颜色/字体一致；箭头组左右间距均 10px；顶栏三按钮功能正常
+- [x] **主人平板验证 r76（2026-12-29 22:5x 反馈「可以了」核验通过）**：浅色播放页（含播放页单独浅色/系统深色）两图标变深色、深色变浅色；三按钮文字颜色/字体一致；箭头组左右间距均 10px；顶栏三按钮功能正常
 - [ ] 待主人放行：上传 GitCode 发行版 `v1.21.2.3135`（latest；当前最新仍是 v1.21.2.3121）
 
-## r75（触控右侧栏小把手跟随控制栏，已出包待验）
+## r75（触控右侧栏小把手跟随控制栏，已验通过）
 
 - [x] **触控模式 `.btn-toggle-panel` 跟随播放器控制栏显隐**：根因 `player.38376ca7.js` 的 v-show 条件只认 `isMouseActive`（mousemove/1s）或按钮 hover；触控 tap 走 `bpc-ctl toggle` 改 `ctrlStore` → `.bpx-player-container[data-ctrl-hidden]`，不驱动把手。修：`patches/fixes/2026-12-29-r75-player-handle`（preload r69 注入 CSS 增加两条规则；`:not(.screen_mini):not(.play_local):not(.player-float)` 作用域；`html.bpc-touch-input` 下控制栏可见→把手 `display:flex!important;visibility:visible!important`，否则 `display:none!important`）。鼠标模式原逻辑不变。
 - [x] **r75 构建（2026-12-29 22:06）**：`1.21.2.3134` / `102103134` release（BUILD SUCCESSFUL in 42 s 701 ms）；asar 82 补丁 `41c6ed02…` / 79,348,552 B（verify_asar PASS）；signed HAP 309,210,514 B（`f80dad45…`）/unsigned 307,587,027 B（`ae9639dd…`）；已复制 Download；**未上传发行版**；session `docs/sessions/2026-12-29-r75-touch-player-handle.md`
-- [ ] **待主人平板验证 r75**：播放页（右侧有侧栏）触控点视频显隐控制栏时，`>` 小把手与控制栏一起出现/消失；全屏/暂停/切集同样；鼠标模式不变；小把手点击展开/收起侧栏正常
+- [x] **随 r76 包验证通过（主人 2026-12-29 22:5x 反馈「可以了」）**：播放页（右侧有侧栏）触控点视频显隐控制栏时，`>` 小把手与控制栏一起出现/消失；全屏/暂停/切集同样；鼠标模式不变；小把手点击展开/收起侧栏正常
 - [ ] 待主人放行：上传 GitCode 发行版 `v1.21.2.3134`（latest；当前最新仍是 v1.21.2.3121）
 
 ## r74（r73 审计项修复批，已出包待验）
