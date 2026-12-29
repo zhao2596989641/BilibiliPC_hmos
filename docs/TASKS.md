@@ -4,13 +4,13 @@
 > 每条尽量带验收判据；完成后在 LOGBOOK 记一笔。
 > **收尾说明（2026-12-26 21:34）**：主人决定「先改到这里」。当前构建 **r38**（见 STATUS）。本文件 r30–r38 段中旧的「待验收/待：」行多为历史过程记录：r34–r36 相关主人已反馈暂未见问题（未逐项复验）；r37/r38 待安装验收；其余可选项已暂缓（见文末「十一、后续（暂缓）」）。
 
-## r72（全屏/窗口状态同步 + 跨窗口打开置前，已出包待验）
+## r72（全屏/窗口状态同步 + 跨窗口打开置前，已验通过）
 
 - [x] **全屏后回桌面再返回，退出全屏不同步 / 系统三键还原后进全屏不同步（r72）**：15:04 日志证据——15:02:05–07 等三轮 `fs-exit retry 1/3..3/3`（Electron `win.setFullScreen(false)` 后 `isFullScreen()` 仍 true）；15:03:26/42 `ExecuteRecover: Recover fail, already MODE_RECOVER`（1300001）——Electron/CPF 全屏状态与原生窗口失步。修复：preload fullscreenchange 进出都 invoke `window/setFullScreen(cur)`；app.js `handleSetFullScreen` 写 `.bpc-fs-req`（`<t> <wid> <fs>`，`win.getWindowId()`）；WebAbility 100ms 轮询按 wid 匹配后原生校准：平板普通模式 `applyVideoFullscreenState`（bpcPadFs/系统栏/顶部矩形），自由多窗/电脑模式 `want=true`→`maximize(ENTER_IMMERSIVE)`、`want=false`→`recover()`（最多 3 次复核）；`unMaximize` 已 FLOATING 时跳过 recover（不再 1300001）。
 - [x] **跨窗口打开内容不置前（r72）**：WebAbility 在 `windowStageEvent ACTIVE`/`windowEvent WINDOW_ACTIVE` 写 `AppStorage.bpcFocusedWindowId`；AppWindowAdapter 新增 `raiseWindowToFront(id)` → `window.shiftAppWindowFocus(focusedId, targetId)`（失败 200ms 重试一次），`showWindow` 非 hidden 分支与 `activateWindow` 调用；app.js 7 个补丁在 `createOrFocusPlayerWindow`（复用播放窗）、`createOrFocusLiveRoomWindow`、`focusMainWindow`、`openMainWindowPage`、`focusPlayerWindow`、`openUniversal`、`createOrFocusMainWindow` 的 show() 后补 focus()。
 - [x] **r72 构建（2026-12-29 18:43）**：`1.21.2.3132` / `102103132`（release，BUILD SUCCESSFUL in 3 min 8 s；升版后重建）；asar 75 补丁 `a45c8dc9…` / 79,341,922 B（verify_asar PASS；app.js 994,657 B / preload 257,319 B；node --check PASS）；signed HAP 309,201,635 B（`8c0c421b…`）/unsigned 307,579,521 B（`3187ee94…`）；已复制 Download；**未上传 GitCode 发行版**；session `docs/sessions/2026-12-29-r72-fullscreen-sync-window-raise.md`
-- [ ] **待主人平板验证 r72**：① 全屏视频→回桌面（不退出全屏）→回播放页→退出全屏：页面与播放窗一起退出；日志 `fs-req wid=… fs=0`、`[fs-bridge] got wid=… fs=0`、`[fs-bridge] recover attempt=…`；② 全屏视频→系统三键还原→视频页点全屏：窗口与页面一起全屏；日志 `[fs-bridge] maximize attempt=… status=…`；③ 多窗口主窗点视频→播放窗置前、播放页点 UP 主头像→主窗置前、直播/外链窗同理；日志 `[raise] shift focus ok A -> B id=…`；④ r71/r70/r69 回归；关键日志均为 warn 级
-- [ ] 待：r72 验过后上传 GitCode 发行版 `v1.21.2.3132`（latest；当前最新仍是 v1.21.2.3121）
+- [x] **主人平板验证 r72（2026-12-29 20:33 反馈「r72 没啥问题，核验通过」）**：① 全屏视频→回桌面（不退出全屏）→回播放页→退出全屏：页面与播放窗一起退出；日志 `fs-req wid=… fs=0`、`[fs-bridge] got wid=… fs=0`、`[fs-bridge] recover attempt=…`；② 全屏视频→系统三键还原→视频页点全屏：窗口与页面一起全屏；日志 `[fs-bridge] maximize attempt=… status=…`；③ 多窗口主窗点视频→播放窗置前、播放页点 UP 主头像→主窗置前、直播/外链窗同理；日志 `[raise] shift focus ok A -> B id=…`；④ r71/r70/r69 回归；关键日志均为 warn 级
+- [ ] 待主人放行：r72 已验通过，上传 GitCode 发行版 `v1.21.2.3132`（latest；当前最新仍是 v1.21.2.3121）
 
 ## 一、待主人确认（Phase 0 前）
 

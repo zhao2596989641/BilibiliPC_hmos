@@ -221,3 +221,7 @@ static writeAppFile(ctx, name, content, opts?): boolean {
 ## 6. 本复核未改动
 
 没有改任何业务代码、asar、manifest、版本号或文档（除本复核报告外）；`verify_asar.py` 仍 PASS，asar md5 仍为 `a45c8dc9…`。
+
+## 7. 补充（2026-12-29 20:33）
+
+- 主人反馈 **r72 核验通过**（“r72 没啥问题”）：r72 全屏/窗口状态同步、跨窗口置前等项真机通过。B1 所疑“r72 普通模式 `unMaximize → recover()` 回归”未复现，降级为**防御性一致性加固**（仍建议与 fs 桥同口径加 `isPadNormalModel()` 早退 + `setFullscreen` 状态守卫）；B2/B9 真机项随之无可见问题。B3（2in1 首写）/B4/B5/A1/A2/A3/A4/A5/T1–T5/C/D 仍按正文处理。r72 已验通过，发行版是否上传待主人放行。

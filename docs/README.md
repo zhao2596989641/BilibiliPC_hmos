@@ -26,9 +26,11 @@
 3. 涉及方案/边界的改动先看 [DECISIONS.md](DECISIONS.md) 与 [ARCHITECTURE.md](ARCHITECTURE.md)；
 4. 动手前后更新 STATUS / TASKS / LOGBOOK，并在 `sessions/` 留一轮记录。
 
-## 当前状态（2026-12-29，r72 最新构建 1.21.2.3132 待验；r73 只读审计报告待核实）
+## 当前状态（2026-12-29，r72 最新构建 1.21.2.3132 已验通过；r73 审计报告已由主对话复核）
 
-当前构建 **r72**：1.21.2.3132 / 102103132（release）；全屏/窗口状态同步（.bpc-fs-req 原生全屏文件桥，修回桌面/系统三键还原后退出/进入全屏与窗口不同步）+ 跨窗口打开内容自动置前（shiftAppWindowFocus + show 后补 focus）；signed HAP 309,201,635 B（`8c0c421b…`）、unsigned 307,579,521 B（`3187ee94…`）；asar `a45c8dc9…` / 79,341,922 B / 75 补丁 + 扩展 page.js 外部补丁；待平板验证，发行版未上传（最新已上传 `v1.21.2.3121` latest）；当前真相以 [STATUS.md](STATUS.md) 为准。
+当前构建 **r72**：1.21.2.3132 / 102103132（release）；全屏/窗口状态同步（.bpc-fs-req 原生全屏文件桥，修回桌面/系统三键还原后退出/进入全屏与窗口不同步）+ 跨窗口打开内容自动置前（shiftAppWindowFocus + show 后补 focus）；signed HAP 309,201,635 B（`8c0c421b…`）、unsigned 307,579,521 B（`3187ee94…`）；asar `a45c8dc9…` / 79,341,922 B / 75 补丁 + 扩展 page.js 外部补丁；**主人 2026-12-29 20:33 反馈核验通过**，发行版未上传（最新已上传 `v1.21.2.3121` latest）；当前真相以 [STATUS.md](STATUS.md) 为准。
+
+> r73 审计报告主对话复核：见 [reports/2026-12-29-r73-code-audit-review.md](reports/2026-12-29-r73-code-audit-review.md)（C3 为误报勿删；A1/B6/D5 表述修正；T1/T2/T4 实测确认；r72 已验通过，B1 回归未复现）。
 
 当前构建 **r71**：1.21.2.3131 / 102103131（release）；r70 平板反馈三项修复（精选页 PiP 暂停时选当前激活视频；普通↔自由多窗 DPI 变化后播放/直播/外链窗视口重算；平板普通模式多窗口视频页返回回主页）+ 插件设置默认打开“鸿蒙设置”；signed HAP 309,201,377 B（`2b1c096f…`）、unsigned 307,571,586 B（`e10bd7a9…`）；asar `6df26aeb…` / 79,340,179 B / 68 补丁 + 扩展 page.js 外部补丁；待平板验证，发行版未上传（最新已上传 `v1.21.2.3121` latest）；当前真相以 [STATUS.md](STATUS.md) 为准。
 
