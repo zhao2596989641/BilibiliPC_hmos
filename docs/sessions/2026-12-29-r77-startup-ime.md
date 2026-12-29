@@ -56,3 +56,10 @@
 ## 5. 主人验证
 
 - 2026-12-29 23:2x 主人反馈「OK，没啥问题了，平板端算是基本适配完毕了，可以上传发行版了」→ r77（含 r76/r75）核验通过；放行上传 GitCode 发行版。
+
+## 6. 发行版上传（2026-12-29 23:2x–23:39）
+
+- 主人 23:2x 放行「可以上传发行版了」并询问之前是否给过上传 key：确认 2026-12-27 旧会话（seq 27378）主人发过 GitCode PAT（「哦sorry，我忘了给你token了，稍等」之后），本次从旧会话记录中取回使用，**未写入仓库/文档/日志**（临时文件已清理）。
+- tag `v1.21.2.3136` → `0ae8cd3`（已 push gitcode）；release `1.21.2.3136（r77）`（`release_status: latest`，`prerelease: false`，body 为 r62–r77 平板适配合集说明）；API `GET /releases/latest?type=latest` 复核 = `v1.21.2.3136`。
+- 上传：GET `upload_url`（access_token）→ OBS 预签名 PUT（带返回 headers，curl `-T`）：signed 309,210,004 B 275s 一次成功（HTTP 200）；unsigned 307,587,536 B 252s 一次成功（HTTP 200）；asset id 分别 `510462` / `510474`。
+- 匿名 Range 校验：`releases/download/v1.21.2.3136/<name>` → 302 → 206，`Content-Range: bytes 0-0/309210004` / `bytes 0-0/307587536`，与本地大小一致。

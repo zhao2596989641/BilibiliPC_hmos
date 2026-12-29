@@ -9,7 +9,7 @@
 - [x] **冷启动隐藏 input 唤醒输入法**：根因 `render/assets/index.458ec876.js` 主界面入口 `mc()`（`app/mainProcessReady` 后执行、冷启动一次）创建离屏隐藏 `input`（`left:-1000px`）并 `focus()`、200ms 后 `blur()`；平板等带虚拟键盘设备冷启动时输入法弹出约 0.5s 后消失。修：补丁 `patches/fixes/2026-12-29-r77-startup-ime` 在 focus 前给该隐藏 input 加 `readOnly=!0` + `setAttribute("inputmode","none")`，保留原 focus/blur 时序；1 个补丁，总 83 补丁。
 - [x] **r77 构建（2026-12-29 23:1x）**：`1.21.2.3136` / `102103136` release（BUILD SUCCESSFUL in 1 min 12 s 288 ms）；asar 83 补丁 `5c7be749…` / 79,348,735 B（verify_asar PASS；index.458ec876.js 534,114 B / delta +408）；signed HAP 309,210,004 B（`c38d962a…`）/unsigned 307,587,536 B（`3c71000d…`）；已复制 Download；未上传发行版。
 - [x] **主人平板验证 r77（2026-12-29 23:2x 反馈「OK，没啥问题了；平板端算是基本适配完毕了」）**：冷启动不再唤醒/闪现输入法；输入法输入、键盘快捷键、鼠标/触控正常
-- [~] **上传 GitCode 发行版 `v1.21.2.3136`**（latest）：主人 2026-12-29 23:2x 放行「可以上传发行版了」；进行中
+- [x] **GitCode 发行版 `v1.21.2.3136`（latest）已上传（2026-12-29 23:29–23:39）：tag `v1.21.2.3136` → `0ae8cd3`；release `1.21.2.3136（r77）`、`release_status: latest`（`/releases/latest?type=latest` 复核 = `v1.21.2.3136`）；附件 signed 309,210,004 B（asset `510462`）/ unsigned 307,587,536 B（asset `510474`），匿名 Range 302→206 校验一致**；主人 2026-12-29 23:2x 放行「可以上传发行版了」
 
 ## r76（播放页顶栏扩展按钮配色/字体/间距，已验通过）
 
