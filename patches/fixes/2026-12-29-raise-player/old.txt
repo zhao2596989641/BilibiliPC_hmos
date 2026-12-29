@@ -1,0 +1,1 @@
+U && (T["show"](), !T["isAlwaysOnTop"]() && (T["setAlwaysOnTop"](!![], "normal", 9999), setTimeout(() => T["setAlwaysOnTop"](![]))), W["checkWindowStatus"]())

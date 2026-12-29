@@ -83,6 +83,11 @@ export class WebAbility extends WebBaseAbility {
       LogUtil.warn(TAG, '[pad-top] display change nudge failed: ' + JSON.stringify(eDispCb));
     }
   };
+  // fix(fs-sync v1, 2026-12-29 / r72): app.js .bpc-fs-req 文件桥轮询状态（只处理 wid 匹配本窗口的新请求）。
+  private fsReqTimer: number = -1;
+  private fsReqLastT: number = 0;
+  private fsReqStartAt: number = 0;
+  private fsReqGen: number = 0;
   // perf(o2, 2026-12-25): setDecorButtonStyle 失败记忆（同一 sig 最多试 3 次，之后放弃直到 sig 变化）。
   private decorFailSig: string = '';
   private decorFailCount: number = 0;
@@ -275,6 +280,14 @@ export class WebAbility extends WebBaseAbility {
     try {
       windowStage.on('windowStageEvent', (event) => {
         if (event === window.WindowStageEventType.ACTIVE) {
+          // fix(raise v1, 2026-12-29 / r72): 记录当前获焦窗口的系统 id，供 AppWindowAdapter 同应用内焦点转移置前用。
+          try {
+            const focusSid: number = windowStage.getMainWindowSync().getWindowProperties().id;
+            if (focusSid > 0) {
+              AppStorage.setOrCreate('bpcFocusedWindowId', focusSid);
+            }
+          } catch (eFocusSid) {
+          }
           if (!GlobalThisHelper.isWebappWindow(this.xcomponentId)) {
             GlobalThisHelper.pushActiveBrowserId(this.xcomponentId);
             LogUtil.info(TAG, `[ohoswindow] stage ACTIVE -> active browser id ${this.xcomponentId}`);
@@ -383,6 +396,15 @@ export class WebAbility extends WebBaseAbility {
 
       try {
         data.on('windowEvent', (type) => {
+          if (type === window.WindowEventType.WINDOW_ACTIVE) {
+            try {
+              const activeSid: number = data.getWindowProperties().id;
+              if (activeSid > 0) {
+                AppStorage.setOrCreate('bpcFocusedWindowId', activeSid);
+              }
+            } catch (eActiveSid) {
+            }
+          }
           if (type == window.WindowEventType.WINDOW_SHOWN) {
             const prop = data.getWindowProperties();
             // fix(pad-top v3, 2026-12-28 / r64): 窗口显示回调同样带状态栏 inset。
@@ -689,6 +711,10 @@ export class WebAbility extends WebBaseAbility {
       } catch (eWinId) {
         this.windowSystemId = 0;
       }
+      // fix(fs-sync v1, 2026-12-29 / r72): 启动全屏请求文件桥（app.js 写 .bpc-fs-req；wid 匹配本窗口后按原生状态执行）。
+      if (this.windowSystemId > 0) {
+        this.startFsReqBridge(window);
+      }
       try {
         const targetDecorH: number = (decorWinId === ConfigData.DEFAULT_WINDOW_ID) ? 75 : 48;
         const hBefore: number = window.getWindowDecorHeight();
@@ -818,6 +844,10 @@ export class WebAbility extends WebBaseAbility {
 
   onWindowStageDestroy() {
     LogUtil.info(TAG, '[ohoswindow] in WebAbility onWindowStageDestroy.');
+    if (this.fsReqTimer >= 0) {
+      clearInterval(this.fsReqTimer);
+      this.fsReqTimer = -1;
+    }
     try {
       if (this.displayChangeRegistered === true) {
         display.off('change', this.onDisplayChangeForViewport);
@@ -1099,6 +1129,128 @@ export class WebAbility extends WebBaseAbility {
       LogUtil.info(TAG, '[pad-top] viewport nudge scheduled win=' + this.xcomponentId + ' delay=' + baseDelay);
     } catch (eNudge) {
       LogUtil.warn(TAG, '[pad-top] viewport nudge schedule failed: ' + JSON.stringify(eNudge));
+    }
+  }
+
+  // fix(fs-sync v1, 2026-12-29 / r72): 全屏请求文件桥（app.js handleSetFullScreen → .bpc-fs-req：`<t> <wid> <fs>`）。
+  // 背景/三键还原后 Electron/CPF 的 fullscreen 状态会失步（r72 日志 15:02 fs-exit retry 3 次全无效）；
+  // 这里按本窗口真实原生状态直接 maximize(ENTER_IMMERSIVE)/recover()，不再完全依赖 Electron setFullScreen。
+  // 仅处理 t 不早于本窗口启动前 2s 且 t > 上次处理值的请求（避免上次会话残留文件误触发）。
+  private startFsReqBridge(win: window.Window): void {
+    if (this.fsReqTimer >= 0) {
+      return;
+    }
+    this.fsReqStartAt = Date.now();
+    this.fsReqTimer = setInterval(() => {
+      this.pollFsReq(win);
+    }, 100);
+    LogUtil.warn(TAG, '[fs-bridge] start win=' + this.xcomponentId + ' sysId=' + this.windowSystemId);
+  }
+
+  private pollFsReq(win: window.Window): void {
+    try {
+      if (this.windowSystemId <= 0) {
+        return;
+      }
+      const path: string = '/data/storage/el2/base/cache/.bpc-fs-req';
+      let text: string = '';
+      try {
+        text = fs.readTextSync(path).trim();
+      } catch (eRead) {
+        return;
+      }
+      if (text.length === 0) {
+        return;
+      }
+      const parts: string[] = text.split(' ');
+      if (parts.length < 3) {
+        return;
+      }
+      const reqT: number = Number(parts[0]);
+      const wid: number = Number(parts[1]);
+      const want: boolean = parts[2] === '1';
+      if (!(reqT > 0) || !(wid > 0)) {
+        return;
+      }
+      if (reqT < this.fsReqStartAt - 2000) {
+        return;
+      }
+      if (wid !== this.windowSystemId) {
+        return;
+      }
+      if (reqT <= this.fsReqLastT) {
+        return;
+      }
+      this.fsReqLastT = reqT;
+      this.fsReqGen++;
+      const gen: number = this.fsReqGen;
+      LogUtil.warn(TAG, '[fs-bridge] got wid=' + wid + ' fs=' + (want ? 1 : 0) + ' t=' + reqT + ' win=' + this.xcomponentId);
+      this.applyFsReqNative(win, want, 0, gen);
+    } catch (ePoll) {
+    }
+  }
+
+  private applyFsReqNative(win: window.Window, want: boolean, attempt: number, gen: number): void {
+    try {
+      if (gen !== this.fsReqGen) {
+        return; // 已收到更新的全屏请求（快速切换），丢弃旧重试链
+      }
+      let isPad: boolean = false;
+      try {
+        isPad = this.contextAdapter?.isPadNormalModel() === true;
+      } catch (ePadMode) {
+        isPad = false;
+      }
+      // 平板普通模式：同步 bpcPadFs / 系统状态栏导航条 / 顶部矩形（与 AppWindowAdapter.setFullscreen/unMaximize 同源）。
+      try {
+        Inject.getOrCreate(AppWindowAdapter).applyVideoFullscreenState(win, this.xcomponentId, want);
+      } catch (ePadApply) {
+      }
+      const status = win.getWindowStatus();
+      if (want) {
+        if (status !== window.WindowStatusType.FULL_SCREEN) {
+          LogUtil.warn(TAG, '[fs-bridge] maximize attempt=' + attempt + ' status=' + status + ' win=' + this.xcomponentId);
+          win.maximize(window.MaximizePresentation.ENTER_IMMERSIVE).then(() => {
+            if (attempt < 3) {
+              setTimeout(() => {
+                this.applyFsReqNative(win, want, attempt + 1, gen);
+              }, 400);
+            }
+          }).catch((err: BusinessError) => {
+            LogUtil.warn(TAG, '[fs-bridge] maximize failed attempt=' + attempt + ': ' + JSON.stringify(err));
+            if (attempt < 3) {
+              setTimeout(() => {
+                this.applyFsReqNative(win, want, attempt + 1, gen);
+              }, 400);
+            }
+          });
+        } else {
+          LogUtil.warn(TAG, '[fs-bridge] want=1 already FULL_SCREEN win=' + this.xcomponentId);
+        }
+      } else {
+        if (isPad) {
+          return;
+        }
+        if (status === window.WindowStatusType.FULL_SCREEN) {
+          LogUtil.warn(TAG, '[fs-bridge] recover attempt=' + attempt + ' win=' + this.xcomponentId);
+          win.recover().then(() => {
+            if (attempt < 3) {
+              setTimeout(() => {
+                this.applyFsReqNative(win, want, attempt + 1, gen);
+              }, 350);
+            }
+          }).catch((err: BusinessError) => {
+            LogUtil.warn(TAG, '[fs-bridge] recover failed attempt=' + attempt + ': ' + JSON.stringify(err));
+            if (attempt < 3) {
+              setTimeout(() => {
+                this.applyFsReqNative(win, want, attempt + 1, gen);
+              }, 350);
+            }
+          });
+        }
+      }
+    } catch (eApply) {
+      LogUtil.warn(TAG, '[fs-bridge] apply exception: ' + JSON.stringify(eApply));
     }
   }
 

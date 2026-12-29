@@ -118,12 +118,15 @@
           __fsWas = cur;
           if (cur === prev) { return; }
           __perfLog('fsx ' + (cur ? 'enter' : 'exit') + ' at=' + Math.round(performance.now()) + ' host=' + (location.host || ''));
-          if (!cur) {
+          // fix(fs-sync v1, 2026-12-29 / r72): 进入/退出都通知主进程（原先只在退出时 invoke）。主进程 handleSetFullScreen
+          // 除 Electron setFullScreen 外还会写 .bpc-fs-req，让目标窗口 ArkTS 按原生 window 状态直接 maximize/recover，
+          // 修后台/系统三键还原后 Electron/CPF fullscreen 状态失步（退出不缩窗 / 再进不全屏）。
+          try {
             var _eFs = require('electron');
             if (_eFs && _eFs.ipcRenderer && typeof _eFs.ipcRenderer.invoke === 'function') {
-              _eFs.ipcRenderer.invoke('window/setFullScreen', false)['catch'](function () {});
+              _eFs.ipcRenderer.invoke('window/setFullScreen', cur)['catch'](function () {});
             }
-          }
+          } catch (eFsInv) {}
         } catch (eFs1) {}
       };
       document.addEventListener('fullscreenchange', __fsChange);

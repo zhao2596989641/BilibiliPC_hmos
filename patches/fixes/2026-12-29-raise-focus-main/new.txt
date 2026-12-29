@@ -1,0 +1,1 @@
+if (U) this["systemService"]["wakeUpBiliApp"](); else V && !V["isDestroyed"]() && (V["show"](), V["focus"](), !V["isAlwaysOnTop"]() && (V["setAlwaysOnTop"](!![]), setTimeout(() => !V["isDestroyed"]() && V["setAlwaysOnTop"](![]))), this["trayMenuService"]["createApplicationTray"]());

@@ -1,0 +1,6 @@
+{
+  "inner": "main/app.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(raise v1, 2026-12-29 / r72): createOrFocusMainWindow 复用已有主窗时 show() 后补 focus()"
+}

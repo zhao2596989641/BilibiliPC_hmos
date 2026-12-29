@@ -307,6 +307,9 @@ export class AppWindowAdapter extends BaseAdapter {
         curStatus = undefined;
       }
       LogUtil.info(TAG, `showWindow: not hidden by Electron (status=${curStatus}), skip showAbility, id=${id}`);
+      // fix(raise v1, 2026-12-29 / r72): Electron show()/focus() 对已可见但在后台的窗口不会置前；
+      // 多窗口下这里通过同应用内焦点转移（shiftAppWindowFocus）把目标窗置前。
+      this.raiseWindowToFront(id);
       return;
     }
     const context = proxy.getWindowContext() as common.UIAbilityContext;
@@ -343,12 +346,84 @@ export class AppWindowAdapter extends BaseAdapter {
         `[ohoswindow] activateWindow get window status failed, id is ${id}: ${JSON.stringify(eStatus)}`);
     }
     this.showWindow(id);
+    // fix(raise v1, 2026-12-29 / r72): focus()→activateWindow；最小化/隐藏恢复后再补一次焦点转移置前。
+    setTimeout(() => {
+      this.raiseWindowToFront(id);
+    }, 120);
+  }
+
+  // fix(raise v1, 2026-12-29 / r72): 把同应用内已在后台（可见但失焦）的目标窗口通过 shiftAppWindowFocus 置前。
+  // 记录当前获焦窗口的系统 id（AppStorage bpcFocusedWindowId，由 WebAbility windowStageEvent/windowEvent 维护）；
+  // 源窗口不是焦点时会失败，200ms 后用最新焦点 id 重试一次。
+  private raiseWindowToFront(id: number): void {
+    try {
+      const target = this.getWindow(id);
+      if (!target) {
+        return;
+      }
+      const targetProps = target.getWindowProperties();
+      const targetId: number = targetProps.id;
+      if (targetId <= 0) {
+        return;
+      }
+      let status: window.WindowStatusType | undefined = undefined;
+      try {
+        status = target.getWindowStatus();
+      } catch (eSt) {
+        status = undefined;
+      }
+      if (status === window.WindowStatusType.MINIMIZE) {
+        return;
+      }
+      let focusedId: number = 0;
+      try {
+        const v: number | undefined = AppStorage.get<number>('bpcFocusedWindowId');
+        focusedId = v === undefined ? 0 : v;
+      } catch (eF) {
+      }
+      if (focusedId <= 0 || focusedId === targetId) {
+        return;
+      }
+      window.shiftAppWindowFocus(focusedId, targetId).then(() => {
+        try {
+          AppStorage.setOrCreate('bpcFocusedWindowId', targetId);
+        } catch (eSet) {
+        }
+        LogUtil.warn(TAG, '[raise] shift focus ok ' + focusedId + ' -> ' + targetId + ' id=' + id);
+      }).catch((err: BusinessError) => {
+        LogUtil.warn(TAG, '[raise] shift focus failed ' + focusedId + ' -> ' + targetId + ': ' + JSON.stringify(err));
+        try {
+          setTimeout(() => {
+            try {
+              let curFocused: number = 0;
+              const v2: number | undefined = AppStorage.get<number>('bpcFocusedWindowId');
+              curFocused = v2 === undefined ? 0 : v2;
+              if (curFocused > 0 && curFocused !== targetId) {
+                window.shiftAppWindowFocus(curFocused, targetId).then(() => {
+                  try {
+                    AppStorage.setOrCreate('bpcFocusedWindowId', targetId);
+                  } catch (eSet2) {
+                  }
+                  LogUtil.warn(TAG, '[raise] shift focus retry ok ' + curFocused + ' -> ' + targetId);
+                }).catch((err2: BusinessError) => {
+                  LogUtil.warn(TAG, '[raise] shift focus retry failed: ' + JSON.stringify(err2));
+                });
+              }
+            } catch (eRetry) {
+            }
+          }, 200);
+        } catch (eRs) {
+        }
+      });
+    } catch (eRaise) {
+      LogUtil.warn(TAG, '[raise] exception: ' + JSON.stringify(eRaise));
+    }
   }
 
   // fix(pad-top v2, 2026-12-28 / r63): 平板普通模式顶部避让（原生窗口内容矩形）。
   // full=true（视频全屏）：top=0 铺满整窗；full=false（退出全屏/还原）：top=状态栏高度（82px），内容整体下移。
   // 仅 deviceType=tablet 且 isPadNormalModel()（平板普通模式）时执行；2in1/自由多窗/电脑模式不动。
-  private applyPadTopRect(windowClass: window.Window, id: number, full: boolean): void {
+  private applyPadTopRect(windowClass: window.Window, id: number | string, full: boolean): void {
     try {
       if (deviceInfo.deviceType !== 'tablet' || this.ctxAdapter.isPadNormalModel() !== true) {
         return;
@@ -418,6 +493,12 @@ export class AppWindowAdapter extends BaseAdapter {
     } catch (ePadTopRect) {
       LogUtil.warn(TAG, '[pad-top] appRect failed: ' + JSON.stringify(ePadTopRect));
     }
+  }
+
+  // fix(fs-sync v1, 2026-12-29 / r72): 供 WebAbility 全屏请求文件桥直接按原生状态同步「平板普通模式」的视频全屏
+  // （bpcPadFs + 系统状态栏/导航条 + 顶部矩形）；非平板普通模式内部自动跳过。
+  applyVideoFullscreenState(windowClass: window.Window, xcomponentId: string, full: boolean): void {
+    this.applyPadTopRect(windowClass, xcomponentId, full);
   }
 
   @LogMethod
@@ -641,6 +722,14 @@ export class AppWindowAdapter extends BaseAdapter {
     let before: string = '';
     try { before = String(win.getWindowStatus()); } catch (e0) {}
     LogUtil.info(TAG, 'fs-exit-enter: id=' + id + ' status=' + before);
+    // fix(fs-sync v1, 2026-12-29 / r72): 已经是 FLOATING（已还原）时不再 recover，避免 1300001（already MODE_RECOVER）刷错误。
+    try {
+      if (win.getWindowStatus() === window.WindowStatusType.FLOATING) {
+        LogUtil.warn(TAG, 'fs-exit-skip-recover: id=' + id + ' already FLOATING');
+        return;
+      }
+    } catch (eSkipFs) {
+    }
     try {
       win.recover().then(() => {
         LogUtil.info(TAG, 'Succeeded in setting the system bar to be invisible.');

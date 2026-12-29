@@ -2,5 +2,5 @@
   "inner": "main/app.js",
   "old": "old.txt",
   "new": "new.txt",
-  "desc": "fix(fs-exit v2, 2026-12-26): handleSetFullScreen 留痕 + false 时 700/1500/2600 三级复验；v2 加 __bpcFsGen 代次（每次调用自增 + enter-full-screen 递增）——用户退出后 2.6s 内重新进全屏时旧复验不再把用户踢出；程序化 exit 仍重试 unmaximize/getNormalBounds+setBounds"
+  "desc": "fix(fs-exit v4, 2026-12-25 / r72): 全屏退出三级复验 + 进入/退出都写 .bpc-fs-req（<t> <wid> <fs>）给目标窗口 ArkTS 原生按真实状态 maximize/recover（绕开后台/三键还原后 Electron/CPF fullscreen 状态失步）"
 }

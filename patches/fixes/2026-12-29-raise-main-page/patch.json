@@ -1,0 +1,6 @@
+{
+  "inner": "main/app.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(raise v1, 2026-12-29 / r72): openMainWindowPage（播放页点 UP 主头像等打开主页页面）mainWindow.show() 后补 focus()，主窗置前"
+}

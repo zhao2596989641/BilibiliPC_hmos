@@ -1,0 +1,6 @@
+{
+  "inner": "main/app.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(raise v1, 2026-12-29 / r72): focusMainWindow 主窗 show() 后补 focus()，多窗口下将后台主窗置前"
+}

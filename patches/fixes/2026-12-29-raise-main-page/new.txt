@@ -1,0 +1,1 @@
+this[CB(1418, "3Vj6")]["mainWindow"]["show"](), this[CB(1418, "3Vj6")]["mainWindow"]["focus"]();
