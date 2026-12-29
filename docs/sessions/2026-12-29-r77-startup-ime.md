@@ -63,3 +63,8 @@
 - tag `v1.21.2.3136` → `0ae8cd3`（已 push gitcode）；release `1.21.2.3136（r77）`（`release_status: latest`，`prerelease: false`，body 为 r62–r77 平板适配合集说明）；API `GET /releases/latest?type=latest` 复核 = `v1.21.2.3136`。
 - 上传：GET `upload_url`（access_token）→ OBS 预签名 PUT（带返回 headers，curl `-T`）：signed 309,210,004 B 275s 一次成功（HTTP 200）；unsigned 307,587,536 B 252s 一次成功（HTTP 200）；asset id 分别 `510462` / `510474`。
 - 匿名 Range 校验：`releases/download/v1.21.2.3136/<name>` → 302 → 206，`Content-Range: bytes 0-0/309210004` / `bytes 0-0/307587536`，与本地大小一致。
+
+## 7. 发行版撤回（2026-12-29 23:4x）
+
+- 主人 23:4x 发现热门/动态/收藏卡片长按稍后再看未适配（→ r78），指示「发行版先撤掉吧」。
+- 操作：DELETE 附件 `510462`(signed)/`510474`(unsigned)（均 HTTP 204）→ DELETE tag `v1.21.2.3136`（HTTP 200；GitCode 无 release-only DELETE，405）→ `GET /releases/v1.21.2.3136` 404；`/releases/latest` 回退 `v1.21.2.3121`（PATCH 补回 `release_status: latest`）；本地 tag 已删、远端 tag 已无。当前 latest 仍为 `v1.21.2.3121`。

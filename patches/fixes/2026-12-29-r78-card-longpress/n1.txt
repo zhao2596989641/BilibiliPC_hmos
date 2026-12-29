@@ -1,0 +1,6 @@
+          'html.bpc-touch-input .app_home--video-item.bpc-longpress-hover .bili-watch-later{display:flex!important}' +
+          'html.bpc-touch-input .app_home--video-item.bpc-longpress-hover .bili-video-card__mask{visibility:hidden!important;opacity:0!important}' +
+          // fix(r78, 2026-12-29): 通用视频卡片（热门/综合热门/每周必看/入站必刷/排行榜/动态/收藏等 BiliVideoCard，无 .app_home--video-item 外层）：
+          // 长按同样显示「稍后再看」并隐藏统计遮罩（与首页一致）；仅 CSS 显示，不触发 hover 自动播放。
+          'html.bpc-touch-input .bili-video-card.bpc-longpress-hover .bili-watch-later{display:flex!important}' +
+          'html.bpc-touch-input .bili-video-card.bpc-longpress-hover .bili-video-card__mask{visibility:hidden!important;opacity:0!important}' +

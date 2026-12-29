@@ -1,0 +1,14 @@
+    function cardAt(t) {
+      try {
+        if (!t || !t.closest) { return null; }
+        if (t.closest('.video_card--more, .bili-watch-later, button, [role="button"], input, textarea, select, .more_dropdown')) { return null; }
+        var home = t.closest('.app_home--video-item');
+        if (home) { return home; }
+        // fix(r78, 2026-12-29): 热门（综合热门/每周必看/入站必刷/排行榜）、动态、收藏等页面的卡片是 BiliVideoCard（根 .bili-video-card），
+        // 长按同样加 bpc-longpress-hover 由 CSS 显示「稍后再看」；仅当卡片内确实有 WatchLater 按钮（非广告/无 aid）时才匹配。
+        // 三点菜单不在这里处理：没有 .video_card--more 的卡片不会弹菜单；首页仍走上面的 .app_home--video-item 分支（r68/r69）。
+        var vc = t.closest('.bili-video-card');
+        if (vc && vc.querySelector('.bili-watch-later')) { return vc; }
+        return null;
+      } catch (e) { return null; }
+    }

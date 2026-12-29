@@ -1,0 +1,7 @@
+    function cardAt(t) {
+      try {
+        if (!t || !t.closest) { return null; }
+        if (t.closest('.video_card--more, .bili-watch-later, button, [role="button"], input, textarea, select, .more_dropdown')) { return null; }
+        return t.closest('.app_home--video-item');
+      } catch (e) { return null; }
+    }

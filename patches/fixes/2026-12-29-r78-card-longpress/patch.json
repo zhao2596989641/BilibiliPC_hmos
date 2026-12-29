@@ -1,0 +1,18 @@
+{
+  "inner": "main/assets/bili-preload.js",
+  "desc": "fix(r78, 2026-12-29): 热门（综合热门/每周必看/入站必刷/排行榜）、动态、收藏等页面 BiliVideoCard 卡片长按 420ms 显示「稍后再看」（CSS 通用 .bili-video-card.bpc-longpress-hover 规则 + cardAt 回退匹配 .bili-video-card 且须含 .bili-watch-later；无三点按钮的卡片不弹三点菜单）",
+  "ops": [
+    {
+      "old": "o1.txt",
+      "new": "n1.txt"
+    },
+    {
+      "old": "o2.txt",
+      "new": "n2.txt"
+    },
+    {
+      "old": "o3.txt",
+      "new": "n3.txt"
+    }
+  ]
+}

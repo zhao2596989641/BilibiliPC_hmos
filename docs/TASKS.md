@@ -4,12 +4,19 @@
 > 每条尽量带验收判据；完成后在 LOGBOOK 记一笔。
 > **收尾说明（2026-12-26 21:34）**：主人决定「先改到这里」。当前构建 **r38**（见 STATUS）。本文件 r30–r38 段中旧的「待验收/待：」行多为历史过程记录：r34–r36 相关主人已反馈暂未见问题（未逐项复验）；r37/r38 待安装验收；其余可选项已暂缓（见文末「十一、后续（暂缓）」）。
 
+## r78（热门/动态/收藏等卡片长按稍后再看，已出包待验）
+
+- [x] **热门/动态/收藏等页面卡片长按显示「稍后再看」**：根因 `cardAt` 只认首页 `.app_home--video-item`，CSS 也只对首页外层生效；热门（综合热门/每周必看/入站必刷/排行榜）、动态、收藏等页面的卡片是 `BiliVideoCard`（根 `.bili-video-card`）且外层类不同 → 长按无反应。修：补丁 `patches/fixes/2026-12-29-r78-card-longpress`（`main/assets/bili-preload.js`，3 处）：① CSS 加 `html.bpc-touch-input .bili-video-card.bpc-longpress-hover .bili-watch-later{display:flex!important}` + `.bili-video-card__mask{visibility:hidden!important;opacity:0!important}`；② `cardAt` 在首页分支后回退 `closest('.bili-video-card')` 且须 `querySelector('.bili-watch-later')`；③ 长按日志带 `cls`。**不新增**任何三点菜单逻辑（无 `.video_card--more` 的卡片不弹菜单；首页仍走 r68/r69 菜单分支）；1 个补丁，总 84 补丁。
+- [x] **r78 构建（2026-12-29 23:4x）**：`1.21.2.3137` / `102103137` release（BUILD SUCCESSFUL in 1 min 9 s 88 ms）；asar 84 补丁 `f14ee0cf…` / 79,350,072 B（verify_asar PASS；preload 262,421 B / delta 227,067）；signed HAP 309,208,668 B（`afce96fa…`）/unsigned 307,588,873 B（`47b31a68…`）；已复制 Download；未上传发行版。
+- [ ] **待主人平板验证 r78**：主页热门 → 综合热门/每周必看/入站必刷/排行榜 卡片长按显示「稍后再看」按钮并能点；动态页视频卡片长按同样；我的 → 收藏视频卡片长按同样；无三点按钮的卡片长按不出现三点菜单；首页卡片长按行为不变；点卡片外/再长按其他卡片可收起
+- [ ] 待主人放行：上传 GitCode 发行版 `v1.21.2.3137`（latest；当前最新 `v1.21.2.3121`；`v1.21.2.3136` 已撤回）
+
 ## r77（冷启动隐藏 input 唤醒输入法，已验通过）
 
 - [x] **冷启动隐藏 input 唤醒输入法**：根因 `render/assets/index.458ec876.js` 主界面入口 `mc()`（`app/mainProcessReady` 后执行、冷启动一次）创建离屏隐藏 `input`（`left:-1000px`）并 `focus()`、200ms 后 `blur()`；平板等带虚拟键盘设备冷启动时输入法弹出约 0.5s 后消失。修：补丁 `patches/fixes/2026-12-29-r77-startup-ime` 在 focus 前给该隐藏 input 加 `readOnly=!0` + `setAttribute("inputmode","none")`，保留原 focus/blur 时序；1 个补丁，总 83 补丁。
 - [x] **r77 构建（2026-12-29 23:1x）**：`1.21.2.3136` / `102103136` release（BUILD SUCCESSFUL in 1 min 12 s 288 ms）；asar 83 补丁 `5c7be749…` / 79,348,735 B（verify_asar PASS；index.458ec876.js 534,114 B / delta +408）；signed HAP 309,210,004 B（`c38d962a…`）/unsigned 307,587,536 B（`3c71000d…`）；已复制 Download；未上传发行版。
 - [x] **主人平板验证 r77（2026-12-29 23:2x 反馈「OK，没啥问题了；平板端算是基本适配完毕了」）**：冷启动不再唤醒/闪现输入法；输入法输入、键盘快捷键、鼠标/触控正常
-- [x] **GitCode 发行版 `v1.21.2.3136`（latest）已上传（2026-12-29 23:29–23:39）：tag `v1.21.2.3136` → `0ae8cd3`；release `1.21.2.3136（r77）`、`release_status: latest`（`/releases/latest?type=latest` 复核 = `v1.21.2.3136`）；附件 signed 309,210,004 B（asset `510462`）/ unsigned 307,587,536 B（asset `510474`），匿名 Range 302→206 校验一致**；主人 2026-12-29 23:2x 放行「可以上传发行版了」
+- [x] **GitCode 发行版 `v1.21.2.3136` 已上传后按主人指示撤回（2026-12-29 23:4x）**：删除 signed/unsigned 附件（asset `510462`/`510474`）+ 删除 tag `v1.21.2.3136`（API DELETE tags 200）→ release 查询 404；`/releases/latest` 回退 `v1.21.2.3121`（PATCH 补回 `release_status: latest`）；本地 tag 已删。撤回原因：主人发现热门/动态/收藏卡片长按稍后再看缺失（→ r78），先撤回待修后再发
 
 ## r76（播放页顶栏扩展按钮配色/字体/间距，已验通过）
 

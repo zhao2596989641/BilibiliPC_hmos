@@ -1,0 +1,1 @@
+      tlog('card longpress open cls=' + String(card.className || '').replace(/\s+/g, '.').slice(0, 96));
