@@ -4,6 +4,13 @@
 > 每条尽量带验收判据；完成后在 LOGBOOK 记一笔。
 > **收尾说明（2026-12-26 21:34）**：主人决定「先改到这里」。当前构建 **r38**（见 STATUS）。本文件 r30–r38 段中旧的「待验收/待：」行多为历史过程记录：r34–r36 相关主人已反馈暂未见问题（未逐项复验）；r37/r38 待安装验收；其余可选项已暂缓（见文末「十一、后续（暂缓）」）。
 
+## r75（触控右侧栏小把手跟随控制栏，已出包待验）
+
+- [x] **触控模式 `.btn-toggle-panel` 跟随播放器控制栏显隐**：根因 `player.38376ca7.js` 的 v-show 条件只认 `isMouseActive`（mousemove/1s）或按钮 hover；触控 tap 走 `bpc-ctl toggle` 改 `ctrlStore` → `.bpx-player-container[data-ctrl-hidden]`，不驱动把手。修：`patches/fixes/2026-12-29-r75-player-handle`（preload r69 注入 CSS 增加两条规则；`:not(.screen_mini):not(.play_local):not(.player-float)` 作用域；`html.bpc-touch-input` 下控制栏可见→把手 `display:flex!important;visibility:visible!important`，否则 `display:none!important`）。鼠标模式原逻辑不变。
+- [x] **r75 构建（2026-12-29 22:06）**：`1.21.2.3134` / `102103134` release（BUILD SUCCESSFUL in 42 s 701 ms）；asar 82 补丁 `41c6ed02…` / 79,348,552 B（verify_asar PASS）；signed HAP 309,210,514 B（`f80dad45…`）/unsigned 307,587,027 B（`ae9639dd…`）；已复制 Download；**未上传发行版**；session `docs/sessions/2026-12-29-r75-touch-player-handle.md`
+- [ ] **待主人平板验证 r75**：播放页（右侧有侧栏）触控点视频显隐控制栏时，`>` 小把手与控制栏一起出现/消失；全屏/暂停/切集同样；鼠标模式不变；小把手点击展开/收起侧栏正常
+- [ ] 待主人放行：上传 GitCode 发行版 `v1.21.2.3134`（latest；当前最新仍是 v1.21.2.3121）
+
 ## r74（r73 审计项修复批，已出包待验）
 
 - [x] **ArkTS 壳层**：B1 `unMaximize` 平板普通模式早退；B2 `setFullscreen` 已 FULL_SCREEN 跳过 maximize；B4 `fsReqStartAt` 提前到 onWindowStageCreate；B6 置前内容就绪门控 + `pendingRaiseIds`；A4 `bpcFocusedWindowId` 播种/清理 + `restore().then` 置前链；A5 定时器统一登记/清理；B5 `bpcPadFs` 改本窗口 LocalStorage + 切模式复位；B3 2in1 PadModeFile 首写；A10/D1 `AppBridgeFile`；D2 `PadRectUtil`；D3 nudge 复用；C1 删页面 `getStatusBarHeight`。

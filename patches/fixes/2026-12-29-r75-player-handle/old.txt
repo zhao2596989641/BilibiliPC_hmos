@@ -1,0 +1,3 @@
+        st.textContent =
+          'html.bpc-touch-input .app_home--video-item.bpc-longpress-hover .bili-watch-later{display:flex!important}' +
+          'html.bpc-touch-input .app_home--video-item.bpc-longpress-hover .bili-video-card__mask{visibility:hidden!important;opacity:0!important}';

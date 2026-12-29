@@ -1,0 +1,6 @@
+{
+  "inner": "main/assets/bili-preload.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(r75, 2026-12-29): 触控模式右侧栏小把手 .btn-toggle-panel 与播放器控制栏同步显隐（.bpx-player-container[data-ctrl-hidden=false] 时显示；不再依赖鼠标 hover/isMouseActive）"
+}

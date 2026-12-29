@@ -1,0 +1,7 @@
+        st.textContent =
+          'html.bpc-touch-input .app_home--video-item.bpc-longpress-hover .bili-watch-later{display:flex!important}' +
+          'html.bpc-touch-input .app_home--video-item.bpc-longpress-hover .bili-video-card__mask{visibility:hidden!important;opacity:0!important}' +
+          // fix(r75, 2026-12-29): 右侧栏小把手（.btn-toggle-panel）原由鼠标 hover/isMouseActive 控制显隐，触控点击只改 ctrl 状态不会显示它；
+          // 触控模式改为与播放器控制栏同一状态（.bpx-player-container[data-ctrl-hidden]）：点一下显示、再点收起，二者一起出现/消失。
+          'html.bpc-touch-input .app_player:not(.screen_mini):not(.play_local):not(.player-float) .app_player--right .btn-toggle-panel{display:none!important}' +
+          'html.bpc-touch-input .app_player:not(.screen_mini):not(.play_local):not(.player-float):has(.bpx-player-container[data-ctrl-hidden="false"]) .app_player--right .btn-toggle-panel{display:flex!important;visibility:visible!important}';
