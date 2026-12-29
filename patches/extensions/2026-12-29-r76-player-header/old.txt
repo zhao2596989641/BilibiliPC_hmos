@@ -1,0 +1,1 @@
+@media(max-width:1040px){.extension .text{display:none}}

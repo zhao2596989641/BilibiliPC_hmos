@@ -5,7 +5,7 @@
 
 ⚠️ **非官方项目**，与哔哩哔哩官方无关。客户端本体版权归上海宽娱数码科技有限公司所有；许可与第三方声明见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
 
-> 📌 **当前阶段（2026-12-29，r75 · 触控右侧栏小把手跟随控制栏显隐 · 1.21.2.3134，待验）**：**版本 1.21.2.3134 / versionCode 102103134**（r74 已基本通过）。r75：触控模式下右侧栏 `>` 小把手（`.btn-toggle-panel`）原本只跟鼠标 `isMouseActive`/hover 显隐，触控 tap 不驱动；现用 CSS 绑到播放器控制栏 `data-ctrl-hidden`（`html.bpc-touch-input` 下控制栏可见即显示、隐藏即消失；鼠标模式不变）；asar **82 补丁** `41c6ed02…` / 79,348,552 B（verify_asar PASS）；signed HAP **309,210,514 B**（`f80dad45…`）、unsigned **307,587,027 B**（`ae9639dd…`）；在 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3134-{signed,unsigned}.hap`；**未上传发行版（待主人验证后放行）**；见 [docs/sessions/2026-12-29-r75-touch-player-handle.md](docs/sessions/2026-12-29-r75-touch-player-handle.md)。
+> 📌 **当前阶段（2026-12-29，r76 · 播放页顶栏扩展按钮配色/字体/间距 · 1.21.2.3135，待验）**：**版本 1.21.2.3135 / versionCode 102103135**（r75 待验）。r76：播放页顶栏「扩展功能/弹幕时间轴」图标由硬编码白色改 `currentColor`（跟随播放页 `bili_light/bili_dark` 的 `--text1`，不跟系统/主页）；`.text` 显式继承字体/颜色、图标右距 4px 对齐原生「回到主界面」；`.extension{margin-left:10px}` 让前进/后退箭头左右间距一致（左/中不动）；扩展补丁 `bilibili.css`（extension_patches 2 条）；asar **82 补丁** `41c6ed02…` / 79,348,552 B（verify_asar PASS）；signed HAP **309,210,187 B**（`0b1753aa…`）、unsigned **307,587,353 B**（`e5a57424…`）；在 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3135-{signed,unsigned}.hap`；**未上传发行版（待主人验证后放行）**；见 [docs/sessions/2026-12-29-r76-player-header-buttons.md](docs/sessions/2026-12-29-r76-player-header-buttons.md)。
 > 旧项目保留在同级 [`../bilibili-electron-HarmonyOS`](../bilibili-electron-HarmonyOS)（已独立为旧仓库根），只作参考与回退，不再在新项目里继续缝补。
 
 ---

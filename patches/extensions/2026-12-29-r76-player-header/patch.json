@@ -1,0 +1,6 @@
+{
+  "file": "web_engine/src/main/resources/resfile/resources/extensions/bilibili/bilibili.css",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(r76, 2026-12-29): 播放页顶栏扩展按钮（扩展功能/弹幕时间轴）——图标 fill 改 currentColor 跟随播放页主题（html.bili_light/bili_dark 的 --text1，不跟系统/主页）；.text 显式继承字体/颜色；图标右距统一 4px；.extension 左距 10px 与回到主界面→前进/后退按钮的 10px 间距对齐"
+}

@@ -26,7 +26,9 @@
 3. 涉及方案/边界的改动先看 [DECISIONS.md](DECISIONS.md) 与 [ARCHITECTURE.md](ARCHITECTURE.md)；
 4. 动手前后更新 STATUS / TASKS / LOGBOOK，并在 `sessions/` 留一轮记录。
 
-## 当前状态（2026-12-29，r75 最新构建 1.21.2.3134 待验；r74 已基本通过）
+## 当前状态（2026-12-29，r76 最新构建 1.21.2.3135 待验；r75 待验）
+
+当前构建 **r76**：1.21.2.3135 / 102103135（release，**待主人平板验**）；播放页顶栏「扩展功能/弹幕时间轴」图标改 `currentColor` 跟随播放页主题、`.text` 显式继承字体/颜色、图标右距 4px、`.extension` 左距 10px 与箭头组左间距对齐；扩展补丁 `bilibili.css`（extension_patches 2 条）；asar 82 补丁 `41c6ed02…` / 79,348,552 B（verify_asar PASS，未变）；signed HAP 309,210,187 B（`0b1753aa…`）、unsigned 307,587,353 B（`e5a57424…`）；已复制 Download；发行版未上传；见 [sessions/2026-12-29-r76-player-header-buttons.md](sessions/2026-12-29-r76-player-header-buttons.md)；当前真相以 [STATUS.md](STATUS.md) 为准。
 
 当前构建 **r75**：1.21.2.3134 / 102103134（release，**待主人平板验**）；触控模式右侧栏小把手 `.btn-toggle-panel` 改为与控制栏 `data-ctrl-hidden` 同步显隐（`html.bpc-touch-input` 下控制栏可见即显示，鼠标模式不变）；1 个 preload 新补丁（总 82 补丁），asar `41c6ed02…` / 79,348,552 B（verify_asar PASS）；signed HAP 309,210,514 B（`f80dad45…`）、unsigned 307,587,027 B（`ae9639dd…`）；已复制 Download；发行版未上传（最新已上传 `v1.21.2.3121` latest）；见 [sessions/2026-12-29-r75-touch-player-handle.md](sessions/2026-12-29-r75-touch-player-handle.md)；当前真相以 [STATUS.md](STATUS.md) 为准。
 

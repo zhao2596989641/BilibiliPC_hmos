@@ -1,0 +1,1 @@
+@media(max-width:1040px){.extension .text{display:none}}.extension{display:inline-flex;align-items:center;margin-left:10px}.extension .app_player--header-home>svg{margin-right:4px!important}.extension .app_player--header-home>svg path{fill:currentColor!important}.extension .app_player--header-home .text{color:inherit!important;font:inherit!important;line-height:inherit!important}
