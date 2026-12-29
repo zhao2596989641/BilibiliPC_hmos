@@ -26,9 +26,9 @@
 3. 涉及方案/边界的改动先看 [DECISIONS.md](DECISIONS.md) 与 [ARCHITECTURE.md](ARCHITECTURE.md)；
 4. 动手前后更新 STATUS / TASKS / LOGBOOK，并在 `sessions/` 留一轮记录。
 
-## 当前状态（2026-12-29，r77 最新构建 1.21.2.3136 待验；r76/r75 已验通过）
+## 当前状态（2026-12-29，r77 最新构建 1.21.2.3136 已验通过；r76/r75 已验通过）
 
-当前构建 **r77**：1.21.2.3136 / 102103136（release，**待主人平板验**）；冷启动隐藏 input 唤醒输入法修正——`render/assets/index.458ec876.js` 主界面入口 `mc()` 的离屏隐藏 input 启动 `focus()`/200ms `blur()` 会触发虚拟键盘；补丁 `patches/fixes/2026-12-29-r77-startup-ime` 保留 focus/blur 时序，加 `readOnly=!0` + `inputmode="none"` 抑制；asar 83 补丁 `5c7be749…` / 79,348,735 B（verify_asar PASS；index.458ec876.js 534,114 B / delta +408）；扩展补丁 2 条不变；signed HAP 309,210,004 B（`c38d962a…`）、unsigned 307,587,536 B（`3c71000d…`）；已复制 Download；发行版未上传；见 [sessions/2026-12-29-r77-startup-ime.md](sessions/2026-12-29-r77-startup-ime.md)；当前真相以 [STATUS.md](STATUS.md) 为准。
+当前构建 **r77**：1.21.2.3136 / 102103136（release，**主人 2026-12-29 23:2x 反馈「OK，没啥问题了」核验通过**）；冷启动隐藏 input 唤醒输入法修正——`render/assets/index.458ec876.js` 主界面入口 `mc()` 的离屏隐藏 input 启动 `focus()`/200ms `blur()` 会触发虚拟键盘；补丁 `patches/fixes/2026-12-29-r77-startup-ime` 保留 focus/blur 时序，加 `readOnly=!0` + `inputmode="none"` 抑制；asar 83 补丁 `5c7be749…` / 79,348,735 B（verify_asar PASS；index.458ec876.js 534,114 B / delta +408）；扩展补丁 2 条不变；signed HAP 309,210,004 B（`c38d962a…`）、unsigned 307,587,536 B（`3c71000d…`）；已复制 Download；发行版未上传；见 [sessions/2026-12-29-r77-startup-ime.md](sessions/2026-12-29-r77-startup-ime.md)；当前真相以 [STATUS.md](STATUS.md) 为准。
 
 当前构建 **r76**：1.21.2.3135 / 102103135（release，**主人 2026-12-29 22:5x 反馈「可以了」核验通过**）；播放页顶栏「扩展功能/弹幕时间轴」图标改 `currentColor` 跟随播放页主题、`.text` 显式继承字体/颜色、图标右距 4px、`.extension` 左距 10px 与箭头组左间距对齐；扩展补丁 `bilibili.css`（extension_patches 2 条）；asar 82 补丁 `41c6ed02…` / 79,348,552 B（verify_asar PASS，未变）；signed HAP 309,210,187 B（`0b1753aa…`）、unsigned 307,587,353 B（`e5a57424…`）；已复制 Download；发行版未上传；见 [sessions/2026-12-29-r76-player-header-buttons.md](sessions/2026-12-29-r76-player-header-buttons.md)；当前真相以 [STATUS.md](STATUS.md) 为准。
 
