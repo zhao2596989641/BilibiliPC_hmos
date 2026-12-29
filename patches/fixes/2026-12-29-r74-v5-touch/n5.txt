@@ -1,0 +1,12 @@
+    function attachLiveFrame() {
+      try {
+        // fix(r74 / B8): 优先 /blanc/ 播放器 iframe；未出现 video/播放器节点时不打已附加标记，下轮继续找（避免锁死错误 iframe）。
+        var f = document.querySelector('iframe[src*="/blanc/"]') || document.querySelector('.pc-live-main iframe') || document.querySelector('iframe');
+        if (!f) { return; }
+        var doc = null, win = null;
+        try { doc = f.contentDocument; win = f.contentWindow; } catch (e0) {}
+        if (!doc || !win || !doc.documentElement) { return; }
+        if (!doc.querySelector('video') && !doc.querySelector('#live-player, .live-player-mounter, .live-player-ctnr')) { return; }
+        attachLiveDoc(doc, win);
+      } catch (e1) {}
+    }

@@ -1,0 +1,16 @@
+              if (Array.isArray(arr)) {
+                for (var i = 0; i < arr.length; i++) {
+                  var item = arr[i];
+                  if (!item || typeof item.id !== 'number' || item.id <= lastExecId) { continue; }
+                  lastExecId = item.id;
+                  var __bpcNavCmd = (typeof item.cmd === 'string') ? item.cmd : '';
+                  // fix(r74 / A1): nav: 是页面跳转命令，不能按 target（lastActiveIid=播放窗）过滤；
+                  // 主窗（index.html）收到就执行；其它窗口只推进自己的 lastExecId（各自 ack 独立）。
+                  var __bpcIsMainNav = __bpcNavCmd.indexOf('nav:') === 0 &&
+                    String(location.pathname || '').indexOf('index.html') >= 0;
+                  if (__bpcIsMainNav || !target || target === IID) {
+                    executed = true;
+                    execCommand(item);
+                  }
+                }
+              }

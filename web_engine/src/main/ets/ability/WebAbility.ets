@@ -37,6 +37,7 @@ import { SystemThemeFile } from '../utils/SystemThemeFile';
 import { BackRequestFile } from '../utils/BackRequestFile';
 import { AutoStartFile } from '../utils/AutoStartFile';
 import { PadModeFile } from '../utils/PadModeFile';
+import { computePadContentRect } from '../utils/PadRectUtil';
 
 const TAG: string = 'WebAbility';
 
@@ -88,6 +89,12 @@ export class WebAbility extends WebBaseAbility {
   private fsReqLastT: number = 0;
   private fsReqStartAt: number = 0;
   private fsReqGen: number = 0;
+  // fix(r74, 2026-12-29): 生命周期/内容就绪/按窗口状态/可清定时器
+  private destroyed: boolean = false;
+  private contentLoaded: boolean = false;
+  private pageStorage: LocalStorage | undefined = undefined;
+  private padFsFull: boolean = false;
+  private timeoutIds: Array<number> = [];
   // perf(o2, 2026-12-25): setDecorButtonStyle 失败记忆（同一 sig 最多试 3 次，之后放弃直到 sig 变化）。
   private decorFailSig: string = '';
   private decorFailCount: number = 0;
@@ -210,6 +217,10 @@ export class WebAbility extends WebBaseAbility {
   onWindowStageCreate(windowStage: window.WindowStage) {
     LogUtil.info(TAG, '[ohoswindow] in WebAbility onWindowStageCreate.');
     super.onWindowStageCreate(windowStage);
+    this.destroyed = false;
+    this.contentLoaded = false;
+    // fix(r74 / B4): fs 请求过滤起点提前到 Ability 窗口创建开始（不放在 loadContent 回调里）。
+    this.fsReqStartAt = Date.now();
     // feat(harmony-window-mode v1, 2026-12-29 / r70): 启动即把平台模式（普通=1 / 自由多窗·电脑=0）落盘给 app.js，
     // 由主进程按「鸿蒙设置」计算有效 windowMode；判断源与 pad-top/三键/搜索框一致（isPadNormalModel → bpcPadNormal）。
     try {
@@ -219,9 +230,11 @@ export class WebAbility extends WebBaseAbility {
           this.contextAdapter?.updateWindowPcmodeSwitchStatus(this.context);
         } catch (ePcmodeUpd) {
         }
-        const padModeInit: number = this.contextAdapter?.isPadNormalModel() === true ? 1 : 0;
-        PadModeFile.write(this.context, padModeInit);
       }
+      // fix(r74, 2026-12-29 / B3): 不再按 tablet 门控——2in1 / 其他形态也首写 0（自由多窗/电脑模式），
+      // 避免 2in1 冷启动缺 .bpc-pad-mode 时 app.js harmony-window-mode 读不到平台模式。
+      const padModeInit: number = this.contextAdapter?.isPadNormalModel() === true ? 1 : 0;
+      PadModeFile.write(this.context, padModeInit);
     } catch (ePadModeInit) {
     }
     // feat(theme-system): onCreate 时若系统 colorMode 尚未下发，这里在加载页面前再同步一次。
@@ -300,6 +313,16 @@ export class WebAbility extends WebBaseAbility {
               user_data: JSON.stringify({ restoreWindowOnly: true })
             });
           }
+        } else if (event === window.WindowStageEventType.INACTIVE) {
+          // fix(r74 / A4): 本窗口失焦且当前记录还是它就清 0，避免关闭/隐藏后 bpcFocusedWindowId 残留。
+          try {
+            const ownSid: number = windowStage.getMainWindowSync().getWindowProperties().id;
+            const curFocus: number | undefined = AppStorage.get<number>('bpcFocusedWindowId');
+            if (curFocus !== undefined && curFocus > 0 && curFocus === ownSid) {
+              AppStorage.setOrCreate('bpcFocusedWindowId', 0);
+            }
+          } catch (eInactiveSid) {
+          }
         }
       });
     } catch (exception) {
@@ -313,6 +336,17 @@ export class WebAbility extends WebBaseAbility {
       if (err.code) {
         LogUtil.error(TAG, 'Failed to obtain the main window: ' + JSON.stringify(err));
         return;
+      }
+
+      // fix(r74 / A4): 首窗/冷启动时播种 bpcFocusedWindowId（不依赖 ACTIVE 监听是否错过）。
+      try {
+        if (data.isFocused()) {
+          const seedSid: number = data.getWindowProperties().id;
+          if (seedSid > 0) {
+            AppStorage.setOrCreate('bpcFocusedWindowId', seedSid);
+          }
+        }
+      } catch (eSeedFocus) {
       }
 
       // feat(theme-system): 深色开屏——Index/NodeHandle 首帧前把原生窗口底色设成与 startWindow 一致，
@@ -643,30 +677,31 @@ export class WebAbility extends WebBaseAbility {
       }
     };
     let storage: LocalStorage = new LocalStorage(para);
+    this.pageStorage = storage;
+    this.padFsFull = false;
+    // fix(r74 / B5): bpcPadFs 改为本窗口 LocalStorage（页面用 @LocalStorageProp('bpcPadFs')），
+    // 多窗口/跨模式互不污染；AppWindowAdapter 通过 WebProxy.setPadFsState 更新本窗口值。
+    try {
+      storage.setOrCreate('bpcPadFs', 0);
+    } catch (eFsInit) {
+    }
     if (padTopInitPx > 0) {
       try {
         storage.setOrCreate('statusBarHeight', padTopInitPx);
       } catch (eSbInit) {
       }
     }
-    // fix(pad-top v3, 2026-12-28 / r64): 视频全屏标志（仅平板普通模式消费）：初始 0，
-    // AppWindowAdapter.setFullscreen → 1（top=0 铺满）、unMaximize → 0（top=82 恢复避让）。
-    // r65：改成全局 key（页面 @StorageProp 需要静态 key 才能响应；当前平板普通模式=单窗口 browser1）。
-    try {
-      AppStorage.setOrCreate('bpcPadFs', 0);
-    } catch (eFsInit) {
-    }
     // fix(pad-top v2, 2026-12-28 / r63): 页面加载后再补两次顶部避让矩形（保证 OnWindowInitSize 之后原生窗口也收到调整；
     // 首次 800ms、二次 2000ms，均为幂等设置）。仅平板普通模式生效（applyPadWindowRect 内判定）。
     try {
-      setTimeout(() => {
+      this.scheduleTimeout(() => {
         try {
           const padWinA = windowStage.getMainWindowSync();
           this.applyPadWindowRect(padWinA);
         } catch (ePadTA) {
         }
       }, 800);
-      setTimeout(() => {
+      this.scheduleTimeout(() => {
         try {
           const padWinB = windowStage.getMainWindowSync();
           this.applyPadWindowRect(padWinB);
@@ -679,6 +714,17 @@ export class WebAbility extends WebBaseAbility {
       if (err.code) {
         LogUtil.error(TAG, 'Failed to load the content: ' + JSON.stringify(err));
         return;
+      }
+      // fix(r74 / B6): 内容就绪后通知 AppWindowAdapter 补做挂起的置前（避免提前 shiftAppWindowFocus）。
+      this.contentLoaded = true;
+      try {
+        if (this.xcomponentId.startsWith(ConfigData.WINDOW_PREFIX)) {
+          const readyWid: number = Number(this.xcomponentId.substring(ConfigData.WINDOW_PREFIX.length));
+          if (readyWid > 0) {
+            Inject.getOrCreate(AppWindowAdapter).notifyContentReady(readyWid);
+          }
+        }
+      } catch (eContentReady) {
       }
 
       let window: window.Window = windowStage.getMainWindowSync();
@@ -844,6 +890,19 @@ export class WebAbility extends WebBaseAbility {
 
   onWindowStageDestroy() {
     LogUtil.info(TAG, '[ohoswindow] in WebAbility onWindowStageDestroy.');
+    // fix(r74 / A5): 窗口销毁后旧定时器/重试链一律不再执行；fsReqGen 自增让在途 fs 重试链丢弃。
+    this.destroyed = true;
+    this.contentLoaded = false;
+    this.fsReqGen++;
+    this.clearAllTimeouts();
+    try {
+      const curFocused: number | undefined = AppStorage.get<number>('bpcFocusedWindowId');
+      if (curFocused !== undefined && curFocused > 0 && curFocused === this.windowSystemId) {
+        AppStorage.setOrCreate('bpcFocusedWindowId', 0);
+      }
+    } catch (eFocusClr) {
+    }
+    this.pageStorage = undefined;
     if (this.fsReqTimer >= 0) {
       clearInterval(this.fsReqTimer);
       this.fsReqTimer = -1;
@@ -1015,7 +1074,7 @@ export class WebAbility extends WebBaseAbility {
         termWin.getWindowStatus() === window.WindowStatusType.MINIMIZE &&
         (termWid === 1 || Inject.getOrCreate(MediaSessionAdapter).isKnownPlayerWindow(termWid))) {
         LogUtil.info(TAG, `min-close: minimized window id=${termWid} requested close -> schedule hideIfMinimized`);
-        setTimeout(() => {
+        this.scheduleTimeout(() => {
           try {
             Inject.getOrCreate(AppWindowAdapter).hideIfMinimized(termWid);
           } catch (eMinClose) {
@@ -1039,14 +1098,7 @@ export class WebAbility extends WebBaseAbility {
       if (deviceInfo.deviceType !== 'tablet' || this.contextAdapter?.isPadNormalModel() !== true) {
         return 0;
       }
-      let fs: number = 0;
-      try {
-        const fsVal: number | undefined = AppStorage.get<number>('bpcPadFs');
-        fs = fsVal === undefined ? 0 : fsVal;
-      } catch (eFsRead) {
-        fs = 0;
-      }
-      if (fs === 1) {
+      if (this.padFsFull) {
         return 0;
       }
       let inset: number = 0;
@@ -1085,18 +1137,7 @@ export class WebAbility extends WebBaseAbility {
       }
       const topPx: number = this.padTopInset(windowClass);
       const prop = windowClass.getWindowProperties();
-      const dTop: number = prop.drawableRect.top;
-      const dHeight: number = prop.drawableRect.height;
-      const dLeft: number = prop.drawableRect.left;
-      const dWidth: number = prop.drawableRect.width;
-      // 与 onPadWindowStageCreate 的原生公式保持一致（先归零 drawableRect.top，再加状态栏高度）。
-      const fullHeight: number = dHeight + dTop;
-      const windowBound: window.Rect = {
-        left: prop.windowRect.left + dLeft,
-        top: prop.windowRect.top + dTop + topPx - dTop,
-        width: dWidth + deltaW,
-        height: fullHeight - topPx + deltaH,
-      };
+      const windowBound: window.Rect = computePadContentRect(prop, topPx, deltaW, deltaH);
       this.nativeContext.OnWindowRectChange(this.xcomponentId, windowBound, 0);
       LogUtil.info(TAG, '[pad-top] applyRect top=' + windowBound.top + ' h=' + windowBound.height +
         ' w=' + windowBound.width + ' inset=' + topPx +
@@ -1104,6 +1145,51 @@ export class WebAbility extends WebBaseAbility {
     } catch (ePadRect) {
       LogUtil.warn(TAG, '[pad-top] applyRect failed: ' + JSON.stringify(ePadRect));
     }
+  }
+
+  // fix(r74 / A5): 统一登记可取消定时器；窗口销毁后不再回调已关闭窗口。
+  private scheduleTimeout(cb: () => void, delayMs: number): number {
+    let id: number = 0;
+    id = setTimeout(() => {
+      const idx: number = this.timeoutIds.indexOf(id);
+      if (idx >= 0) {
+        this.timeoutIds.splice(idx, 1);
+      }
+      if (this.destroyed) {
+        return;
+      }
+      try {
+        cb();
+      } catch (eTimerCb) {
+        LogUtil.warn(TAG, '[timer] callback failed: ' + JSON.stringify(eTimerCb));
+      }
+    }, delayMs);
+    this.timeoutIds.push(id);
+    return id;
+  }
+
+  private clearAllTimeouts(): void {
+    for (let i = 0; i < this.timeoutIds.length; i++) {
+      try {
+        clearTimeout(this.timeoutIds[i]);
+      } catch (eTimerClr) {
+      }
+    }
+    this.timeoutIds = [];
+  }
+
+  // fix(r74 / B5): AppWindowAdapter（经 WebProxy）按窗口更新视频全屏标志，写本窗口 LocalStorage。
+  public setPadFsState(full: boolean): void {
+    this.padFsFull = full;
+    try {
+      this.pageStorage?.setOrCreate('bpcPadFs', full ? 1 : 0);
+    } catch (ePadFsState) {
+    }
+  }
+
+  // fix(r74 / B6): AppWindowAdapter 用来判断目标窗口内容是否已加载完成后再置前。
+  public isContentReady(): boolean {
+    return this.contentLoaded;
   }
 
   // fix(pad-r71 v1, 2026-12-29): 用 1px 矩形抖动触发 Chromium OnBoundsChanged，按当前 display scale 重算 viewport。
@@ -1114,13 +1200,13 @@ export class WebAbility extends WebBaseAbility {
       return;
     }
     try {
-      setTimeout(() => {
+      this.scheduleTimeout(() => {
         try {
           this.applyPadWindowRect(win, -1, 0);
         } catch (eNudge1) {
         }
       }, baseDelay);
-      setTimeout(() => {
+      this.scheduleTimeout(() => {
         try {
           this.applyPadWindowRect(win, 0, 0);
         } catch (eNudge2) {
@@ -1135,12 +1221,12 @@ export class WebAbility extends WebBaseAbility {
   // fix(fs-sync v1, 2026-12-29 / r72): 全屏请求文件桥（app.js handleSetFullScreen → .bpc-fs-req：`<t> <wid> <fs>`）。
   // 背景/三键还原后 Electron/CPF 的 fullscreen 状态会失步（r72 日志 15:02 fs-exit retry 3 次全无效）；
   // 这里按本窗口真实原生状态直接 maximize(ENTER_IMMERSIVE)/recover()，不再完全依赖 Electron setFullScreen。
-  // 仅处理 t 不早于本窗口启动前 2s 且 t > 上次处理值的请求（避免上次会话残留文件误触发）。
+  // fix(r74 / B4): fsReqStartAt 在 onWindowStageCreate 开始就写入，只丢弃早于本 Ability 创建时间的旧请求；
+  // 不再用 loadContent 回调时间减 2s 过滤（慢加载窗口的首个请求会被误丢）。
   private startFsReqBridge(win: window.Window): void {
     if (this.fsReqTimer >= 0) {
       return;
     }
-    this.fsReqStartAt = Date.now();
     this.fsReqTimer = setInterval(() => {
       this.pollFsReq(win);
     }, 100);
@@ -1149,10 +1235,11 @@ export class WebAbility extends WebBaseAbility {
 
   private pollFsReq(win: window.Window): void {
     try {
-      if (this.windowSystemId <= 0) {
+      if (this.destroyed || this.windowSystemId <= 0) {
         return;
       }
-      const path: string = '/data/storage/el2/base/cache/.bpc-fs-req';
+      // fix(r74 / A11): 按窗口分文件（app.js 写 .bpc-fs-req-<wid>），多窗口互不覆盖。
+      const path: string = '/data/storage/el2/base/cache/.bpc-fs-req-' + this.windowSystemId;
       let text: string = '';
       try {
         text = fs.readTextSync(path).trim();
@@ -1172,7 +1259,7 @@ export class WebAbility extends WebBaseAbility {
       if (!(reqT > 0) || !(wid > 0)) {
         return;
       }
-      if (reqT < this.fsReqStartAt - 2000) {
+      if (reqT < this.fsReqStartAt) {
         return;
       }
       if (wid !== this.windowSystemId) {
@@ -1192,8 +1279,8 @@ export class WebAbility extends WebBaseAbility {
 
   private applyFsReqNative(win: window.Window, want: boolean, attempt: number, gen: number): void {
     try {
-      if (gen !== this.fsReqGen) {
-        return; // 已收到更新的全屏请求（快速切换），丢弃旧重试链
+      if (this.destroyed || gen !== this.fsReqGen) {
+        return; // 窗口已销毁 / 已收到更新的全屏请求（快速切换），丢弃旧重试链
       }
       let isPad: boolean = false;
       try {
@@ -1212,14 +1299,14 @@ export class WebAbility extends WebBaseAbility {
           LogUtil.warn(TAG, '[fs-bridge] maximize attempt=' + attempt + ' status=' + status + ' win=' + this.xcomponentId);
           win.maximize(window.MaximizePresentation.ENTER_IMMERSIVE).then(() => {
             if (attempt < 3) {
-              setTimeout(() => {
+              this.scheduleTimeout(() => {
                 this.applyFsReqNative(win, want, attempt + 1, gen);
               }, 400);
             }
           }).catch((err: BusinessError) => {
             LogUtil.warn(TAG, '[fs-bridge] maximize failed attempt=' + attempt + ': ' + JSON.stringify(err));
             if (attempt < 3) {
-              setTimeout(() => {
+              this.scheduleTimeout(() => {
                 this.applyFsReqNative(win, want, attempt + 1, gen);
               }, 400);
             }
@@ -1235,14 +1322,14 @@ export class WebAbility extends WebBaseAbility {
           LogUtil.warn(TAG, '[fs-bridge] recover attempt=' + attempt + ' win=' + this.xcomponentId);
           win.recover().then(() => {
             if (attempt < 3) {
-              setTimeout(() => {
+              this.scheduleTimeout(() => {
                 this.applyFsReqNative(win, want, attempt + 1, gen);
               }, 350);
             }
           }).catch((err: BusinessError) => {
             LogUtil.warn(TAG, '[fs-bridge] recover failed attempt=' + attempt + ': ' + JSON.stringify(err));
             if (attempt < 3) {
-              setTimeout(() => {
+              this.scheduleTimeout(() => {
                 this.applyFsReqNative(win, want, attempt + 1, gen);
               }, 350);
             }
@@ -1269,6 +1356,10 @@ export class WebAbility extends WebBaseAbility {
         PadModeFile.write(this.context, padNormal);
       } catch (ePadModeSync) {
       }
+      // fix(r74 / B5): 离开普通模式或模式切换时复位本窗口视频全屏标志，避免残留 1 让顶部避让丢失。
+      if (padNormal !== 1 || (prev !== undefined && prev !== padNormal)) {
+        this.setPadFsState(false);
+      }
       LogUtil.info(TAG, '[pad-top] padNormal sync=' + padNormal + ' prev=' + String(prev) +
         ' refresh=' + (refreshScale ? 1 : 0) + ' win=' + this.xcomponentId);
       if (win === undefined) {
@@ -1288,24 +1379,10 @@ export class WebAbility extends WebBaseAbility {
         return;
       }
       // 密度切换后 Chromium OhosScreen::OnDisplayEvent 只更新 display scale，不重算已有窗口的 viewport；
-      // 用 1px 尺寸变化触发 OnBoundsChanged，再恢复原尺寸（两次，覆盖系统 density 回调先后不定）。
+      // fix(r74 / D3): 350/520/900/1070 等价于 scheduleViewportNudge(350) + scheduleViewportNudge(900)，复用并纳入 A5 清理。
       try {
-        setTimeout(() => {
-          try { this.applyPadWindowRect(win, -1, 0); } catch (eN1) {
-          }
-        }, 350);
-        setTimeout(() => {
-          try { this.applyPadWindowRect(win, 0, 0); } catch (eN2) {
-          }
-        }, 520);
-        setTimeout(() => {
-          try { this.applyPadWindowRect(win, -1, 0); } catch (eN3) {
-          }
-        }, 900);
-        setTimeout(() => {
-          try { this.applyPadWindowRect(win, 0, 0); } catch (eN4) {
-          }
-        }, 1070);
+        this.scheduleViewportNudge(win, 350);
+        this.scheduleViewportNudge(win, 900);
       } catch (eNudge) {
       }
     } catch (eSync) {
@@ -1358,16 +1435,9 @@ export class WebAbility extends WebBaseAbility {
         this.nativeContext.OnAvoidAreaChangeCallback(statusBarHeight);
       }
 
-      let prop = windowClass.getWindowProperties();
-      prop.drawableRect.height = prop.drawableRect.height + prop.drawableRect.top;
-      prop.drawableRect.top = 0;
-
-      let windowBound: window.Rect = {
-        left: prop.windowRect.left + prop.drawableRect.left,
-        top: prop.windowRect.top + prop.drawableRect.top + statusBarHeight,
-        width: prop.drawableRect.width,
-        height: prop.drawableRect.height - statusBarHeight,
-      };
+      // fix(r74 / D2): 与 applyPadWindowRect / applyPadTopRect 共用同一矩形公式。
+      const prop = windowClass.getWindowProperties();
+      const windowBound: window.Rect = computePadContentRect(prop, statusBarHeight, 0, 0);
       this.nativeContext.OnWindowRectChange(this.xcomponentId, windowBound, 0);
     });
   }

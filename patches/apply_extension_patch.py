@@ -34,8 +34,21 @@ def main():
     if c != 1:
         print('ERROR: anchor count=%d (need 1) in %s' % (c, target))
         return 1
-    open(target, 'w', encoding='utf-8').write(txt.replace(old, new, 1))
-    print('applied %s -> %s' % (pdir, target))
+    out = txt.replace(old, new, 1)
+    # fix(r74 / T5): 临时文件 + 读回校验 + os.replace 原子替换，避免中途失败把 8.5MB page.js 截断。
+    tmp = target + '.tmp-' + str(os.getpid())
+    try:
+        with open(tmp, 'w', encoding='utf-8') as f:
+            f.write(out)
+        back = open(tmp, encoding='utf-8').read()
+        if back != out:
+            print('ERROR: verify failed after temp write -> ' + target)
+            return 1
+        os.replace(tmp, target)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+    print('applied %s -> %s (%d B)' % (pdir, target, len(out.encode('utf-8'))))
     return 0
 
 

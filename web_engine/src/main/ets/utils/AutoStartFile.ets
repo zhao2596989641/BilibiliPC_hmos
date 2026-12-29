@@ -11,9 +11,9 @@
 import { autoStartupManager } from '@kit.AbilityKit';
 import { deviceInfo } from '@kit.BasicServicesKit';
 import { BusinessError } from '@kit.BasicServicesKit';
-import fs from '@ohos.file.fs';
 import common from '@ohos.app.ability.common';
 import LogUtil from './LogUtil';
+import { AppBridgeFile } from './AppBridgeFile';
 
 const TAG: string = 'AutoStartFile';
 const FILE_NAME: string = '.bpc-autostart.json';
@@ -57,41 +57,10 @@ export class AutoStartFile {
     if (content === AutoStartFile.lastWritten) {
       return;
     }
-    const paths: string[] = [];
-    const pushPath = (p: string): void => {
-      if (p.length > 0 && paths.indexOf(p) < 0) {
-        paths.push(p);
-      }
-    };
-    try {
-      pushPath(ctx.cacheDir + '/' + FILE_NAME);
-    } catch (e0) {
-    }
-    try {
-      pushPath(ctx.filesDir + '/' + FILE_NAME);
-    } catch (e1) {
-    }
-    try {
-      const appCtx = ctx.getApplicationContext();
-      if (appCtx) {
-        pushPath(appCtx.cacheDir + '/' + FILE_NAME);
-        pushPath(appCtx.filesDir + '/' + FILE_NAME);
-      }
-    } catch (e2) {
-    }
-    let ok: number = 0;
-    for (let i = 0; i < paths.length; i++) {
-      try {
-        const file = fs.openSync(paths[i], fs.OpenMode.CREATE | fs.OpenMode.TRUNC | fs.OpenMode.WRITE_ONLY);
-        fs.writeSync(file.fd, content);
-        fs.closeSync(file);
-        ok++;
-      } catch (e3) {
-      }
-    }
-    if (ok > 0) {
+    const res = AppBridgeFile.write(ctx, FILE_NAME, content);
+    if (res.ok > 0) {
       AutoStartFile.lastWritten = content;
-      LogUtil.info(TAG, 'auto startup state written: ' + enabled + ' (' + ok + ' paths)');
+      LogUtil.info(TAG, 'auto startup state written: ' + enabled + ' (' + res.ok + ' paths)');
     } else {
       LogUtil.warn(TAG, 'auto startup state write failed: ' + enabled);
     }

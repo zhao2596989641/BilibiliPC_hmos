@@ -82,6 +82,6 @@ python3 patches/apply_patch.py patches/features/2026-12-23-theme
   - `node patches/features/2026-12-23-theme/test-theme-shell.js`：壳层文件优先于 matchMedia（system=dark 时
     `app/getTheme`/`config/getTheme` 返回 dark）；文件切 light 后重新上色并发送 `bpc/systemThemeChanged`。
   两个测试都把 HOME 重定向到 `/tmp` 下独立目录，不碰真实配置。
-- 备份：每次 apply_patch 生成 `<asar>.bak-*` 在 resfile 同目录，**必须立即移到 /tmp/bpc-backups/**。
+- 备份：`apply_patch.py` 默认把 `<asar>.bak-*` 写到 `/tmp/bpc-backups/`（`BPC_BACKUP_DIR` 可改），不再落在 resfile；临时文件默认项目根 `.bpc-tmp/`（与 asar 同文件系统，`BPC_TMP_DIR` 可改）。
 
 > 第九轮（2026-12-24 19:0x）：新增 `hide-web-splash` CSS 注入——preload 最早期把上游 `render/index.html` 的 `#bili-splash`（400px SVG 粉色大 logo）display:none，元素仍在 DOM（MutationObserver 移除信号不受影响）；解决启动末尾闪网页大 logo。

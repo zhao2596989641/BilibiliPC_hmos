@@ -5,7 +5,7 @@
 
 ⚠️ **非官方项目**，与哔哩哔哩官方无关。客户端本体版权归上海宽娱数码科技有限公司所有；许可与第三方声明见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
 
-> 📌 **当前阶段（2026-12-29，r72 · 全屏/窗口状态同步 + 跨窗口置前 · 1.21.2.3132，已验通过）**：**版本 1.21.2.3132 / versionCode 102103132**，**主人 2026-12-29 20:33 反馈核验通过**。r72：全屏/窗口状态同步（`.bpc-fs-req` 原生全屏文件桥 + 平板普通模式/自由多窗校准）+ 跨窗口打开自动置前（`shiftAppWindowFocus` + 7 个 focus 补丁）；asar **75 补丁** `a45c8dc9…` / 79,341,922 B（verify_asar PASS）；signed HAP **309,201,635 B**（`8c0c421b…`）、unsigned **307,579,521 B**（`3187ee94…`）；在 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3132-{signed,unsigned}.hap`；**发行版未上传（待主人放行）**；见 [docs/sessions/2026-12-29-r72-fullscreen-sync-window-raise.md](docs/sessions/2026-12-29-r72-fullscreen-sync-window-raise.md)。r73 审计报告已由主对话复核：见 [docs/reports/2026-12-29-r73-code-audit-review.md](docs/reports/2026-12-29-r73-code-audit-review.md)。
+> 📌 **当前阶段（2026-12-29，r74 · r73 审计项修复批 · 1.21.2.3133，待验）**：**版本 1.21.2.3133 / versionCode 102103133**（r72 已验通过）。r74：A/B/C/D/T 审计修复——ArkTS 全屏/焦点/定时器/文件桥/按窗口 bpcPadFs 修复 + AppBridgeFile/PadRectUtil 复用；asar 8 新补丁（nav 主窗、多窗口 PiP recover、harmony-window-mode 状态机、fs-req 按窗口分文件、触控 A6–A9/B8/C2/C4/C9/D4）；工具链 T1–T5（apply_patch ops+replay_all、verify_asar 扩展/哈希/delta、manifest 修正）；C3 误报未动；D4 大重构/D6 保留另开轮；asar **81 补丁** `4cf99f3b…` / 79,347,799 B（verify_asar PASS）；signed HAP **309,211,266 B**（`fc11f589…`）、unsigned **307,586,274 B**（`53f7fe11…`）；在 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3133-{signed,unsigned}.hap`；**未上传发行版（待主人验证后放行）**；见 [docs/sessions/2026-12-29-r74-audit-fixes.md](docs/sessions/2026-12-29-r74-audit-fixes.md)。
 > 旧项目保留在同级 [`../bilibili-electron-HarmonyOS`](../bilibili-electron-HarmonyOS)（已独立为旧仓库根），只作参考与回退，不再在新项目里继续缝补。
 
 ---

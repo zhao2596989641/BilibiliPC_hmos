@@ -3,10 +3,10 @@
 // ContextAdapter.isPadNormalModel() 算出）：1=平板普通模式，0=自由多窗/电脑模式。
 // app.js 每 120ms 读取应用级 cache 的 .bpc-pad-mode，按「鸿蒙设置」（普通模式/自由多窗·电脑模式各自
 // 单窗口/多窗口/跟随软件设置）计算有效 windowMode，平台切换后立即生效。
-// 与 BackRequestFile 一致：ability 级 + application 级 cache/files 4 路径都写（去重）。
-import fs from '@ohos.file.fs';
+// fix(r74, 2026-12-29): 写盘逻辑改走 AppBridgeFile（统一 4 路径去重 + try/finally 关 fd）。
 import common from '@ohos.app.ability.common';
 import LogUtil from './LogUtil';
+import { AppBridgeFile } from './AppBridgeFile';
 
 const TAG: string = 'PadMode';
 const FILE_NAME: string = '.bpc-pad-mode';
@@ -18,39 +18,8 @@ export class PadModeFile {
       return false;
     }
     const value: string = padNormal === 1 ? '1' : '0';
-    const paths: string[] = [];
-    const pushPath = (p: string): void => {
-      if (p.length > 0 && paths.indexOf(p) < 0) {
-        paths.push(p);
-      }
-    };
-    try {
-      pushPath(ctx.cacheDir + '/' + FILE_NAME);
-    } catch (e0) {
-    }
-    try {
-      pushPath(ctx.filesDir + '/' + FILE_NAME);
-    } catch (e1) {
-    }
-    try {
-      const appCtx = ctx.getApplicationContext();
-      if (appCtx) {
-        pushPath(appCtx.cacheDir + '/' + FILE_NAME);
-        pushPath(appCtx.filesDir + '/' + FILE_NAME);
-      }
-    } catch (e2) {
-    }
-    let ok: number = 0;
-    for (let i = 0; i < paths.length; i++) {
-      try {
-        const f = fs.openSync(paths[i], fs.OpenMode.CREATE | fs.OpenMode.TRUNC | fs.OpenMode.WRITE_ONLY);
-        fs.writeSync(f.fd, value);
-        fs.closeSync(f);
-        ok++;
-      } catch (eW) {
-      }
-    }
-    LogUtil.info(TAG, 'write ' + FILE_NAME + ': value=' + value + ' ok=' + ok + '/' + paths.length);
-    return ok > 0;
+    const res = AppBridgeFile.write(ctx, FILE_NAME, value);
+    LogUtil.info(TAG, 'write ' + FILE_NAME + ': value=' + value + ' ok=' + res.ok + '/' + res.paths.length);
+    return res.ok > 0;
   }
 }

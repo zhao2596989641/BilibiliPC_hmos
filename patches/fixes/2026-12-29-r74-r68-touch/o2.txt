@@ -1,0 +1,1 @@
+      try { return card ? (card.querySelector('.video_card--more .more_dropdown') || card.querySelector('.more_dropdown')) : null; } catch (e0) { return null; }

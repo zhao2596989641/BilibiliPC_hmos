@@ -1,0 +1,7 @@
+    function fromTouch(e) {
+      try {
+        if (e && e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents) { return true; }
+      } catch (e0) {}
+      return (Date.now() - lastTouchAt) < 800;
+    }
+    function cardOf(t) {

@@ -1,0 +1,50 @@
+{
+  "inner": "main/assets/bili-preload.js",
+  "desc": "fix(r74): v4 触控补丁——A6 contextmenu 加触屏判定/输入框豁免；A9 onDown 清 tapTimer；C4 删 styleInjected/lastCtlAt/g.cancel/mousemove 死代码",
+  "ops": [
+    {
+      "old": "o1.txt",
+      "new": "n1.txt"
+    },
+    {
+      "old": "o2.txt",
+      "new": "n2.txt"
+    },
+    {
+      "old": "o3.txt",
+      "new": "n3.txt"
+    },
+    {
+      "old": "o4.txt",
+      "new": "n4.txt"
+    },
+    {
+      "old": "o5.txt",
+      "new": "n5.txt"
+    },
+    {
+      "old": "o6.txt",
+      "new": "n6.txt"
+    },
+    {
+      "old": "o7.txt",
+      "new": "n7.txt"
+    },
+    {
+      "old": "o8.txt",
+      "new": "n8.txt"
+    },
+    {
+      "old": "o9.txt",
+      "new": "n9.txt"
+    },
+    {
+      "old": "o10.txt",
+      "new": "n10.txt"
+    },
+    {
+      "old": "o11.txt",
+      "new": "n11.txt"
+    }
+  ]
+}

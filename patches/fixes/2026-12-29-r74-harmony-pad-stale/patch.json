@@ -1,0 +1,14 @@
+{
+  "inner": "main/app.js",
+  "desc": "fix(r74 / A3): harmony-window-mode 忽略上一会话残留的 .bpc-pad-mode（mtime < bootAt-3s 返回 null，等 ArkTS onWindowStageCreate 首写）",
+  "ops": [
+    {
+      "old": "o1.txt",
+      "new": "n1.txt"
+    },
+    {
+      "old": "o2.txt",
+      "new": "n2.txt"
+    }
+  ]
+}

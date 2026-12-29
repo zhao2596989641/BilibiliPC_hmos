@@ -1,0 +1,1 @@
+      var __compatEvts = ['mousedown', 'mouseup', 'click', 'dblclick'];

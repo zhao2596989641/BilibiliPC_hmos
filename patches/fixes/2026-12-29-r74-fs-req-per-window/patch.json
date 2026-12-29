@@ -1,0 +1,6 @@
+{
+  "inner": "main/app.js",
+  "desc": "fix(r74 / A11+B4): fs-req 改为按窗口分文件 .bpc-fs-req-<wid>（ArkTS 对应读取），临时文件名用单调时间戳避免同进程多窗口撞名",
+  "old": "old.txt",
+  "new": "new.txt"
+}

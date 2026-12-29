@@ -1,0 +1,1 @@
+        if (!g || e.pointerId !== g.id) { return; }

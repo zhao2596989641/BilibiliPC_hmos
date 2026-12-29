@@ -1,0 +1,10 @@
+    function fireCardHover(card, enter) {
+      try {
+        if (!card) { return; }
+        var wrap = card.querySelector('.bili-video-card__image--wrap') || card.querySelector('.bili-video-card__image');
+        if (!wrap) { return; }
+        var ev = new MouseEvent(enter ? 'mouseenter' : 'mouseleave', { bubbles: false, cancelable: false, view: window });
+        ev.__bpcAllow = true;
+        wrap.dispatchEvent(ev);
+      } catch (e) {}
+    }

@@ -1,0 +1,4 @@
+    var __wmPadPath = "/data/storage/el2/base/cache/.bpc-pad-mode";
+    // fix(r74 / A3): 记录引擎启动时间，用于忽略上一会话残留的 .bpc-pad-mode（等 ArkTS 首写新值）。
+    var __wmBootAt = Date.now();
+    var __wmKeyPad = "BPC_HARMONY_WM_PAD";

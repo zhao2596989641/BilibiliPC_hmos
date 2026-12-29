@@ -1,0 +1,2 @@
+        styleInjected = true;
+        tlog('style injected host='

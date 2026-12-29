@@ -26,7 +26,9 @@
 3. 涉及方案/边界的改动先看 [DECISIONS.md](DECISIONS.md) 与 [ARCHITECTURE.md](ARCHITECTURE.md)；
 4. 动手前后更新 STATUS / TASKS / LOGBOOK，并在 `sessions/` 留一轮记录。
 
-## 当前状态（2026-12-29，r72 最新构建 1.21.2.3132 已验通过；r73 审计报告已由主对话复核）
+## 当前状态（2026-12-29，r74 最新构建 1.21.2.3133 待验；r72 已验通过）
+
+当前构建 **r74**：1.21.2.3133 / 102103133（release，**待主人平板验**）；r73 审计项修复批（A/B/C/D/T；C3 误报未动）：ArkTS 全屏/焦点/定时器/文件桥/按窗口 bpcPadFs 修复与 AppBridgeFile/PadRectUtil 复用；asar 8 新补丁（nav 主窗、PiP recover 多窗口、harmony-window-mode 状态机、fs-req 按窗口分文件、触控 A6–A9/B8/C2/C4/C9/D4-fromTouch）；工具链 T1–T5（apply_patch ops/marker + replay_all.py、verify_asar 扩展/哈希/delta、manifest 修正、pad-ui-pip v2/v3 移出）；signed HAP 309,211,266 B（`fc11f589…`）、unsigned 307,586,274 B（`53f7fe11…`）；asar `4cf99f3b…` / 79,347,799 B / 81 补丁（verify_asar PASS）；已复制 Download；发行版未上传（最新已上传 `v1.21.2.3121` latest）；见 [sessions/2026-12-29-r74-audit-fixes.md](sessions/2026-12-29-r74-audit-fixes.md)；当前真相以 [STATUS.md](STATUS.md) 为准。
 
 当前构建 **r72**：1.21.2.3132 / 102103132（release）；全屏/窗口状态同步（.bpc-fs-req 原生全屏文件桥，修回桌面/系统三键还原后退出/进入全屏与窗口不同步）+ 跨窗口打开内容自动置前（shiftAppWindowFocus + show 后补 focus）；signed HAP 309,201,635 B（`8c0c421b…`）、unsigned 307,579,521 B（`3187ee94…`）；asar `a45c8dc9…` / 79,341,922 B / 75 补丁 + 扩展 page.js 外部补丁；**主人 2026-12-29 20:33 反馈核验通过**，发行版未上传（最新已上传 `v1.21.2.3121` latest）；当前真相以 [STATUS.md](STATUS.md) 为准。
 

@@ -1,0 +1,1 @@
+        if ((clickSuppressUntil && Date.now() <= clickSuppressUntil) || (!isPlayerPage && inSelectedVideo(t) && !inSelectedControl(t))) {

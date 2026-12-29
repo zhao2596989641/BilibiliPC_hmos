@@ -1,0 +1,5 @@
+      window.addEventListener('contextmenu', function (e) {
+        try {
+          var nowTs = Date.now();
+          var mv = 0;
+          var activeMove = false;

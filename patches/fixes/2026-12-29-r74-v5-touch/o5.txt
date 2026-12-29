@@ -1,0 +1,9 @@
+    function attachLiveFrame() {
+      try {
+        var f = document.querySelector('.pc-live-main iframe') || document.querySelector('iframe[src*="/blanc/"]') || document.querySelector('iframe');
+        if (!f) { return; }
+        var doc = null, win = null;
+        try { doc = f.contentDocument; win = f.contentWindow; } catch (e0) {}
+        if (doc && win && doc.documentElement) { attachLiveDoc(doc, win); }
+      } catch (e1) {}
+    }

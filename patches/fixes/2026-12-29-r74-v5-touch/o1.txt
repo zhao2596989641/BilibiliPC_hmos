@@ -1,0 +1,23 @@
+    function pickSelectedVideo(target) {
+      try {
+        var item = target && target.closest ? target.closest('.app_selected--item') : null;
+        if (item) {
+          var v0 = item.querySelector('.bpx-player-container video, video');
+          if (v0) { return v0; }
+        }
+        var best = null, bestScore = -1;
+        var nodes = document.querySelectorAll('.app_container--selected .bpx-player-container video, .app_container--selected video');
+        var iw = window.innerWidth || 1, ih = window.innerHeight || 1;
+        for (var i = 0; i < nodes.length; i++) {
+          var v = nodes[i];
+          if (!v) { continue; }
+          var r = v.getBoundingClientRect ? v.getBoundingClientRect() : null;
+          if (!r || r.width < 40 || r.height < 40) { continue; }
+          var ix = Math.max(0, Math.min(r.right, iw) - Math.max(r.left, 0));
+          var iy = Math.max(0, Math.min(r.bottom, ih) - Math.max(r.top, 0));
+          var score = ix * iy + (v.paused ? 0 : 1e7);
+          if (score > bestScore) { bestScore = score; best = v; }
+        }
+        return best;
+      } catch (e) { return null; }
+    }

@@ -1,0 +1,4 @@
+    function onDown(e) {
+      try {
+        if (e.pointerType !== 'touch' && e.pointerType !== 'pen') { return; }
+        if (g) {

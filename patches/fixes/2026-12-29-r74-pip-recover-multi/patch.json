@@ -1,0 +1,6 @@
+{
+  "inner": "main/app.js",
+  "desc": "fix(r74 / A2): handleIsWindowVisible 非 embedded 分支也处理 __bpcPipRecover——向独立播放窗补发 window/visibleChange 与 window/playerWindowRecover（自由多窗/电脑模式多窗口 PiP 返回恢复）",
+  "old": "old.txt",
+  "new": "new.txt"
+}

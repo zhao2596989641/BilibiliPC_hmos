@@ -24,6 +24,7 @@ import { NativeThemeAdapter } from './NativeThemeAdapter';
 import { NodeHandleManager } from '../common/NodeHandleManager';
 import { ConfigData, kTitleBarHeightVP } from '../common/Constants';
 import { WindowStyle } from '../common/WindowStyle';
+import { computePadContentRect } from '../utils/PadRectUtil';
 import CheckEmptyUtils from '../utils/CheckEmptyUtils';
 import Inject from '../common/InjectModule';
 // feat(avsession): 窗口关闭/显示通知播控转译层（释放/恢复播控中心内容）
@@ -47,6 +48,8 @@ export class AppWindowAdapter extends BaseAdapter {
   private nodeHandleManager: NodeHandleManager;
   private windowButtonVisibility: Map<number, boolean> = new Map<number, boolean>();
   private hiddenByElectron: Set<number> = new Set<number>();
+  // fix(r74 / B6): 内容未就绪时挂起置前请求，等 WebAbility loadContent 完成后再补。
+  private pendingRaiseIds: Set<number> = new Set<number>();
   private loginWindow: window.Window | null = null;
   private loginWindowOwnerId: number | null = null;
   private loginWindowCleanup: (() => void) | null = null;
@@ -314,11 +317,17 @@ export class AppWindowAdapter extends BaseAdapter {
     }
     const context = proxy.getWindowContext() as common.UIAbilityContext;
     context.showAbility()
-      .then(() => LogUtil.info(TAG, 'showAbility success, id: ' + id))
+      .then(() => {
+        LogUtil.info(TAG, 'showAbility success, id: ' + id);
+        // fix(r74 / A4): showAbility 完成后再置前（不在同步点提前调用）。
+        this.raiseWindowToFront(id);
+      })
       .catch((err: BusinessError) => {
         LogUtil.warn(TAG, 'showAbility failed, falling back to restore, id: ' + id +
           ', cause: ' + JSON.stringify(err));
-        proxy.getWindow()?.restore().catch((showErr: BusinessError) =>
+        proxy.getWindow()?.restore().then(() => {
+          this.raiseWindowToFront(id);
+        }).catch((showErr: BusinessError) =>
           LogUtil.error(TAG, 'restore failed, id: ' + id + ', cause: ' + JSON.stringify(showErr)));
       });
   }
@@ -328,7 +337,7 @@ export class AppWindowAdapter extends BaseAdapter {
     LogUtil.info(TAG, `[ohoswindow] in AppWindowAdapter activateWindow, id is ${id}`);
     // feat(avsession): 最小化窗口要先 restore 才能回到前台——showAbility 只负责把
     // hideAbility 隐藏的窗口重新显示，对最小化状态无效（第二轮卡片唤起播放窗失败的原因之一）。
-    // 先发起 restore（若处于最小化），再走 showWindow（showAbility；失败时 restore 兜底）。
+    // fix(r74 / A4): 去掉固定 120ms 定时器；最小化先等 restore 完成，再 showWindow + 置前。
     try {
       const windowClass = this.getWindow(id);
       if (windowClass !== undefined &&
@@ -336,20 +345,22 @@ export class AppWindowAdapter extends BaseAdapter {
         LogUtil.info(TAG, `[ohoswindow] activateWindow restore minimized window, id is ${id}`);
         windowClass.restore().then(() => {
           LogUtil.info(TAG, `[ohoswindow] activateWindow restore success, id is ${id}`);
+          this.showWindow(id);
+          this.raiseWindowToFront(id);
         }).catch((err: BusinessError) => {
           LogUtil.warn(TAG,
             `[ohoswindow] activateWindow restore failed, id is ${id}: ${JSON.stringify(err)}`);
+          this.showWindow(id);
+          this.raiseWindowToFront(id);
         });
+        return;
       }
     } catch (eStatus) {
       LogUtil.warn(TAG,
         `[ohoswindow] activateWindow get window status failed, id is ${id}: ${JSON.stringify(eStatus)}`);
     }
     this.showWindow(id);
-    // fix(raise v1, 2026-12-29 / r72): focus()→activateWindow；最小化/隐藏恢复后再补一次焦点转移置前。
-    setTimeout(() => {
-      this.raiseWindowToFront(id);
-    }, 120);
+    this.raiseWindowToFront(id);
   }
 
   // fix(raise v1, 2026-12-29 / r72): 把同应用内已在后台（可见但失焦）的目标窗口通过 shiftAppWindowFocus 置前。
@@ -357,7 +368,18 @@ export class AppWindowAdapter extends BaseAdapter {
   // 源窗口不是焦点时会失败，200ms 后用最新焦点 id 重试一次。
   private raiseWindowToFront(id: number): void {
     try {
-      const target = this.getWindow(id);
+      const proxy = this.abilityManager.getProxy(id);
+      if (!proxy) {
+        this.pendingRaiseIds.add(id);
+        return;
+      }
+      // fix(r74 / B6): 目标内容尚未 loadContent 完成时先挂起，等 WebAbility 就绪回调再置前。
+      if (typeof proxy.isContentReady === 'function' && !proxy.isContentReady()) {
+        this.pendingRaiseIds.add(id);
+        return;
+      }
+      this.pendingRaiseIds.delete(id);
+      const target = proxy.getWindow();
       if (!target) {
         return;
       }
@@ -420,6 +442,14 @@ export class AppWindowAdapter extends BaseAdapter {
     }
   }
 
+  // fix(r74 / B6): WebAbility loadContent 完成后回调，补做挂起的置前。
+  public notifyContentReady(id: number): void {
+    if (this.pendingRaiseIds.has(id)) {
+      this.pendingRaiseIds.delete(id);
+      this.raiseWindowToFront(id);
+    }
+  }
+
   // fix(pad-top v2, 2026-12-28 / r63): 平板普通模式顶部避让（原生窗口内容矩形）。
   // full=true（视频全屏）：top=0 铺满整窗；full=false（退出全屏/还原）：top=状态栏高度（82px），内容整体下移。
   // 仅 deviceType=tablet 且 isPadNormalModel()（平板普通模式）时执行；2in1/自由多窗/电脑模式不动。
@@ -436,12 +466,13 @@ export class AppWindowAdapter extends BaseAdapter {
       if (!xcompId) {
         return;
       }
-      // fix(pad-top v3, 2026-12-28 / r64): 视频全屏独立标志——WebAbility.padTopInset() 与页面根容器 padding
-      //（@StorageProp('bpcPadFs')）都读它：1=全屏铺满、0=状态栏高度避让；不再用 window status（本机主窗启动即 FULL_SCREEN）。
-      // r65：全局 key（当前平板普通模式=单窗口 browser1；自由多窗/2in1 不走这里）。
-      try {
-        AppStorage.setOrCreate('bpcPadFs', full ? 1 : 0);
-      } catch (eFsSet) {
+      // fix(r74 / B5): 视频全屏标志改为写本窗口 LocalStorage（经 WebAbility.setPadFsState），不再写全局 AppStorage，
+      // 避免多窗口互相覆盖 / 切模式残留（页面改用 @LocalStorageProp('bpcPadFs')）。
+      if (typeof proxy.setPadFsState === 'function') {
+        try {
+          proxy.setPadFsState(full);
+        } catch (eFsSet) {
+        }
       }
       // fix(pad-ui v1, 2026-12-28 / r66): 视频全屏 → 隐藏系统状态栏 + 底部导航条（沉浸）；退出全屏/还原 → 恢复显示。
       // 本机 maximize(ENTER_IMMERSIVE) 不支持，系统不会自动隐藏系统栏，必须显式切换。
@@ -479,14 +510,7 @@ export class AppWindowAdapter extends BaseAdapter {
         }
       }
       const prop = windowClass.getWindowProperties();
-      const drawTop: number = prop.drawableRect.top;
-      const fullHeight: number = prop.drawableRect.height + drawTop;
-      const windowBound: window.Rect = {
-        left: prop.windowRect.left + prop.drawableRect.left,
-        top: prop.windowRect.top + topPx,
-        width: prop.drawableRect.width,
-        height: fullHeight - topPx,
-      };
+      const windowBound: window.Rect = computePadContentRect(prop, topPx, 0, 0);
       this.nativeContext.OnWindowRectChange(xcompId, windowBound, 0);
       LogUtil.info(TAG, '[pad-top] appRect top=' + topPx + ' h=' + windowBound.height + ' w=' + windowBound.width +
         ' fs=' + (full ? 1 : 0) + ' win=' + xcompId);
@@ -520,6 +544,15 @@ export class AppWindowAdapter extends BaseAdapter {
     // 改为 ENTER_IMMERSIVE：全屏时鼠标悬停热区显示标题栏和 Dock 栏（旧壳 setFullScreen 同款）。
     // 官方 window-faqs：FULL_SCREEN 自由窗口铺满屏幕默认无标题栏/dock，可用 maximize() 与
     // setTitleAndDockHoverShown() 配置 hover 热区是否显示；两者都调时以最后调用为准。
+    // fix(r74 / B1-B2): 已经 FULL_SCREEN 时不再重复 maximize（平板普通模式主窗默认 FULL_SCREEN），
+    // 与 fs 桥的状态守卫一致，避免 1300001 / 双路径并发。
+    try {
+      if (windowClass.getWindowStatus() === window.WindowStatusType.FULL_SCREEN) {
+        LogUtil.info(TAG, 'setFullscreen: already FULL_SCREEN, skip maximize, id=' + id);
+        return;
+      }
+    } catch (eFsSt) {
+    }
     windowClass.maximize(window.MaximizePresentation.ENTER_IMMERSIVE)
       .then(() => {
         LogUtil.info(TAG, 'Succeeded in maximizing the window (immersive, hover shows title/dock).');
@@ -714,6 +747,12 @@ export class AppWindowAdapter extends BaseAdapter {
     }
     // fix(pad-top v2, 2026-12-28 / r63): 退出视频全屏/还原 → 顶部避让矩形恢复为状态栏高度。
     this.applyPadTopRect(windowClass, id, false);
+    // fix(r74 / B1): 平板普通模式主窗本就是 FULL_SCREEN，recover() 会尝试把它恢复成自由悬浮窗；
+    // 与 WebAbility fs 桥 `if (isPad) return;` 同口径：普通模式不 recover。
+    if (this.ctxAdapter.isPadNormalModel()) {
+      LogUtil.info(TAG, 'fs-exit-skip-recover: id=' + id + ' padNormal=1');
+      return;
+    }
     // fix(fs-exit v2, 2026-12-25): 退全屏/还原入口留痕 + 350ms 后仍在 FULL_SCREEN 再 recover 一次
     // 背景（2026-12-25 日志）：全屏退出/关窗时会走这里，但偶发失败（1300001 = already MODE_RECOVER）
     // 或窗口没缩；老壳 11-28/12-05 的 fs-exit 系列就是修这个。

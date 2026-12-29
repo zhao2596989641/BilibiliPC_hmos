@@ -1,0 +1,38 @@
+{
+  "inner": "main/assets/bili-preload.js",
+  "desc": "fix(r74): v5 触控补丁——A7 精选选视频去 paused 加权并优先 shown；A8 dblclick 时间戳比较；A9 selTap 清理/PiP 监听与定时器清理；B8 live iframe 选择；C2 删 fireCardHover；C9 删 p.doc/liveG.x",
+  "ops": [
+    {
+      "old": "o1.txt",
+      "new": "n1.txt"
+    },
+    {
+      "old": "o2.txt",
+      "new": "n2.txt"
+    },
+    {
+      "old": "o3.txt",
+      "new": "n3.txt"
+    },
+    {
+      "old": "o4.txt",
+      "new": "n4.txt"
+    },
+    {
+      "old": "o5.txt",
+      "new": "n5.txt"
+    },
+    {
+      "old": "o6.txt",
+      "new": "n6.txt"
+    },
+    {
+      "old": "o7.txt",
+      "new": "n7.txt"
+    },
+    {
+      "old": "o8.txt",
+      "new": "n8.txt"
+    }
+  ]
+}

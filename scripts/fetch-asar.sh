@@ -47,3 +47,21 @@ fi
 mkdir -p "$RES"
 cp -a "$WORK/app/app.asar" "$WORK/app/app.asar.unpacked" "$WORK/app/extensions" "$WORK/app/app-update.yml" "$WORK/app/transcribe.py" "$RES/"
 echo "installed to $RES"
+
+# fix(r74 / T3): 上游 extensions 覆盖后按 manifest.local_build.extension_patches 自动重放扩展补丁
+if [ -f "$MANIFEST" ]; then
+  python3 - "$MANIFEST" "$ROOT" <<'PY'
+import json, os, subprocess, sys
+manifest, root = sys.argv[1], sys.argv[2]
+m = json.load(open(manifest, encoding='utf-8'))
+for e in (m.get('local_build') or {}).get('extension_patches') or []:
+    d = e.get('dir') if isinstance(e, dict) else str(e).split(' (')[0].strip()
+    if not d:
+        continue
+    print('apply extension patch:', d)
+    rc = subprocess.call([sys.executable, os.path.join(root, 'patches/apply_extension_patch.py'), d], cwd=root)
+    if rc != 0:
+        sys.exit('ERROR: extension patch failed: ' + d)
+PY
+fi
+echo "installed to $RES"

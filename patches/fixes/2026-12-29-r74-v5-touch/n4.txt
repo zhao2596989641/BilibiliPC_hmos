@@ -1,0 +1,36 @@
+    var pipState = null;
+    function onPipEnter(e) {
+      try {
+        if (!isPlayerPage) { return; }
+        var v = (e && e.target && e.target.tagName === 'VIDEO') ? e.target : pickPlayerVideo();
+        if (!v) { tlog('pip enter no video'); return; }
+        // fix(r74 / A9): 重复进入时先清理上一次的 pause 监听和轮询定时器；pause 监听用具名函数并在 leave 时移除。
+        if (pipState) {
+          try { if (pipState.video && pipState.onPause) { pipState.video.removeEventListener('pause', pipState.onPause); } } catch (eOldP) {}
+          try { if (pipState.timer !== null) { clearInterval(pipState.timer); } } catch (eOldT) {}
+          pipState = null;
+        }
+        pipState = { video: v, resume: !v.paused, backgroundSeen: false, lastPauseAt: 0, timer: null, onPause: null };
+        tlog('pip enter resume=' + pipState.resume + ' ' + videoSnap(v));
+        try {
+          pipState.onPause = function () {
+            if (pipState && pipState.video === v) { pipState.lastPauseAt = Date.now(); }
+          };
+          v.addEventListener('pause', pipState.onPause);
+        } catch (eP) {}
+        try {
+          pipState.timer = setInterval(function () {
+            if (!pipState) { return; }
+            if (appVisibleNow() === false) { pipState.backgroundSeen = true; }
+            try { if (document.visibilityState === 'hidden') { pipState.backgroundSeen = true; } } catch (e0) {}
+          }, 250);
+        } catch (eT) {}
+      } catch (e0) {}
+    }
+    function onPipLeave(e) {
+      try {
+        if (!isPlayerPage) { return; }
+        var ps = pipState;
+        pipState = null;
+        if (ps && ps.timer !== null) { clearInterval(ps.timer); }
+        if (ps && ps.video && ps.onPause) { try { ps.video.removeEventListener('pause', ps.onPause); } catch (eOff) {} }

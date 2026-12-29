@@ -1,0 +1,5 @@
+    function onMainDown(e) {
+      try {
+        if (e.pointerType !== 'touch' && e.pointerType !== 'pen') { return; }
+        noteTouch('main-down');
+        if (press) {

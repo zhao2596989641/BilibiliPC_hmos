@@ -1,0 +1,153 @@
+    var __wmBusy = false;
+    var __wmInFlightTarget = null;
+    var __wmLastPad = -1;
+    var __wmLastCur = "";
+    var __wmRetryDelay = 0;
+    var __wmRetryAt = 0;
+    function __wmSwitchMode(target, why, keepSoftware) {
+      return new Promise(function (resolve) {
+        try {
+          if (__wmBusy) { resolve({ "success": false, "reason": "busy" }); return; }
+          var cfg = __wmCfg(), host = __wmHost();
+          if (!cfg || !host || typeof host["switchMode"] !== "function") { resolve({ "success": false, "reason": "not-ready" }); return; }
+          if (cfg["isAppQuited"]) { resolve({ "success": false, "reason": "quitting" }); return; }
+          var mw = cfg["mainWindow"];
+          if (!mw || (mw["isDestroyed"] && mw["isDestroyed"]())) { resolve({ "success": false, "reason": "no-main-window" }); return; }
+          if (target !== "single" && target !== "multi") { resolve({ "success": false, "reason": "invalid" }); return; }
+          __wmBusy = true;
+          __wmInFlightTarget = target;
+          __wmInfo("switchMode " + __wmRuntimeMode() + " -> " + target + " keepSoftware=" + (keepSoftware ? 1 : 0) + " (" + why + ")");
+          var opts = { "from": null };
+          if (keepSoftware) { opts["keepSoftware"] = true; }
+          Promise.resolve(host["switchMode"](target, opts)).then(function (r) {
+            __wmBusy = false;
+            __wmInFlightTarget = null;
+            var ok = !(r && r["success"] === false);
+            var rt = __wmRuntimeMode();
+            if (ok) {
+              if (rt === target) { __wmRetryDelay = 0; __wmRetryAt = 0; }
+              else { __wmRetryDelay = __wmRetryDelay > 0 ? Math.min(__wmRetryDelay * 2, 4000) : 400; __wmRetryAt = Date.now() + __wmRetryDelay; }
+              __wmLastCur = rt;
+            }
+            __wmInfo("switchMode done target=" + target + " result=" + JSON.stringify(r) + " cur=" + rt);
+            __wmBroadcast();
+            resolve(r || { "success": true });
+          }, function (e10) {
+            __wmBusy = false;
+            __wmInFlightTarget = null;
+            __wmInfo("switchMode failed: " + (e10 && e10.message));
+            __wmBroadcast();
+            resolve({ "success": false, "reason": "error" });
+          });
+        } catch (e11) { __wmBusy = false; __wmInFlightTarget = null; resolve({ "success": false, "reason": "error" }); }
+      });
+    }
+    function __wmApply(why, pad) {
+      return new Promise(function (resolve) {
+        try {
+          if (pad === null || pad === undefined) { pad = __wmReadPad(); }
+          if (pad === null) { resolve({ "success": false, "reason": "pad-unknown" }); return; }
+          var eff = __wmEffective(pad);
+          var cur = __wmRuntimeMode();
+          if (__wmBusy) { resolve({ "success": false, "reason": "busy", "effective": eff, "runtimeMode": cur }); return; }
+          if (eff === cur) { __wmLastPad = pad; __wmLastCur = cur; resolve({ "success": true, "reason": "same", "effective": eff }); return; }
+          if (Date.now() < __wmRetryAt) { resolve({ "success": false, "reason": "retry-wait", "effective": eff, "runtimeMode": cur }); return; }
+          __wmSwitchMode(eff, why, true).then(function (r) {
+            if (r && r["success"] === false) {
+              __wmRetryDelay = __wmRetryDelay > 0 ? Math.min(__wmRetryDelay * 2, 4000) : 400;
+              __wmRetryAt = Date.now() + __wmRetryDelay;
+            }
+            resolve(r);
+          });
+        } catch (e12) { resolve({ "success": false, "reason": "error" }); }
+      });
+    }
+    // IPC：鸿蒙设置读写 / 原生设置页联动
+    try {
+      var __wmIpc = __wmElectron ? __wmElectron["ipcMain"] : null;
+      if (__wmIpc && typeof __wmIpc["handle"] === "function" && !global["__bpcHarmonyWmRegistered"]) {
+        global["__bpcHarmonyWmRegistered"] = true;
+        __wmIpc["handle"]("bpc/harmony-window-mode/get", function () { return __wmSnapshot(); });
+        __wmIpc["handle"]("bpc/harmony-window-mode/set", async function (ev, payload) {
+          try {
+            var p = payload || {};
+            var touched = false;
+            if (p["pad"] === "single" || p["pad"] === "multi" || p["pad"] === "follow") { __wmWriteSetting("pad", p["pad"]); touched = true; }
+            if (p["free"] === "single" || p["free"] === "multi" || p["free"] === "follow") { __wmWriteSetting("free", p["free"]); touched = true; }
+            if (p["scope"] === "pad" || p["scope"] === "free") {
+              var sv = __wmNorm(p["value"], null);
+              if (sv) { __wmWriteSetting(p["scope"], sv); touched = true; }
+            }
+            var pad = __wmReadPad();
+            var r = { "success": true, "reason": "same" };
+            if (pad !== null) { r = await __wmApply("harmony-set", pad); }
+            var snap = __wmSnapshot(pad);
+            __wmBroadcast();
+            var __wmOk = !(r && r["success"] === false);
+            __wmInfo("set " + JSON.stringify(p) + " touched=" + (touched ? 1 : 0) + " -> effective=" + snap["effective"] + " runtime=" + snap["runtimeMode"] + " software=" + snap["softwareMode"] + " result=" + JSON.stringify(r));
+            return { "success": __wmOk, "reason": r && r["reason"] ? r["reason"] : undefined, "result": r, "snapshot": snap };
+          } catch (e13) { return { "success": false, "reason": "error" }; }
+        });
+        __wmIpc["handle"]("bpc/harmony-window-mode/local-set", async function (ev, payload) {
+          try {
+            var mode = payload && payload["mode"];
+            if (mode !== "single" && mode !== "multi") { return { "success": false, "reason": "invalid" }; }
+            var pad = __wmReadPad();
+            if (pad === null) { return { "success": false, "reason": "pad-unknown" }; }
+            var scope = pad === 1 ? "pad" : "free";
+            var setting = __wmReadSetting(scope);
+            var r;
+            if (setting === "follow") {
+              // 跟随软件设置：原生设置页改的就是软件设置本身（switchMode 会写 generalConfig.windowMode）。
+              r = await __wmSwitchMode(mode, "native-set-follow", false);
+            } else {
+              // 当前平台为显式覆盖：原生设置页的改动同步到本平台覆盖值，不改软件设置。
+              __wmWriteSetting(scope, mode);
+              r = await __wmApply("native-set-override", pad);
+            }
+            var snap = __wmSnapshot(pad);
+            __wmBroadcast();
+            __wmInfo("local-set mode=" + mode + " scope=" + scope + " setting=" + setting + " result=" + JSON.stringify(r));
+            return { "success": !(r && r["success"] === false), "reason": r && r["reason"] ? r["reason"] : undefined, "snapshot": snap };
+          } catch (e14) { return { "success": false, "reason": "error" }; }
+        });
+      }
+    } catch (eIpc) { __wmInfo("ipc register failed: " + (eIpc && eIpc.message)); }
+    // 平台模式/软件设置变化轮询（120ms；fix r74 / A3：在途目标/代数驱动 + busy/error 有限重试 + 外部变化区分）
+    setInterval(function () {
+      try {
+        var pad = __wmReadPad();
+        if (pad === null) { return; }
+        var cfg = __wmCfg();
+        if (!cfg) { return; }
+        if (__wmBusy) { return; }
+        var cur = __wmRuntimeMode();
+        if (__wmLastCur === "") { __wmLastCur = cur; __wmLastPad = pad; }
+        if (pad !== __wmLastPad) {
+          // 平台模式变化：以新 pad 的 effective 为目标；此刻 runtime 可能是旧值或在途旧目标，不当作外部改动。
+          __wmLastPad = pad;
+          __wmLastCur = cur;
+          __wmRetryDelay = 0;
+          __wmRetryAt = 0;
+          __wmInfo("pad mode=" + pad + " cur=" + cur + " eff=" + __wmEffective(pad));
+          __wmApply("pad-change", pad).then(function () { __wmBroadcast(); });
+          return;
+        }
+        if (cur !== __wmLastCur) {
+          // 外部（旧入口/软件设置/系统）改了 windowMode：显式覆盖的平台同步覆盖值，保持原生设置页一致；
+          // 本引擎自己的 switchMode 成功时会同步 __wmLastCur，不会误入这里。
+          __wmLastCur = cur;
+          var scope = pad === 1 ? "pad" : "free";
+          var eff0 = __wmEffective(pad);
+          if (eff0 !== cur && __wmReadSetting(scope) !== "follow") { __wmWriteSetting(scope, cur); }
+          __wmRetryDelay = 0;
+          __wmRetryAt = 0;
+          __wmBroadcast();
+          return;
+        }
+        var effNow = __wmEffective(pad);
+        if (effNow !== cur && Date.now() >= __wmRetryAt) {
+          __wmApply("reconcile", pad).then(function () { __wmBroadcast(); });
+        }
+      } catch (e15) {}
+    }, 120);

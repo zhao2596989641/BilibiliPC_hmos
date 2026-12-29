@@ -1,0 +1,2 @@
+    var __wmPadPath = "/data/storage/el2/base/cache/.bpc-pad-mode";
+    var __wmKeyPad = "BPC_HARMONY_WM_PAD";

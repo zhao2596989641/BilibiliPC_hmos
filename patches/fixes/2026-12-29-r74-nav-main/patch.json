@@ -1,0 +1,6 @@
+{
+  "inner": "main/assets/bili-preload.js",
+  "desc": "fix(r74 / A1): 快捷栏/托盘 nav: 命令不受 target 过滤——index.html 主窗收到就执行，修复命令恒按 lastActiveIid(播放窗) 过滤而丢失",
+  "old": "old.txt",
+  "new": "new.txt"
+}

@@ -14,21 +14,9 @@ read_asar.py — asar 只读工具（列出 / 抽取单文件），配合 patch_
 import struct
 import json
 import sys
-import os
 import hashlib
 
-
-def parse_asar(path):
-    with open(path, 'rb') as f:
-        raw = f.read()
-    if len(raw) < 16:
-        raise ValueError('文件过小，不是合法 asar')
-    v = struct.unpack('<4I', raw[:16])
-    json_len = v[3]
-    header = json.loads(raw[16:16 + json_len].decode('utf-8'))
-    # 数据区起点：header JSON 之后按 4 字节对齐补 pad（实测规则，勿用 v[1]）
-    data_start = 16 + json_len + ((4 - json_len % 4) % 4)
-    return raw, header, data_start
+from patch_asar import parse_asar
 
 
 def walk(node, prefix, out):

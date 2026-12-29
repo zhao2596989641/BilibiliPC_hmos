@@ -215,7 +215,7 @@ static writeAppFile(ctx, name, content, opts?): boolean {
 ## 5. 额外发现（报告未列，复核时顺带看到）
 
 - **A11 的临时文件 race**：`__fsTmp = __fsReqPath + ".tmp-" + process.pid` 同进程多窗口同名，应带 wid/时间戳；否则并发写可能互相覆盖，比“100ms 单槽覆盖”更早丢请求。
-- **v5 `repaintVideo` 有重复行**：`var vd = v.style.display; var vd = v.style.display;`（touch-mobile-v5.js 约 895-897 行），无功能影响，可顺手删一行。
+- **（更正）原 §5 所记 v5 `repaintVideo` 重复行是误记**：r74 动手前复查最终 preload 仅 1 处 `var vd = v.style.display;`，未做任何改动。
 - **A4 的 `raiseWindowToFront` 初次调用只在 `activateWindow` 的 120ms 定时器里**（`showWindow` 非 hidden 分支也会调一次）；若 `restore()` 超过 120ms，两个入口都可能在 MINIMIZE 状态下 return，需按 §3.5 挂 Promise。
 
 ## 6. 本复核未改动
@@ -225,3 +225,7 @@ static writeAppFile(ctx, name, content, opts?): boolean {
 ## 7. 补充（2026-12-29 20:33）
 
 - 主人反馈 **r72 核验通过**（“r72 没啥问题”）：r72 全屏/窗口状态同步、跨窗口置前等项真机通过。B1 所疑“r72 普通模式 `unMaximize → recover()` 回归”未复现，降级为**防御性一致性加固**（仍建议与 fs 桥同口径加 `isPadNormalModel()` 早退 + `setFullscreen` 状态守卫）；B2/B9 真机项随之无可见问题。B3（2in1 首写）/B4/B5/A1/A2/A3/A4/A5/T1–T5/C/D 仍按正文处理。r72 已验通过，发行版是否上传待主人放行。
+
+## 8. 落地（2026-12-29 21:0x）
+
+- r74（`1.21.2.3133` / `102103133`，asar 81 补丁，已出包待主人验）已按本复核报告修复：A1–A11 中可代码修复项、B1/B2/B3/B4/B5/B6 守卫与配套、C1/C2/C4/C7/C8/C9、D1/D2/D3/D5/D4-fromTouch、T1–T5；C3 保持不动（误报）；D4 大重构/D6 合并/C5/C6/B7 按 §4 保留或另开轮。详见 `docs/sessions/2026-12-29-r74-audit-fixes.md`。

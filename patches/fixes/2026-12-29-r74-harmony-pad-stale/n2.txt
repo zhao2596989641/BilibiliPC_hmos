@@ -1,0 +1,9 @@
+    function __wmReadPad() {
+      try {
+        if (!__bpcFs || !__bpcFs.existsSync(__wmPadPath)) { return null; }
+        // fix(r74 / A3): 冷启动忽略上一会话残留（mtime 早于本次启动 3s 以上）；避免先按旧 pad 方向 switchMode。
+        try {
+          var __st = __bpcFs.statSync(__wmPadPath);
+          if (__st && typeof __st.mtimeMs === "number" && __st.mtimeMs < __wmBootAt - 3000) { return null; }
+        } catch (eSt) {}
+        var t = String(__bpcFs.readFileSync(__wmPadPath, "utf8") || "").trim();

@@ -20,6 +20,10 @@ export interface WebProxy {
   isUIAbility: () => boolean;
   updateAvoidAreaStatus: (isFullScreen: boolean) => void;
   setDeviceModeChangeEvent: (deviceModeChangeEvent: ChangeEventType | undefined) => void;
+  // fix(r74): 窗口内容是否已 loadContent 完成（AppWindowAdapter 置前门控用；FakeWebProxy 可不实现）
+  isContentReady?: () => boolean;
+  // fix(r74): 按窗口设置视频全屏标志（WebAbility 写本窗口 LocalStorage bpcPadFs）
+  setPadFsState?: (full: boolean) => void;
 };
 
 export class FakeWebProxy implements WebProxy {

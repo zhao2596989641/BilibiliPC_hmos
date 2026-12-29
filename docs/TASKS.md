@@ -4,6 +4,15 @@
 > 每条尽量带验收判据；完成后在 LOGBOOK 记一笔。
 > **收尾说明（2026-12-26 21:34）**：主人决定「先改到这里」。当前构建 **r38**（见 STATUS）。本文件 r30–r38 段中旧的「待验收/待：」行多为历史过程记录：r34–r36 相关主人已反馈暂未见问题（未逐项复验）；r37/r38 待安装验收；其余可选项已暂缓（见文末「十一、后续（暂缓）」）。
 
+## r74（r73 审计项修复批，已出包待验）
+
+- [x] **ArkTS 壳层**：B1 `unMaximize` 平板普通模式早退；B2 `setFullscreen` 已 FULL_SCREEN 跳过 maximize；B4 `fsReqStartAt` 提前到 onWindowStageCreate；B6 置前内容就绪门控 + `pendingRaiseIds`；A4 `bpcFocusedWindowId` 播种/清理 + `restore().then` 置前链；A5 定时器统一登记/清理；B5 `bpcPadFs` 改本窗口 LocalStorage + 切模式复位；B3 2in1 PadModeFile 首写；A10/D1 `AppBridgeFile`；D2 `PadRectUtil`；D3 nudge 复用；C1 删页面 `getStatusBarHeight`。
+- [x] **asar/preload 8 补丁**：A1 `nav:` 主窗执行；A2 非 embedded PiP recover；A3 harmony-window-mode 状态机重写 + 冷启动残留 pad 过滤；A11 fs-req 按窗口分文件；A6/A7/A8/A9/B8/C2/C4/C9/D4-fromTouch 触控修复与清理。
+- [x] **工具链/manifest**：T1 apply_patch ops/marker + `replay_all.py`（仅 pristine 重放）；T2 3 个 delta；T3 verify_asar 补 md5/扩展 page.js/文件 delta + fetch-asar 自动重放；T4 移出 pad-ui-pip v2/v3；T5 临时文件/原子写；C7/C8；D5 parse_asar/备份 helper。
+- [x] **r74 构建（2026-12-29 20:58）**：`1.21.2.3133` / `102103133`（release，BUILD SUCCESSFUL in 59 s 613 ms）；asar 81 补丁 `4cf99f3b…` / 79,347,799 B（verify_asar PASS）；signed HAP 309,211,266 B（`fc11f589…`）/unsigned 307,586,274 B（`53f7fe11…`）；已复制 Download；**未上传发行版**；session `docs/sessions/2026-12-29-r74-audit-fixes.md`
+- [ ] **待主人平板验证 r74**：见 session §3 清单（快捷栏/托盘 nav、多窗口 PiP 返回、跨窗口置前、平板普通/自由多窗全屏进出、鸿蒙设置快速切换与 2in1 冷启动、顶部避让/文件桥、触控精选/长按输入框/鼠标右键/直播 iframe 等）；日志关键字 `[harmony-wm]`、`[fs-bridge]`、`[raise]`、`[pad-top]`、`[bpc] pip recover event -> window`
+- [ ] 待主人放行：上传 GitCode 发行版 `v1.21.2.3133`（latest；当前最新仍是 v1.21.2.3121）
+
 ## r72（全屏/窗口状态同步 + 跨窗口打开置前，已验通过）
 
 - [x] **全屏后回桌面再返回，退出全屏不同步 / 系统三键还原后进全屏不同步（r72）**：15:04 日志证据——15:02:05–07 等三轮 `fs-exit retry 1/3..3/3`（Electron `win.setFullScreen(false)` 后 `isFullScreen()` 仍 true）；15:03:26/42 `ExecuteRecover: Recover fail, already MODE_RECOVER`（1300001）——Electron/CPF 全屏状态与原生窗口失步。修复：preload fullscreenchange 进出都 invoke `window/setFullScreen(cur)`；app.js `handleSetFullScreen` 写 `.bpc-fs-req`（`<t> <wid> <fs>`，`win.getWindowId()`）；WebAbility 100ms 轮询按 wid 匹配后原生校准：平板普通模式 `applyVideoFullscreenState`（bpcPadFs/系统栏/顶部矩形），自由多窗/电脑模式 `want=true`→`maximize(ENTER_IMMERSIVE)`、`want=false`→`recover()`（最多 3 次复核）；`unMaximize` 已 FLOATING 时跳过 recover（不再 1300001）。

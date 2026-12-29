@@ -1,0 +1,43 @@
+    function pickSelectedVideo(target) {
+      try {
+        // fix(r74 / A7): 与 selected-pip r71 逻辑对齐——优先 .app_selected--shown 激活项，按项在视口可见面积选，
+        // 不再按 paused 加权（暂停当前视频时相邻预加载项可能仍在播放，会被错选）。
+        var root = document.querySelector('.app_container--selected') || document;
+        var shown = root.querySelector('.app_selected--item .app_selected--player.app_selected--shown video') ||
+          root.querySelector('.app_selected--item.app_selected--shown video');
+        if (shown) {
+          var rs = shown.getBoundingClientRect ? shown.getBoundingClientRect() : null;
+          if (!rs || (rs.width >= 40 && rs.height >= 40)) { return shown; }
+        }
+        var item = target && target.closest ? target.closest('.app_selected--item') : null;
+        if (item) {
+          var v0 = item.querySelector('.bpx-player-container video, video');
+          if (v0) { return v0; }
+        }
+        var items = root.querySelectorAll('.app_selected--item');
+        var vw = window.innerWidth || 1, vh = window.innerHeight || 1;
+        var best = null, bestArea = -1;
+        for (var i = 0; i < items.length; i++) {
+          var it = items[i];
+          var v = it.querySelector('video');
+          if (!v) { continue; }
+          var r = it.getBoundingClientRect ? it.getBoundingClientRect() : null;
+          if (!r || r.width < 40 || r.height < 40) { continue; }
+          if (r.bottom <= 0 || r.top >= vh || r.right <= 0 || r.left >= vw) { continue; }
+          var ix = Math.max(0, Math.min(r.right, vw) - Math.max(r.left, 0));
+          var iy = Math.max(0, Math.min(r.bottom, vh) - Math.max(r.top, 0));
+          var area = ix * iy;
+          if (area > bestArea) { bestArea = area; best = v; }
+        }
+        if (best) { return best; }
+        var nodes = root.querySelectorAll('video');
+        var best2 = null, bestA = -1;
+        for (var j = 0; j < nodes.length; j++) {
+          var r2 = nodes[j].getBoundingClientRect ? nodes[j].getBoundingClientRect() : null;
+          if (!r2 || r2.width < 40 || r2.height < 40) { continue; }
+          var a = r2.width * r2.height;
+          if (a > bestA) { bestA = a; best2 = nodes[j]; }
+        }
+        return best2;
+      } catch (e) { return null; }
+    }

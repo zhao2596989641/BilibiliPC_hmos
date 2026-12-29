@@ -1,0 +1,18 @@
+              if (!target || target === IID) {
+                if (Array.isArray(arr)) {
+                  for (var i = 0; i < arr.length; i++) {
+                    var item = arr[i];
+                    if (item && typeof item.id === 'number' && item.id > lastExecId) {
+                      lastExecId = item.id;
+                      executed = true;
+                      execCommand(item);
+                    }
+                  }
+                }
+              } else if (Array.isArray(arr)) {
+                // 目标不是本窗口：只推进已见 id（否则 ack 停滞会让长轮询退化成忙轮询）。
+                for (var j = 0; j < arr.length; j++) {
+                  var it2 = arr[j];
+                  if (it2 && typeof it2.id === 'number' && it2.id > lastExecId) { lastExecId = it2.id; }
+                }
+              }

@@ -1,0 +1,14 @@
+{
+  "inner": "main/assets/bili-preload.js",
+  "desc": "fix(r74): r68 触控补丁——D4 fromTouch 补 pointerType===\"mouse\" 排除；C4 moreMenu 只用 .more_dropdown 选择器",
+  "ops": [
+    {
+      "old": "o1.txt",
+      "new": "n1.txt"
+    },
+    {
+      "old": "o2.txt",
+      "new": "n2.txt"
+    }
+  ]
+}

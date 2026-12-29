@@ -1,0 +1,6 @@
+{
+  "inner": "main/app.js",
+  "desc": "fix(r74 / A3): harmony-window-mode 状态机重写——在途目标/代数驱动、切换完成才更新 lastCur、busy/error 有限退避重试、set 返回真实 success、区分自身切换与外部设置变化",
+  "old": "old.txt",
+  "new": "new.txt"
+}

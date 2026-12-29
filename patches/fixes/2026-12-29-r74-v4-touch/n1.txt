@@ -1,0 +1,14 @@
+      window.addEventListener('contextmenu', function (e) {
+        try {
+          // fix(r74 / A6): 只处理触屏；真实鼠标右键直接放行。输入框/可编辑元素交给系统原生菜单（v5 已豁免，这里也补豁免）。
+          var __ctTouch = false;
+          try {
+            __ctTouch = !!(e && e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents);
+            if (!__ctTouch) { __ctTouch = (e && e.pointerType === 'touch') || (e && e.pointerType !== 'mouse' && (Date.now() - lastTouchUpAt) < 800); }
+          } catch (eCtF) {}
+          if (!__ctTouch) { return; }
+          var __ctTarget = e.target;
+          if (__ctTarget && __ctTarget.closest && __ctTarget.closest('input, textarea, [contenteditable="true"]')) { return; }
+          var nowTs = Date.now();
+          var mv = 0;
+          var activeMove = false;

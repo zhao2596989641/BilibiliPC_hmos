@@ -1,0 +1,7 @@
+    function onMainDown(e) {
+      try {
+        if (e.pointerType !== 'touch' && e.pointerType !== 'pen') { return; }
+        noteTouch('main-down');
+        // fix(r74 / A9): 新按下清掉未触发的单击定时器（保留 selLastTapAt，双击仍识别），长按/双击不再触发单击 toggle。
+        if (selTapTimer !== null) { clearTimeout(selTapTimer); selTapTimer = null; }
+        if (press) {

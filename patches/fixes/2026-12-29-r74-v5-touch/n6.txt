@@ -1,0 +1,1 @@
+    // fix(r74 / C2): fireCardHover 已无调用者（r69 删了两处调用），随 r74 删除；勿恢复（会触发 B 站 inline hover 自动播放）。

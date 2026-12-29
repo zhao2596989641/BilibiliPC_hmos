@@ -1,0 +1,6 @@
+    function onDown(e) {
+      try {
+        if (e.pointerType !== 'touch' && e.pointerType !== 'pen') { return; }
+        // fix(r74 / A9): 新按下清掉未触发的单击定时器（保留 lastTapAt，双击仍识别）。
+        if (tapTimer !== null) { clearTimeout(tapTimer); tapTimer = null; }
+        if (g) {

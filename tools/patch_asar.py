@@ -28,7 +28,7 @@ integrity: hash = SHA256(整文件), blocks = 每 4MB 的 SHA256（末块为剩�
   2. 重建后重新解析，逐字节校验：目标文件 == 新内容; 抽验 3 个未修改文件与原件一致;
   3. 校验全部文件 offset 连续（无间隙）;
   4. 通过后才原子替换原文件（否则报错退出，原文件不动）。
-备份：<asar路径>.bak-<原md5前8位>（已存在同名备份则跳过）。
+备份：默认 /tmp/bpc-backups/<asar文件名>.bak-<原md5前8位>（BPC_BACKUP_DIR 可改）；临时文件默认项目根 .bpc-tmp/（BPC_TMP_DIR 可改，需与 asar 同文件系统）。
 """
 import struct
 import json
@@ -38,7 +38,6 @@ import hashlib
 import random
 
 BLOCK = 4 * 1024 * 1024
-PAD3 = 3  # pickle string padding to 4-byte when needed
 
 
 def sha256_hex(b):
@@ -119,6 +118,36 @@ def build_asar(header, ordered, data_map):
     return bytes(out)
 
 
+def make_tmp_path(asar_path):
+    """临时 asar 放 /tmp（BPC_TMP_DIR 可改），不放 resfile（fix T5）。"""
+    # 临时文件必须与 asar 同文件系统（/tmp 与 /storage 跨设备 os.replace 会 EXDEV）；
+    # 默认放项目根 .bpc-tmp/（不在 resfile/resources 内，不会被 HAP 打包；已 .gitignore）。
+    default_tmp = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), '.bpc-tmp')
+    tmp_dir = os.environ.get('BPC_TMP_DIR', default_tmp)
+    try:
+        os.makedirs(tmp_dir, exist_ok=True)
+    except Exception:
+        tmp_dir = os.path.dirname(os.path.abspath(asar_path))
+    return os.path.join(tmp_dir, 'bpc-' + str(os.getpid()) + '-' + os.path.basename(asar_path) + '.tmp')
+
+
+def backup_and_replace(asar_path, tmp_path, orig_md5):
+    """备份到 /tmp/bpc-backups（BPC_BACKUP_DIR 可改）后原子替换（fix D5/T5）。"""
+    import shutil
+    bak_dir = os.environ.get('BPC_BACKUP_DIR', '/tmp/bpc-backups')
+    try:
+        os.makedirs(bak_dir, exist_ok=True)
+    except Exception:
+        bak_dir = os.path.dirname(os.path.abspath(asar_path))
+    bak = os.path.join(bak_dir, os.path.basename(asar_path) + f".bak-{orig_md5[:8]}")
+    if not os.path.exists(bak):
+        shutil.copy2(asar_path, bak)  # hmdfs 不支持硬链接，用 copy2
+        print(f"      backup: {bak}")
+    else:
+        print(f"      backup exists: {bak}")
+    os.replace(tmp_path, asar_path)
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     dry = '--dry-run' in sys.argv
@@ -157,7 +186,7 @@ def main():
     print(f"[2/4] 重建完成: {len(raw)}B -> {len(new_raw)}B (Δ{len(new_raw)-len(raw)})")
 
     # 写临时文件
-    tmp_path = asar_path + '.tmp-patch'
+    tmp_path = make_tmp_path(asar_path)
     with open(tmp_path, 'wb') as f:
         f.write(new_raw)
 
@@ -203,21 +232,8 @@ def main():
         print("      --dry-run: 不替换原文件")
         return
 
-    # 备份 + 原子替换
-    # fix(patch-asar v2, 2026-12-25): 备份默认写到 /tmp/bpc-backups（BPC_BACKUP_DIR 可改），不落 resfile。
-    import shutil
-    bak_dir = os.environ.get('BPC_BACKUP_DIR', '/tmp/bpc-backups')
-    try:
-        os.makedirs(bak_dir, exist_ok=True)
-    except Exception:
-        bak_dir = os.path.dirname(os.path.abspath(asar_path))
-    bak = os.path.join(bak_dir, os.path.basename(asar_path) + f".bak-{orig_md5[:8]}")
-    if not os.path.exists(bak):
-        shutil.copy2(asar_path, bak)  # hmdfs 不支持硬链接，用 copy2
-        print(f"[4/4] 备份: {bak}")
-    else:
-        print(f"[4/4] 备份已存在: {bak}")
-    os.replace(tmp_path, asar_path)
+    # 备份 + 原子替换（备份默认 /tmp/bpc-backups，临时文件默认 /tmp）
+    backup_and_replace(asar_path, tmp_path, orig_md5)
     print(f"      ✓ 已替换: {asar_path}")
 
 

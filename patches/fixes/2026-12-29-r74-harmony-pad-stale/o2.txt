@@ -1,0 +1,4 @@
+    function __wmReadPad() {
+      try {
+        if (!__bpcFs || !__bpcFs.existsSync(__wmPadPath)) { return null; }
+        var t = String(__bpcFs.readFileSync(__wmPadPath, "utf8") || "").trim();

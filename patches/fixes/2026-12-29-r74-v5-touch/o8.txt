@@ -1,0 +1,1 @@
+        liveG = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, startY: e.clientY, kind: '', moved: 0, left: e.clientX < (iw / 2), base: 0.5, t0: Date.now() };

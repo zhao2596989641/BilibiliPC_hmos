@@ -1,0 +1,28 @@
+    var pipState = null;
+    function onPipEnter(e) {
+      try {
+        if (!isPlayerPage) { return; }
+        var v = (e && e.target && e.target.tagName === 'VIDEO') ? e.target : pickPlayerVideo();
+        if (!v) { tlog('pip enter no video'); return; }
+        pipState = { video: v, resume: !v.paused, backgroundSeen: false, lastPauseAt: 0, t0: Date.now(), timer: null };
+        tlog('pip enter resume=' + pipState.resume + ' ' + videoSnap(v));
+        try {
+          v.addEventListener('pause', function () {
+            if (pipState && pipState.video === v) { pipState.lastPauseAt = Date.now(); }
+          });
+        } catch (eP) {}
+        try {
+          pipState.timer = setInterval(function () {
+            if (!pipState) { return; }
+            if (appVisibleNow() === false) { pipState.backgroundSeen = true; }
+            try { if (document.visibilityState === 'hidden') { pipState.backgroundSeen = true; } } catch (e0) {}
+          }, 250);
+        } catch (eT) {}
+      } catch (e0) {}
+    }
+    function onPipLeave(e) {
+      try {
+        if (!isPlayerPage) { return; }
+        var ps = pipState;
+        pipState = null;
+        if (ps && ps.timer !== null) { clearInterval(ps.timer); }
