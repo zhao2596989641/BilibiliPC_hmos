@@ -9,7 +9,7 @@
 - [x] **热门/动态/收藏等页面卡片长按显示「稍后再看」**：根因 `cardAt` 只认首页 `.app_home--video-item`，CSS 也只对首页外层生效；热门（综合热门/每周必看/入站必刷/排行榜）、动态、收藏等页面的卡片是 `BiliVideoCard`（根 `.bili-video-card`）且外层类不同 → 长按无反应。修：补丁 `patches/fixes/2026-12-29-r78-card-longpress`（`main/assets/bili-preload.js`，3 处）：① CSS 加 `html.bpc-touch-input .bili-video-card.bpc-longpress-hover .bili-watch-later{display:flex!important}` + `.bili-video-card__mask{visibility:hidden!important;opacity:0!important}`；② `cardAt` 在首页分支后回退 `closest('.bili-video-card')` 且须 `querySelector('.bili-watch-later')`；③ 长按日志带 `cls`。**不新增**任何三点菜单逻辑（无 `.video_card--more` 的卡片不弹菜单；首页仍走 r68/r69 菜单分支）；1 个补丁，总 84 补丁。
 - [x] **r78 构建（2026-12-29 23:4x）**：`1.21.2.3137` / `102103137` release（BUILD SUCCESSFUL in 1 min 9 s 88 ms）；asar 84 补丁 `f14ee0cf…` / 79,350,072 B（verify_asar PASS；preload 262,421 B / delta 227,067）；signed HAP 309,208,668 B（`afce96fa…`）/unsigned 307,588,873 B（`47b31a68…`）；已复制 Download；未上传发行版。
 - [x] **主人平板验证 r78（2026-12-29 23:5x 反馈「OK啦，辛苦鲸鲸啦，没啥问题了」）**：主页热门 → 综合热门/每周必看/入站必刷/排行榜 卡片长按显示「稍后再看」按钮并能点；动态页视频卡片长按同样；我的 → 收藏视频卡片长按同样；无三点按钮的卡片长按不出现三点菜单；首页卡片长按行为不变；点卡片外/再长按其他卡片可收起
-- [~] **上传 GitCode 发行版 `v1.21.2.3137`（latest）**：主人 2026-12-29 23:5x 放行「上传发行版吧」；进行中
+- [x] **GitCode 发行版 `v1.21.2.3137`（latest）已上传（2026-12-29 23:59–12-30 00:05）：tag `v1.21.2.3137` → `2e0ed8a`；release `1.21.2.3137（r78）`、`release_status: latest`（`/releases/latest?type=latest` 复核 = `v1.21.2.3137`）；附件 signed 309,208,668 B（asset `510577`）/ unsigned 307,588,873 B（asset `510581`），匿名 Range 302→206 校验一致**；主人 2026-12-29 23:5x 放行「上传发行版吧」；`v1.21.2.3136` 已撤回
 
 ## r77（冷启动隐藏 input 唤醒输入法，已验通过）
 

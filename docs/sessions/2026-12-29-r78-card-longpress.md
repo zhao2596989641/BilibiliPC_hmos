@@ -41,4 +41,8 @@
 
 ## 5. 发行版上传
 
-- 待上传后补充（见下文）。
+- 主人 2026-12-29 23:5x 反馈「OK啦，辛苦鲸鲸啦，没啥问题了，上传发行版吧」→ r78 核验通过，放行上传。
+- tag `v1.21.2.3137` → `2e0ed8a`（已 push gitcode）；release `1.21.2.3137（r78）`（`release_status: latest`，`prerelease: false`，body 为 r62–r78 平板适配合集说明）；`GET /releases/latest?type=latest` 复核 = `v1.21.2.3137`。
+- 上传：GET `upload_url`（access_token）→ OBS 预签名 PUT（带返回 headers，curl `-T`）：signed 309,208,668 B 239s 一次成功（HTTP 200，asset `510577`）；unsigned 307,588,873 B 40s 一次成功（HTTP 200，asset `510581`）。
+- 匿名 Range 校验：`releases/download/v1.21.2.3137/<name>` → 302 → 206，`Content-Range: bytes 0-0/309208668` / `bytes 0-0/307588873`，与本地大小一致。
+- 同版本前身 `v1.21.2.3136`（r77）此前已按主人指示撤回（见 `docs/sessions/2026-12-29-r77-startup-ime.md` §7）；本次发行版为 r78 修复后的最终版。
