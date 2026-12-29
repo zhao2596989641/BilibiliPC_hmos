@@ -20,12 +20,13 @@
 
 ## 接手顺序
 
+0. **新对话先读 [HANDOVER-2026-12-29.md](HANDOVER-2026-12-29.md)**（项目总交接：主人原则 / 文档日志规范 / 每轮 SOP / 环境命令 / 当前状态与待办）；专项交接见 [HANDOVER-2026-12-28-pad-top.md](HANDOVER-2026-12-28-pad-top.md)、[HANDOVER-2026-12-28-r68.md](HANDOVER-2026-12-28-r68.md)；最新只读审计 [reports/2026-12-29-r73-code-audit.md](reports/2026-12-29-r73-code-audit.md)；
 1. 读 [STATUS.md](STATUS.md) → 确认当前阶段、待确认项、下一步；
 2. 读 [TASKS.md](TASKS.md) → 看哪些任务可做、依赖什么；
 3. 涉及方案/边界的改动先看 [DECISIONS.md](DECISIONS.md) 与 [ARCHITECTURE.md](ARCHITECTURE.md)；
 4. 动手前后更新 STATUS / TASKS / LOGBOOK，并在 `sessions/` 留一轮记录。
 
-## 当前状态（2026-12-28，r65 平板验通过 ✓ 顶部避让专项结束 · 1.21.2.3125 · release 构建）
+## 当前状态（2026-12-29，r72 最新构建 1.21.2.3132 待验；r73 只读审计报告待核实）
 
 当前构建 **r72**：1.21.2.3132 / 102103132（release）；全屏/窗口状态同步（.bpc-fs-req 原生全屏文件桥，修回桌面/系统三键还原后退出/进入全屏与窗口不同步）+ 跨窗口打开内容自动置前（shiftAppWindowFocus + show 后补 focus）；signed HAP 309,201,635 B（`8c0c421b…`）、unsigned 307,579,521 B（`3187ee94…`）；asar `a45c8dc9…` / 79,341,922 B / 75 补丁 + 扩展 page.js 外部补丁；待平板验证，发行版未上传（最新已上传 `v1.21.2.3121` latest）；当前真相以 [STATUS.md](STATUS.md) 为准。
 
