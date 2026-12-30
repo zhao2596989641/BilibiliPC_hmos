@@ -26,7 +26,13 @@
 3. 涉及方案/边界的改动先看 [DECISIONS.md](DECISIONS.md) 与 [ARCHITECTURE.md](ARCHITECTURE.md)；
 4. 动手前后更新 STATUS / TASKS / LOGBOOK（LOGBOOK 仅本地），并在 `sessions/` 留一轮记录。
 
-## 当前状态（2026-12-30，r79 最新构建 1.21.2.3138 待真机验证；r78/r77/r76/r75 已验通过）
+## 当前状态（2026-12-31，r80 测试版 1.21.2.3139 已构建/测试 Release 已上传，待用 3138 验证检查更新；r78/r77/r76/r75 已验通过）
+
+最新构建 **r80 测试版**：1.21.2.3139 / 102103139（仅版本号 +1，代码与 r79 相同）；本地 asar 86 补丁 `09cb20cf…` / 79,370,290 B；本地 signed HAP 309,234,612 B、unsigned 307,612,079 B（未上传大包）；GitCode 发行版 `v1.21.2.3139`（latest，tag `e17dda3`）只上传 341 B 文本占位文件 `哔哩哔哩-1.21.2.3139-signed.hap`（asset `514838`，非真实 HAP），用于已安装 1.21.2.3138 验证「检查更新→自动下载→自动打开」；`v1.21.2.3138` 发行版已撤回（无附件，tag 已删）。
+
+### 历史（r79，2026-12-30）
+
+#### 当前状态（2026-12-30，r79 最新构建 1.21.2.3138 待真机验证；r78/r77/r76/r75 已验通过）
 
 当前构建 **r79**：1.21.2.3138 / 102103138（release，**已出包待主人真机验证；未上传发行版**）；① 消息通知接入鸿蒙——补全 CPF `NotificationAdapter` 的 `CheckNotificationEnabled`/`RequestNotificationPermission` 绑定；原生三类系统通知（每周必看/关注UP主更新/主播开播）显式走 `SERVICE_INFORMATION` 服务提醒渠道（默认 OTHER_TYPES 不弹窗），app.js 不再依赖 AB 开关；② 检查更新改走 GitCode 公开 Release（4 段版本号比较、选 signed HAP、自动下载到 B 站客户端下载目录、下载完自动 `shell.openPath` 打开；复用原 UpdateService 事件与前端更新弹窗）；asar 86 补丁 `78b71a6f…` / 79,370,280 B（verify_asar PASS）；扩展补丁 2 条不变；signed HAP 309,234,623 B（`1099ca3c…`）、unsigned 307,612,069 B（`b3b5d9a3…`）；已复制 Download；见 [sessions/2026-12-30-r79-notify-update.md](sessions/2026-12-30-r79-notify-update.md)；当前真相以 [STATUS.md](STATUS.md) 为准。
 

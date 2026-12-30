@@ -83,3 +83,14 @@
 - asar 补丁：`patches/fixes/2026-12-30-r79-notify`（3 ops）、`patches/fixes/2026-12-30-r79-update-gitcode`（4 ops）
 - 版本/清单：`AppScope/app.json5`（1.21.2.3138 / 102103138）、`vendor/asar/v1.21.2-1/manifest.json`（86 补丁）
 - 文档：`docs/STATUS.md`、`docs/TASKS.md`、`docs/LOGBOOK.md`、`docs/HANDOVER-2026-12-29.md`、`docs/README.md`、`README.md`、`~/Download/com.lyldeer.dshdesktop/Bilibili-PC/构建说明.md`
+
+## 8. r80 测试版 1.21.2.3139（2026-12-30 23:5x–12-31 00:0x）
+
+- 主人先放行上传 r79 并给了临时 PAT；上传 `v1.21.2.3138` 发行版刚发起时（无附件）主人改口：**已安装的是 3138，上传 3138 达不到测试目的，改为只升版本号到 3139（测试版，不改代码）**；随后又改为**不必上传两个大安装包，只上传小 txt 测试文件**。
+- 处理：
+  - 终止 3138/3139 大包上传；删除误建的 `v1.21.2.3138` 发行版（无附件）并删除远端/本地 tag；临时恢复 `v1.21.2.3137` 为 latest，随后创建 3139 latest。
+  - r80 仅版本号 +1：`AppScope/app.json5` → `1.21.2.3139` / `102103139`；补丁 `2026-12-30-r79-update-gitcode` 的 `CURRENT_BUILD` 同步 `1.21.2.3139`；其余代码不变。commit `e17dda3`；tag `v1.21.2.3139` → `e17dda30c581`。
+  - 构建：`BUILD SUCCESSFUL in 35 s 118 ms`；asar md5 `09cb20cfe88c9766ebb30a637a3a4f9b` / 79,370,290 B / sha256 `84d75c17b7e72ad08363c61b5ae39f93bdc47038cab2fabd23e5569d18ea8839`；本地 signed 309,234,612 B（`b494c79d…`）/unsigned 307,612,079 B（`20b9f083…`），已复制 Download 为 `哔哩哔哩-1.21.2.3139-{signed,unsigned}.hap`，**未上传大包**。
+  - 测试 Release `v1.21.2.3139`（latest）只上传 341 B 文本占位文件 `哔哩哔哩-1.21.2.3139-signed.hap`（asset `514838`，内容为文本，不是真实 HAP）；release body 已注明测试性质与「打开会提示安装包无效，属预期」。
+- 比对逻辑说明：主进程 `checkForUpdates` 查 `/releases/latest?type=latest` → `tag_name` 去 `v` → 与内置 `CURRENT_BUILD` 做 4 段数字比较；`latest > current` 才算有更新；然后从 `release.assets` 里优先选文件名以 `-signed.hap` 结尾的附件（回退非 unsigned 的 `.hap`）。**纯 `.txt` 文件名不会被选中**，因此测试文件必须命名成 `*-signed.hap`（内容可以是文本），已安装的 3138 才会识别、下载并自动打开。
+- 仓库清理：按主人要求，`docs/LOGBOOK.md` 与 `docs/HANDOVER-*.md` 停止入库、`.gitignore` 忽略、本地保留；commit `630efe1`；`docs/README.md` 已注明仅本地。

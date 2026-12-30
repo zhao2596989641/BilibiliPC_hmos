@@ -5,7 +5,7 @@
 
 ⚠️ **非官方项目**，与哔哩哔哩官方无关。客户端本体版权归上海宽娱数码科技有限公司所有；许可与第三方声明见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
 
-> 📌 **当前阶段（2026-12-30，r79 · 消息通知接入鸿蒙 + 检查更新改走 GitCode · 1.21.2.3138，待真机验证）**：**版本 1.21.2.3138 / versionCode 102103138**（r78 已验通过（GitCode 发行版 `v1.21.2.3137` latest）；r77/r76/r75 已验通过）。r79：① 消息通知接入鸿蒙——补全 CPF `NotificationAdapter` 的 `CheckNotificationEnabled`/`RequestNotificationPermission` 绑定；原生三类系统通知（每周必看/关注UP主更新/主播开播）显式走 `SERVICE_INFORMATION` 服务提醒渠道（默认 `OTHER_TYPES` 不弹窗）；app.js 不再依赖 AB 开关；② 检查更新改走 GitCode 公开 Release（4 段版本号比较、选 signed HAP、自动下载到 B 站客户端下载目录、下载完自动 `shell.openPath` 打开；复用原 `UpdateService` 事件与前端更新弹窗）。asar **86 补丁** `78b71a6f…` / 79,370,280 B（verify_asar PASS）；扩展补丁 2 条不变；signed HAP **309,234,623 B**（`1099ca3c…`）、unsigned **307,612,069 B**（`b3b5d9a3…`）；在 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3138-{signed,unsigned}.hap`；**未上传发行版（待主人真机验证后放行）**；见 [docs/sessions/2026-12-30-r79-notify-update.md](docs/sessions/2026-12-30-r79-notify-update.md)。
+> 📌 **当前阶段（2026-12-31，r80 测试版 1.21.2.3139 · 仅版本号 +1，验证 3138→3139 检查更新 · 待真机验证）**：**版本 1.21.2.3139 / versionCode 102103139**（代码与 r79 相同；r78 已验通过）。GitCode 发行版 `v1.21.2.3139`（latest，tag `e17dda3`）目前**只上传 341 B 文本占位文件** `哔哩哔哩-1.21.2.3139-signed.hap`（非真实 HAP），用于已安装 `1.21.2.3138` 验证「检查更新 → 自动下载 → 自动打开」；`v1.21.2.3138` 发行版已撤回（无附件、tag 已删）。本地 asar **86 补丁** `09cb20cf…` / 79,370,290 B（verify_asar PASS）；本地 signed HAP 309,234,612 B（`b494c79d…`）、unsigned 307,612,079 B（`20b9f083…`）；**工作日志 `docs/LOGBOOK.md` 与交接 `docs/HANDOVER-*.md` 自本日起仅本地保存、不入库（`.gitignore` 忽略）**；见 [docs/sessions/2026-12-30-r79-notify-update.md](docs/sessions/2026-12-30-r79-notify-update.md)。
 > 旧项目保留在同级 [`../bilibili-electron-HarmonyOS`](../bilibili-electron-HarmonyOS)（已独立为旧仓库根），只作参考与回退，不再在新项目里继续缝补。
 
 ---
