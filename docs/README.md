@@ -26,7 +26,13 @@
 3. 涉及方案/边界的改动先看 [DECISIONS.md](DECISIONS.md) 与 [ARCHITECTURE.md](ARCHITECTURE.md)；
 4. 动手前后更新 STATUS / TASKS / LOGBOOK（LOGBOOK 仅本地），并在 `sessions/` 留一轮记录。
 
-## 当前状态（2026-12-31，r82 1.21.2.3141 Release 已创建 latest、附件待主人网页上传；r78/r77/r76/r75 已验通过）
+## 当前状态（2026-12-31，r82 1.21.2.3141 正式 Release 已上传核验（signed+unsigned，latest）；r78/r77/r76/r75 已验通过）
+
+最新构建 **r82**：1.21.2.3141 / 102103141（含 r79 通知接入、r81 更新流程恢复/公共下载目录/在文件夹中显示、r82 版本比较加固）；asar 87 补丁 `53270a9b…` / 79,374,600 B；signed HAP 309,238,495 B（asset `514961`）、unsigned 307,616,389 B（asset `514962`）；GitCode 发行版 `v1.21.2.3141`（latest，tag → `403520c`）附件由主人网页上传，匿名 Range 302→206 已核验；`.bpc-update-current` 测试钩子按主人要求暂留、下个版本移除；`v1.21.2.3140` 空 Release 已撤回。
+
+### 历史（r81/r80/r79，2026-12-30）
+
+#### 当前状态（2026-12-31，r82 1.21.2.3141 Release 已创建 latest、附件待主人网页上传；r78/r77/r76/r75 已验通过）
 
 最新构建 **r82**：1.21.2.3141 / 102103141（含 r79 通知接入、r81 更新流程恢复/公共下载目录/在文件夹中显示、r82 版本比较加固）；asar 87 补丁 `53270a9b…` / 79,374,600 B；signed HAP 309,238,495 B、unsigned 307,616,389 B；GitCode 发行版 `v1.21.2.3141`（latest，tag `v1.21.2.3141` → `403520c`）已创建，附件（signed/unsigned）待主人网页手动上传；`v1.21.2.3140` 空 Release 已撤回。
 

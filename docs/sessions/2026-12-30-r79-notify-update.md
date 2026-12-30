@@ -123,3 +123,11 @@
   - r81 流程 harness（不自动下载/不自动打开、手动下载→update-downloaded、手动 quitAndInstall→openPath+quit、public Download/com.lyldeer.bilibiliPC + requestDirectoryPermission）PASS。
 - 版本/构建：r82 = `1.21.2.3141` / `102103141`；commit `403520c`；tag `v1.21.2.3141` → `403520c`；构建 `BUILD SUCCESSFUL in 36 s 94 ms`；asar 87 补丁 md5 `53270a9bdebb5a8817741e0494e6c330` / 79,374,600 B / sha256 `d0b9aa1263e444401dc43b7aa0941c99e309d6f66f79724ee4905f28d19d597c`；signed HAP 309,238,495 B（sha256 `3a8e73f19b9af62c7690ed45996ddb68cd9c8e0ffff954681eccb092f8c5e0eb`）/unsigned 307,616,389 B（sha256 `8899343d2d90f340303abe45956a747a2ebe10d39a9a5971d61c423e4095ab14`）；已复制 Download。
 - 发布：正式 Release `v1.21.2.3141`（name `1.21.2.3141（r82）`，latest，target `403520c`）已创建并核对 `/releases/latest?type=latest` = `v1.21.2.3141`；`v1.21.2.3140` 空 Release/tag 已撤回（曾临时恢复 3137 latest 再切 3141）；`v1.21.2.3141` 原 424B 占位测试 Release 已删。自动上传 signed HAP 时 GitCode 连接中断（PUT 57MB 后 rc=56），主人改口「帮我创建好发行版，我直接在网页上传附件」，已停止上传，release 当前无附件，待主人网页手动上传 `哔哩哔哩-1.21.2.3141-{signed,unsigned}.hap`；上传后复核。
+
+## 11. 附件上传核验 + 测试钩子暂留（2026-12-31 00:35）
+
+- 主人把 `哔哩哔哩-1.21.2.3141-signed.hap` 与 `哔哩哔哩-1.21.2.3141-unsigned.hap` 上传到 Release `v1.21.2.3141`；匿名核对：
+  - 匿名 `GET /releases/v1.21.2.3141` / `/releases/latest?type=latest` HTTP 200，tag `v1.21.2.3141`、name `1.21.2.3141（r82）`、status `latest`、target `403520c`；
+  - 附件 signed 309,238,495 B（asset `514961`）/unsigned 307,616,389 B（asset `514962`），与本地大小一致；匿名 Range 302→206，`Content-Range: bytes 0-0/309238495`、`bytes 0-0/307616389`；
+  - latest 接口返回附件列表包含上述两个 attach。
+- 主人叫停「移除 `.bpc-update-current` 测试钩子」的改动（原本已准备 v4 重建）：**本版已上传、不影响使用，测试钩子先保留，下个版本 r83 发布时顺便删除**；当前 asar 仍是 `53270a9b…`（钩子保留）、工作区干净、aborted 命令未改动任何文件（仅 build-profile.json5 临时态已恢复）。
