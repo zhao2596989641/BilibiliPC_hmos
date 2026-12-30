@@ -26,7 +26,13 @@
 3. 涉及方案/边界的改动先看 [DECISIONS.md](DECISIONS.md) 与 [ARCHITECTURE.md](ARCHITECTURE.md)；
 4. 动手前后更新 STATUS / TASKS / LOGBOOK，并在 `sessions/` 留一轮记录。
 
-## 当前状态（2026-12-29，r78 最新构建 1.21.2.3137 已验通过；r77/r76/r75 已验通过）
+## 当前状态（2026-12-30，r79 最新构建 1.21.2.3138 待真机验证；r78/r77/r76/r75 已验通过）
+
+当前构建 **r79**：1.21.2.3138 / 102103138（release，**已出包待主人真机验证；未上传发行版**）；① 消息通知接入鸿蒙——补全 CPF `NotificationAdapter` 的 `CheckNotificationEnabled`/`RequestNotificationPermission` 绑定；原生三类系统通知（每周必看/关注UP主更新/主播开播）显式走 `SERVICE_INFORMATION` 服务提醒渠道（默认 OTHER_TYPES 不弹窗），app.js 不再依赖 AB 开关；② 检查更新改走 GitCode 公开 Release（4 段版本号比较、选 signed HAP、自动下载到 B 站客户端下载目录、下载完自动 `shell.openPath` 打开；复用原 UpdateService 事件与前端更新弹窗）；asar 86 补丁 `78b71a6f…` / 79,370,280 B（verify_asar PASS）；扩展补丁 2 条不变；signed HAP 309,234,623 B（`1099ca3c…`）、unsigned 307,612,069 B（`b3b5d9a3…`）；已复制 Download；见 [sessions/2026-12-30-r79-notify-update.md](sessions/2026-12-30-r79-notify-update.md)；当前真相以 [STATUS.md](STATUS.md) 为准。
+
+### 历史
+
+#### 当前状态（2026-12-29，r78 最新构建 1.21.2.3137 已验通过；r77/r76/r75 已验通过）
 
 当前构建 **r78**：1.21.2.3137 / 102103137（release，**主人 2026-12-29 23:5x 反馈「OK啦，辛苦鲸鲸啦，没啥问题了」核验通过**）；热门（综合热门/每周必看/入站必刷/排行榜）、动态、收藏等页面 BiliVideoCard 卡片长按显示「稍后再看」——preload 补丁 `patches/fixes/2026-12-29-r78-card-longpress`：CSS 通用 `.bili-video-card.bpc-longpress-hover` 显示 `.bili-watch-later`/隐藏遮罩，`cardAt` 回退匹配 `.bili-video-card`（须含 `.bili-watch-later`；无 `.video_card--more` 不弹三点菜单）；asar 84 补丁 `f14ee0cf…` / 79,350,072 B（verify_asar PASS；preload 262,421 B / delta 227,067）；扩展补丁 2 条不变；signed HAP 309,208,668 B（`afce96fa…`）、unsigned 307,588,873 B（`47b31a68…`）；已复制 Download；GitCode 发行版 `v1.21.2.3137`（latest）已上传（2026-12-29 23:59–12-30 00:05）：tag `v1.21.2.3137` → `2e0ed8a`；release `1.21.2.3137（r78）`、`release_status: latest`（`/releases/latest?type=latest` 复核 = `v1.21.2.3137`）；附件 signed 309,208,668 B（asset `510577`）/ unsigned 307,588,873 B（asset `510581`），匿名 Range 302→206 校验一致；见 [sessions/2026-12-29-r78-card-longpress.md](sessions/2026-12-29-r78-card-longpress.md)；当前真相以 [STATUS.md](STATUS.md) 为准。
 

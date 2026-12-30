@@ -1,0 +1,1 @@
+["cancelDownLoadUpdate"]() {this["isCanceledByUser"] = true; try { global["__bpcGitUpdateCancel"] && global["__bpcGitUpdateCancel"](); } catch (e) {}}

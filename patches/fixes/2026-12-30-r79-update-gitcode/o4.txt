@@ -1,0 +1,1 @@
+(this["updateStep"] = "check", this["checkingTimes"]++);if (U) delete E["autoUpdater"]["requestHeaders"]["manualcheck"];

@@ -1,0 +1,437 @@
+/* ===== fix(r79, 2026-12-30): 检查更新改走 GitCode 发行版（复用 B 站 UpdateService / 前端更新弹窗事件链路） =====
+ * - 查询 GitCode 公开仓库最新 Release（无需 token），按 4 段版本号比较（如 1.21.2.3138 > 1.21.2.3137）
+ * - 选 signed HAP 附件；下载到 B 站客户端下载目录（storeService.getDownloadPath()，回退 downloads/Bilibili-PC）
+ * - 发送与原 electron-updater 相同的事件：checking-for-update / update-available / update-not-available /
+ *   download-progress / update-downloaded / error；UpdateService 与前端更新弹窗保持原链路
+ * - 发现更新后自动下载；下载完成自动 shell.openPath 打开 HAP（系统安装器/默认处理程序）；quitAndInstall 重新打开并退出
+ * - 测试钩子：Download 根目录或 /data/storage/el2/base/cache 下的 .bpc-update-current 可覆盖“当前版本”（仅测试用）
+ */
+(function () {
+  'use strict';
+  try {
+    if (global.__bpcGitUpdateInstalled) { return; }
+    global.__bpcGitUpdateInstalled = true;
+    var https = require('https');
+    var http = require('http');
+    var fs = require('fs');
+    var path = require('path');
+    var electron = require('electron');
+    var upd = require('electron-updater');
+    var au = upd && upd.autoUpdater;
+    if (!au) { console.log('[bpc-update] autoUpdater unavailable'); return; }
+    var OWNER = 'zhao2596989641';
+    var REPO = 'BilibiliPC_hmos';
+    var API_BASE = 'https://api.gitcode.com/api/v5/repos/' + OWNER + '/' + REPO;
+    var API_LATEST = API_BASE + '/releases/latest?type=latest';
+    var API_LIST = API_BASE + '/releases?per_page=30';
+    var CURRENT_BUILD = '1.21.2.3138'; // 每次发版与 AppScope/app.json5 versionName 同步（r79）
+    var UA = 'BilibiliPC-Harmony-Updater/1.0';
+    var state = {
+      info: null, asset: null, release: null, file: null, progress: null,
+      downloading: false, downloaded: null, canceled: false, autoTimer: null, abort: null
+    };
+    var openTimer = null;
+
+    function log(msg) { try { console.log('[bpc-update] ' + msg); } catch (e) {} }
+    function toError(e) { return e instanceof Error ? e : new Error(String(e)); }
+    function validVersion(v) { return typeof v === 'string' && /^\d+(\.\d+){2,3}$/.test(v.trim()); }
+    function versionParts(v) {
+      var p = String(v).replace(/^v/i, '').trim().split('.');
+      var out = [];
+      for (var i = 0; i < 4; i++) {
+        var n = parseInt(p[i] || '0', 10);
+        out.push(isNaN(n) ? 0 : n);
+      }
+      return out;
+    }
+    function compareVersion(a, b) {
+      var x = versionParts(a), y = versionParts(b);
+      for (var i = 0; i < 4; i++) {
+        if (x[i] > y[i]) { return 1; }
+        if (x[i] < y[i]) { return -1; }
+      }
+      return 0;
+    }
+    function getDownloadDir() {
+      try {
+        var store = global.__bpcUpdateStore;
+        if (store && typeof store.getDownloadPath === 'function') {
+          var p = store.getDownloadPath();
+          if (p) { return p; }
+        }
+      } catch (e) { log('store download path failed: ' + (e && e.message)); }
+      try {
+        var v = electron.app.getPath('videos');
+        if (v) { return path.join(v, 'bilibili'); }
+      } catch (e1) {}
+      try {
+        return path.join(electron.app.getPath('downloads'), 'Bilibili-PC');
+      } catch (e2) {}
+      return path.join(electron.app.getPath('userData'), 'bilibili', 'BiliDownload');
+    }
+    function readCurrentVersion() {
+      var candidates = ['/data/storage/el2/base/cache/.bpc-update-current'];
+      try {
+        var d = electron.app.getPath('downloads');
+        if (d) { candidates.push(path.join(d, '.bpc-update-current')); }
+      } catch (e) {}
+      for (var i = 0; i < candidates.length; i++) {
+        try {
+          if (fs.existsSync(candidates[i])) {
+            var v = String(fs.readFileSync(candidates[i], 'utf8')).trim();
+            if (validVersion(v)) { log('current version override from ' + candidates[i] + ': ' + v); return v; }
+          }
+        } catch (e2) {}
+      }
+      return CURRENT_BUILD;
+    }
+    function requestJson(urlStr, redirects) {
+      return new Promise(function (resolve, reject) {
+        var u;
+        try { u = new URL(urlStr).toString(); } catch (e) { reject(e); return; }
+        var mod = u.indexOf('https:') === 0 ? https : http;
+        var req = mod.get(u, { headers: { 'User-Agent': UA, 'Accept': 'application/json' } }, function (res) {
+          var status = res.statusCode || 0;
+          if (status >= 300 && status < 400 && res.headers.location) {
+            res.resume();
+            if ((redirects || 0) >= 5) { reject(new Error('too many redirects')); return; }
+            resolve(requestJson(new URL(res.headers.location, u).toString(), (redirects || 0) + 1));
+            return;
+          }
+          var chunks = [];
+          res.on('data', function (c) { chunks.push(c); });
+          res.on('end', function () {
+            var body = Buffer.concat(chunks).toString('utf8');
+            if (status !== 200) { reject(new Error('GitCode API HTTP ' + status + ': ' + body.slice(0, 200))); return; }
+            try { resolve(JSON.parse(body)); } catch (e) { reject(new Error('GitCode API invalid JSON: ' + e.message)); }
+          });
+          res.on('error', reject);
+        });
+        req.on('error', reject);
+        req.setTimeout(30000, function () { try { req.destroy(new Error('GitCode API timeout')); } catch (e) {} });
+      });
+    }
+    function isHapAsset(a) {
+      return !!(a && typeof a.name === 'string' && /\.hap$/i.test(a.name) &&
+        typeof a.browser_download_url === 'string' && a.browser_download_url.length > 0);
+    }
+    function pickAsset(release) {
+      var list = (release && release.assets) || [];
+      var signed = null, other = null;
+      for (var i = 0; i < list.length; i++) {
+        var a = list[i];
+        if (!isHapAsset(a)) { continue; }
+        if (/-signed\.hap$/i.test(a.name)) {
+          if (!signed) { signed = a; }
+        } else if (!/unsigned/i.test(a.name) && !other) {
+          other = a;
+        }
+      }
+      return signed || other || null;
+    }
+    function normalizeRelease(rel) {
+      if (!rel || typeof rel !== 'object') { throw new Error('release empty'); }
+      var tag = String(rel.tag_name || rel.name || '').trim();
+      var ver = tag.replace(/^v/i, '').trim();
+      if (!validVersion(ver)) { throw new Error('release tag is not a version: ' + tag); }
+      var asset = pickAsset(rel);
+      if (!asset) { throw new Error('release ' + tag + ' has no HAP asset'); }
+      return {
+        version: ver, tag: tag, name: rel.name || tag, body: rel.body || '',
+        createdAt: rel.created_at || rel.released_at || rel.updated_at || '',
+        asset: asset, raw: rel
+      };
+    }
+    function fetchLatestRelease() {
+      return requestJson(API_LATEST).then(normalizeRelease).catch(function (err) {
+        log('latest API failed (' + (err && err.message) + '), fallback to release list');
+        return requestJson(API_LIST).then(function (list) {
+          if (!Array.isArray(list)) { throw new Error('release list invalid'); }
+          var best = null;
+          for (var i = 0; i < list.length; i++) {
+            var r = list[i];
+            if (!r || r.prerelease === true) { continue; }
+            var ver = String(r.tag_name || '').replace(/^v/i, '').trim();
+            if (!validVersion(ver) || !pickAsset(r)) { continue; }
+            if (!best || compareVersion(ver, best.version) > 0) {
+              try { best = normalizeRelease(r); } catch (e) {}
+            }
+          }
+          if (!best) { throw new Error('no valid release with HAP asset'); }
+          return best;
+        });
+      });
+    }
+    function buildNews(rel) {
+      var txt = String(rel.body || '').replace(/\r/g, '');
+      txt = txt.replace(/^#{1,6}\s*/gm, '')
+        .replace(/\*\*(.*?)\*\*/g, '$1')
+        .replace(/`([^`]*)`/g, '$1')
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
+      txt = txt.replace(/\n{3,}/g, '\n\n').trim();
+      if (txt.length > 1200) { txt = txt.slice(0, 1200) + '…'; }
+      if (!txt) { txt = rel.name || rel.version; }
+      return txt;
+    }
+    function downloadFile(urlStr, dest, expectedTotal, onProgress, setAbort, isCanceled) {
+      return new Promise(function (resolve, reject) {
+        var settled = false;
+        var tmp = dest + '.part';
+        var currentReq = null, currentRes = null, ws = null;
+        var transferred = 0;
+        var total = Number(expectedTotal) || 0;
+        var lastBytes = 0, lastTime = Date.now(), lastEmit = 0;
+        function doneReject(err) {
+          if (settled) { return; }
+          settled = true;
+          try { if (currentReq) { currentReq.destroy(); } } catch (e) {}
+          try { if (currentRes) { currentRes.destroy(); } } catch (e) {}
+          try { if (ws) { ws.destroy(); } } catch (e) {}
+          try { if (fs.existsSync(tmp)) { fs.unlinkSync(tmp); } } catch (e) {}
+          reject(err);
+        }
+        function abort() {
+          var err = new Error('download canceled');
+          err.name = 'CancellationError';
+          doneReject(err);
+        }
+        setAbort(abort);
+        try { fs.mkdirSync(path.dirname(dest), { recursive: true }); } catch (e) { doneReject(e); return; }
+        function start(u, redirects) {
+          if (settled) { return; }
+          if (isCanceled && isCanceled()) { abort(); return; }
+          var mod = u.indexOf('https:') === 0 ? https : http;
+          var req = mod.get(u, { headers: { 'User-Agent': UA, 'Accept': '*/*' } }, function (res) {
+            if (settled) { try { res.destroy(); } catch (e) {} return; }
+            var status = res.statusCode || 0;
+            if (status >= 300 && status < 400 && res.headers.location) {
+              res.resume();
+              if (redirects >= 8) { doneReject(new Error('too many redirects')); return; }
+              start(new URL(res.headers.location, u).toString(), redirects + 1);
+              return;
+            }
+            if (status !== 200) { res.resume(); doneReject(new Error('download HTTP ' + status)); return; }
+            currentRes = res;
+            var cl = parseInt(res.headers['content-length'] || '0', 10);
+            if (!total && cl > 0) { total = cl; }
+            if (!total) { total = cl || 0; }
+            ws = fs.createWriteStream(tmp);
+            ws.on('error', function (err) { doneReject(err); });
+            res.on('data', function (chunk) {
+              if (settled) { return; }
+              if (isCanceled && isCanceled()) { abort(); return; }
+              transferred += chunk.length;
+              var now = Date.now();
+              if (now - lastTime >= 300) {
+                var bps = Math.round((transferred - lastBytes) * 1000 / (now - lastTime));
+                lastBytes = transferred;
+                lastTime = now;
+                if (now - lastEmit >= 250 || (total && transferred >= total)) {
+                  lastEmit = now;
+                  onProgress({ total: total || transferred, delta: chunk.length, transferred: transferred, percent: total ? Math.min(100, transferred * 100 / total) : 0, bytesPerSecond: bps });
+                }
+              }
+            });
+            res.on('error', function (err) { doneReject(err); });
+            res.on('aborted', function () { if (!settled) { doneReject(new Error('download aborted')); } });
+            res.pipe(ws);
+            ws.on('finish', function () {
+              if (settled) { return; }
+              try { fs.renameSync(tmp, dest); } catch (e) { doneReject(e); return; }
+              settled = true;
+              resolve({ path: dest, size: transferred, total: total || transferred });
+            });
+          });
+          currentReq = req;
+          req.on('error', function (err) { if (!settled) { doneReject(err); } });
+          req.setTimeout(30000, function () { try { req.destroy(new Error('download timeout')); } catch (e) {} });
+        }
+        var u2;
+        try { u2 = new URL(urlStr).toString(); } catch (e) { doneReject(e); return; }
+        if (isCanceled && isCanceled()) { abort(); return; }
+        start(u2, 0);
+      });
+    }
+    function openDownloadedFile(p) {
+      try {
+        var shell = electron.shell;
+        if (!shell || typeof shell.openPath !== 'function') { log('shell.openPath unavailable'); return; }
+        var r = shell.openPath(p);
+        if (r && typeof r.then === 'function') {
+          r.then(function (errMsg) { log('openPath result: ' + (errMsg || 'ok')); })
+            .catch(function (e) { log('openPath error: ' + e); });
+        } else {
+          log('openPath returned: ' + r);
+        }
+      } catch (e) { log('openPath exception: ' + (e && e.message)); }
+    }
+    function scheduleOpen(p) {
+      if (openTimer) { clearTimeout(openTimer); }
+      openTimer = setTimeout(function () {
+        openTimer = null;
+        if (state.canceled) { return; }
+        log('auto open downloaded HAP: ' + p);
+        openDownloadedFile(p);
+      }, 500);
+    }
+    function copyInfo(info) {
+      var out = {};
+      for (var k in info) { if (Object.prototype.hasOwnProperty.call(info, k)) { out[k] = info[k]; } }
+      return out;
+    }
+    function emitDownloaded(info, filePath, size) {
+      var done = copyInfo(info);
+      done.isDownloaded = true;
+      done.path = filePath;
+      done.downloadedFile = filePath;
+      done.percent = 100;
+      done.transferred = size || 0;
+      done.total = size || 0;
+      log('emit update-downloaded: ' + filePath + ' (' + (size || 0) + ' B)');
+      au.emit('update-downloaded', done);
+    }
+    function cancelAll() {
+      state.canceled = true;
+      if (state.autoTimer) { clearTimeout(state.autoTimer); state.autoTimer = null; }
+      if (state.abort) { try { state.abort(); } catch (e) {} }
+    }
+    global.__bpcGitUpdateCancel = cancelAll;
+    function startDownload(token) {
+      if (state.downloading) { log('download already in progress'); return; }
+      var info = state.info, asset = state.asset;
+      if (!info || !asset) { au.emit('error', new Error('GitCode update info not ready')); return; }
+      if (state.downloaded) { emitDownloaded(info, state.downloaded, 0); return; }
+      var dir = getDownloadDir();
+      var dest = path.join(dir, asset.name);
+      var expected = Number(asset.size) || 0;
+      state.downloading = true;
+      state.canceled = false;
+      state.file = dest;
+      state.abort = null;
+      log('download start: ' + asset.name + ' -> ' + dest + ' (expected ' + expected + ')');
+      try {
+        if (expected > 0 && fs.existsSync(dest) && fs.statSync(dest).size === expected) {
+          state.downloading = false;
+          state.downloaded = dest;
+          log('already downloaded (size match), skip download');
+          emitDownloaded(info, dest, expected);
+          scheduleOpen(dest);
+          return;
+        }
+      } catch (e) {}
+      if (token && typeof token.onCancel === 'function') { token.onCancel(cancelAll); }
+      var first = true, lastEmit = 0;
+      function onProgress(p) {
+        if (state.canceled) { return; }
+        var now = Date.now();
+        if (now - lastEmit < 200 && p.percent < 100) { return; }
+        lastEmit = now;
+        var ev = { total: p.total, delta: p.delta, transferred: p.transferred, percent: p.percent, bytesPerSecond: p.bytesPerSecond };
+        if (first) { ev.isShowModal = true; first = false; }
+        state.progress = ev;
+        au.emit('download-progress', ev);
+      }
+      downloadFile(asset.browser_download_url, dest, expected, onProgress, function (abort) {
+        state.abort = abort;
+        if (state.canceled) { try { abort(); } catch (e) {} }
+      }, function () { return state.canceled; }).then(function (res) {
+        if (state.canceled) { return; }
+        state.downloading = false;
+        state.abort = null;
+        state.downloaded = dest;
+        var finalEv = { total: res.total || res.size, delta: 0, transferred: res.size, percent: 100, bytesPerSecond: 0 };
+        state.progress = finalEv;
+        au.emit('download-progress', finalEv);
+        emitDownloaded(info, dest, res.size || expected);
+        scheduleOpen(dest);
+      }).catch(function (err) {
+        state.downloading = false;
+        state.abort = null;
+        if (state.canceled) { log('download canceled'); return; }
+        log('download failed: ' + (err && err.message));
+        au.emit('error', toError(err));
+      });
+    }
+    function scheduleAutoDownload(info) {
+      if (state.autoTimer) { clearTimeout(state.autoTimer); }
+      state.autoTimer = setTimeout(function () {
+        state.autoTimer = null;
+        if (state.canceled || state.downloading || state.downloaded || state.info !== info) { return; }
+        log('auto download start');
+        startDownload(null);
+      }, 800);
+    }
+    function checkForUpdates() {
+      au.emit('checking-for-update');
+      if (state.autoTimer) { clearTimeout(state.autoTimer); state.autoTimer = null; }
+      state.canceled = false;
+      var current = readCurrentVersion();
+      log('checking GitCode: current=' + current);
+      return fetchLatestRelease().then(function (rel) {
+        log('latest release: ' + rel.tag + ' asset=' + rel.asset.name + ' size=' + rel.asset.size);
+        var cmp = compareVersion(rel.version, current);
+        if (cmp <= 0) {
+          log('no update (latest ' + rel.version + ' <= current ' + current + ')');
+          au.emit('update-not-available', { version: rel.version, releaseName: rel.name, releaseDate: rel.createdAt, files: [] });
+          return;
+        }
+        var info = {
+          version: rel.version,
+          releaseDate: rel.createdAt || new Date().toISOString(),
+          releaseName: rel.name || rel.version,
+          releaseNotes: rel.body || '',
+          news: buildNews(rel),
+          path: rel.asset.name,
+          files: [{ url: rel.asset.browser_download_url, size: Number(rel.asset.size) || 0, sha512: '' }],
+          sha512: '',
+          stagingPercentage: 100
+        };
+        state.info = info;
+        state.asset = rel.asset;
+        state.release = rel;
+        state.downloaded = null;
+        state.canceled = false;
+        log('update available: ' + rel.version + ' (current ' + current + ')');
+        au.emit('update-available', info);
+        scheduleAutoDownload(info);
+      }).catch(function (err) {
+        log('check failed: ' + (err && err.message));
+        au.emit('error', toError(err));
+      });
+    }
+    function downloadUpdate(cancellationToken) {
+      if (state.downloading) { log('downloadUpdate called while downloading'); return Promise.resolve(); }
+      if (!state.info) {
+        var e = new Error('GitCode update info not ready');
+        au.emit('error', e);
+        return Promise.reject(e);
+      }
+      if (state.downloaded) {
+        log('downloadUpdate called after downloaded; re-emit update-downloaded');
+        emitDownloaded(state.info, state.downloaded, 0);
+        return Promise.resolve();
+      }
+      startDownload(cancellationToken);
+      return Promise.resolve();
+    }
+    function quitAndInstall() {
+      var p = state.downloaded || state.file;
+      log('quitAndInstall: ' + p);
+      if (!p || !fs.existsSync(p)) { log('no downloaded HAP to install'); return; }
+      openDownloadedFile(p);
+      setTimeout(function () {
+        try {
+          if (electron.app && typeof electron.app.quit === 'function') { electron.app.quit(); }
+        } catch (e) { log('app.quit failed: ' + (e && e.message)); }
+      }, 1500);
+    }
+    au.checkForUpdates = checkForUpdates;
+    au.downloadUpdate = downloadUpdate;
+    au.quitAndInstall = quitAndInstall;
+    log('GitCode updater installed (current build ' + CURRENT_BUILD + ')');
+  } catch (e) {
+    try { console.log('[bpc-update] install failed: ' + (e && e.stack || e)); } catch (e2) {}
+  }
+})();
+
+const ps = f;(function (g, h) {

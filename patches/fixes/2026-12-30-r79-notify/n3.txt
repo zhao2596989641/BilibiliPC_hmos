@@ -1,0 +1,1 @@
+(this["allowRecommendNotify"] = M?.["on"] !== false, this["allowLiveNotify"] = O?.["on"] !== false, this["allowDynamicNotify"] = N?.["on"] !== false); /* r79: 配置缺省视为开启 */

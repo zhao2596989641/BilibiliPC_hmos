@@ -1,0 +1,85 @@
+# r79 · 消息通知接入鸿蒙 + 检查更新改走 GitCode
+
+- 时间：2026-12-30 23:0x–23:4x
+- 基线：r78 `1.21.2.3137` / `102103137`（已验通过；GitCode 发行版 `v1.21.2.3137` latest）
+- 版本：**r79 = `1.21.2.3138` / versionCode `102103138`**（release，**已出包待主人真机验证**；未上传发行版）
+- 触发：主人（2026-12-30 23:0x）反馈 GitCode 项目简介已在网页端改好；接下来做「消息通知」和「检查更新」：
+  - 消息通知：找原生有哪些通知，接入鸿蒙通知；按实际通知类型设置渠道（不写会归为 OTHER_TYPES，不会弹窗）。
+  - 检查更新：复用前端窗口/链路，渠道改为 GitCode 检查最新安装包；有则自动下载到该软件的下载文件夹，下载完自动打开；按版本号还是日期判断自定。
+
+## 1. 原生通知链路（main/app.js）
+
+- 原生桌面端**系统通知只有三类**（`NotificationService`，`showNotification(G)` 里 `B["Notification"]["isSupported"]()` → `new B["Notification"]({title, body, icon: "", silent: true})` → `.show()`；全 main/app.js 仅此一处构造 Electron Notification）：
+  1. **热门内容推送 / 每周必看**（`PUSH_RECOMMEND`）：`enquireRecommend()` → title `每周必看第N…`，body = subject + `·bilibili通知小助手`；
+  2. **关注UP主更新推送**（`PUSH_DYNAMIC`）：`enquireDynamic()`/`pushDynamic()` → title `你关注的UP主'X'更新啦`；
+  3. **主播开播提醒**（`PUSH_LIVE`）：`enquireLive()`/`pushLive()` → title `你关注的UP主"X"开播啦`。
+- 设置页「消息设置」里的回复我的 / @我的 / 收到的赞 / 私信等是 **B 站消息中心的站内未读**（renderer 调 `x/msgfeed/reply|at|like`、`session_svr/v1/session_svr/*`、`link_setting`），原生 PC 端**不作为系统通知发送**；本次不伪造，保持原生语义。
+- 门控：`NotificationService` 需 `isEnableNotification`（`abTestInfo.enable_system_notification`）、`allowAllNotify`（`appConfig.notification.on`）、`allowRecommendNotify/allowLiveNotify/allowDynamicNotify`、登录、隐私协议、`mainWindowReady` 等。
+
+## 2. CPF 通知桥与缺失绑定
+
+- 链路：Electron 主进程 `Notification` → `libelectron.so` → `libadapter.so NotificationAdapter`（native）→ JS 绑定 → ArkTS `web_engine/src/main/ets/adapter/NotificationAdapter.ets` → `@ohos.notificationManager.publish`。
+- 官方模板 `NotificationAdapterBind.ets` 只绑定了 `SendNotification` / `CloseNotification` / `GetAllNotification`；`libadapter.so` 还会调用 **`NotificationAdapter.CheckNotificationEnabled`** 与 **`NotificationAdapter.RequestNotificationPermission`**（二进制字符串表可证），漏绑 → `Notification.isSupported()` 拿不到 true（`CheckNotificationEnabled` native 返回 bool）→ B 站 `NotificationService.showNotification` 直接跳过，一条系统通知都不发。
+- 鸿蒙通知渠道（MCP `alliance/document/cn/harmonyos-guides/notification-slot`）：
+  - `SOCIAL_COMMUNICATION` / `SERVICE_INFORMATION`：通知中心 + 横幅 + 锁屏 + 铃声/振动 + 状态栏图标 + 自动亮屏；
+  - `CONTENT_INFORMATION` / `UNKNOWN_TYPE` / **`OTHER_TYPES`（`notificationSlotType` 缺省值）**：只有通知中心，**无横幅/锁屏/铃声/状态栏图标** → 不弹窗。
+  - 三类 B 站推送都是用户在「推送设置」里主动订阅的提醒 → 统一走 **`SERVICE_INFORMATION` 服务提醒**（对应 Push 分类 SUBSCRIPTION 订阅）；后续若接入私信/回复/@/赞等互动消息应走 `SOCIAL_COMMUNICATION`。
+
+## 3. r79 实现（通知）
+
+1. `web_engine/src/main/ets/adapter/NotificationAdapter.ets`：
+   - 新增 `checkNotificationEnabled()`：`notificationManager.isNotificationEnabledSync()` 查询；未授权时触发 `requestNotificationPermission()`；**固定返回 true**（「是否支持/可以发」由 `sendNotification` 内授权流程决定；否则首次未授权时 `isSupported()=false` 会先短路，永远走不到 `requestEnableNotification`）。
+   - 新增 `requestNotificationPermission()`：未授权时 `requestEnableNotification(activeContext)`。
+   - 新增 `resolveNotificationSlotType(request)`：title/message 含「每周必看」「更新啦」「开播啦」→ `SERVICE_INFORMATION`；其余保持原逻辑（静音 API<23 → `CONTENT_INFORMATION`，静音 API≥23 / 非静音 → `SOCIAL_COMMUNICATION`）。
+   - `createNotificationRequest` **显式写 `notificationSlotType`**（绝不会落到默认 OTHER_TYPES）；静音时 `soundEnabled=2`，非静音 `0`；`publish` 成功/失败均写日志：`notification pushed id=… slot=… title=…`。
+2. `web_engine/src/main/ets/jsbindings/NotificationAdapterBind.ets`：补绑 `NotificationAdapter.CheckNotificationEnabled`（同步返回 boolean）与 `NotificationAdapter.RequestNotificationPermission`（void）。
+3. 补丁 `patches/fixes/2026-12-30-r79-notify`（`main/app.js` 3 处）：
+   - `isEnableNotification = true`（鸿蒙端不依赖 B 站 AB 开关 `enable_system_notification`）；
+   - `allowAllNotify = I !== false`（配置缺省视为开启，显式 false 才关）；
+   - `allowRecommendNotify / allowLiveNotify / allowDynamicNotify = X?.on !== false`（配置缺省视为开启）。
+
+## 4. 原生检查更新链路（main/app.js + renderer）
+
+- `UpdateService`（app.js）使用 `electron-updater.autoUpdater`（`app-update.yml`：`provider: generic`、`url: https://api.bilibili.com/x/elec-frontend/update/`）；监听 `checking-for-update` / `update-available` / `update-not-available` / `download-progress` / `update-downloaded` / `error`；转成 `eventsService.emitUpdateInfo` → `update/updateInfo`、`emitUpdateDownload` → `update/downloadProgress` 发主窗。
+- renderer `UpdateDialog`（`render/assets/index.458ec876.js` + `index.0990c15c.css`）监听 `update/updateInfo`、`update/downloadProgress`；字段：`isAvailable`、`news`、`isSameVersion`、`iserror`、`isForceUpdate`、`isShowModal`、`percent`、`isDownloaded`；按钮 IPC：`update/downloadUpdate`、`update/quitAndInstall`、`update/cancelUpdate`；设置页「检查更新」→ `update/checkForUpdate`。**本次全部复用，不改 renderer**。
+- `UpdateService` 原逻辑：`checkForUpdate`（自动/手动）→ `autoUpdater.checkForUpdates()`；`update-available` → `compareWithAppVersion(V.version, APP_VERSION)`（semver 只认 3 段；B 站 `APP_VERSION = "1.21.2"`）→ 发 `update/updateInfo`；`shouldStartBackgroundDownload` 仅强更时后台下载；用户点「立即更新」→ `update/downloadUpdate` → `updateService.downloadUpdate()` → `autoUpdater.downloadUpdate(token)`；`update/quitAndInstall` → `autoUpdater.quitAndInstall()`。
+
+## 5. r79 实现（检查更新改走 GitCode）
+
+补丁 `patches/fixes/2026-12-30-r79-update-gitcode`（`main/app.js` 4 处）：
+
+1. **文件开头注入 IIFE**（在任何模块前执行），覆盖 `require("electron-updater").autoUpdater` 的 `checkForUpdates` / `downloadUpdate` / `quitAndInstall`（不替换对象，原 `.on` 监听全保留）：
+   - 查询 `GET https://api.gitcode.com/api/v5/repos/zhao2596989641/BilibiliPC_hmos/releases/latest?type=latest`（公开、无需 token）；失败回退 `GET .../releases?per_page=30` 取版本最高且有 HAP 的 release（跳过 prerelease）。
+   - 选附件：优先 `*-signed.hap`，回退非 unsigned 的 `.hap`；记录 `browser_download_url` / size。
+   - **版本判断：4 段数字版本号比较**（当前构建常量 `CURRENT_BUILD = "1.21.2.3138"`，每次发版与 `AppScope/app.json5` 的 versionName 同步；GitCode tag 去 `v` 后如 `1.21.2.3138`）；`latest <= current` 视为无更新 → `emit("update-not-available", …)`。
+   - 有更新 → 构造与原 electron-updater 同形的 `updateInfo`（`version`、`releaseDate`、`releaseName`、`releaseNotes`、`news`（release body 去 Markdown 标记、截 1200 字）、`path`、`files`…）→ `emit("update-available", info)`；随后 800ms 自动开始下载（若用户先点「立即更新」则 `UpdateService.downloadUpdate` 调我们的 `downloadUpdate(token)`，`state.downloading` 去重）。
+   - 下载：`downloadFile` 用 Node `https/http`，支持 302 重定向（≤8）、超时 30s、取消（`CancellationToken.onCancel` + 全局 `__bpcGitUpdateCancel`）；写 `<dest>.part` 完成后 rename；已存在且大小相等则跳过；`download-progress` 事件含 `total/delta/transferred/percent/bytesPerSecond`（首个带 `isShowModal: true`，约 250–300ms 节流）。
+   - 完成后 `emit("update-downloaded", {…info, isDownloaded:true, path, percent:100})`，500ms 后调用 `require("electron").shell.openPath(hapPath)` 自动打开（CPF `FileAdapter::OpenPath` → `FileManagerAdapter.openVerifiedItem`：`ohos.want.action.viewData` + `FLAG_AUTH_READ/WRITE_URI_PERMISSION`，交由系统默认处理程序/安装器弹窗，**普通应用不能静默安装 HAP**）。
+   - `quitAndInstall()`：对已下载 HAP 再次 `shell.openPath`，1.5s 后 `app.quit()`。
+   - 下载目录：优先 `storeService.getDownloadPath()`（B 站「下载目录」设置；默认 `<videos>/bilibili` 或 `<userData>/bilibili/BiliDownload`），回退 `app.getPath("downloads")/Bilibili-PC`；文件名为 GitCode 附件名（如 `哔哩哔哩-1.21.2.3138-signed.hap`）；下载日志前缀 `[bpc-update]`。
+   - 测试钩子：`Download/.bpc-update-current` 或 `/data/storage/el2/base/cache/.bpc-update-current` 写合法 4 段版本号可临时覆盖「当前版本」（仅测试用，测完删除）。
+2. **UpdateService 构造器暴露 StoreService**：`global["__bpcUpdateStore"] = W`（下载目录用）。
+3. **`cancelDownLoadUpdate`**：保留 `isCanceledByUser = true`，并调用 `global["__bpcGitUpdateCancel"]()` 真正中止下载。
+4. **`checkForUpdate`**：每次检查重置 `isCanceledByUser = false`（修取消后下一轮进度被忽略的问题）。
+- 为何不直接用原 `updateInfo.version` 参与 B 站 `compareWithAppVersion`：它用 `semver.valid`（只认 3 段），4 段返回 null；UpdateService 的 `update-available` 处理中 `W = null` → `isSameVersion=false`，不阻止弹窗，仅 `shouldStartBackgroundDownload` 不触发（自动下载由注入代码自己发起）。`news` 显示在弹窗正文；`forceUpdate` 未设置 → 非强制更新（保留关闭按钮）。
+- `app-update.yml`（忽略文件，不入库）未改；GitCode 渠道完全由覆盖后的 `autoUpdater` 实现。
+
+## 6. 验证
+
+- **本地 Node harness**（mock electron/electron-updater）：
+  - 真实 GitCode API：`latest=v1.21.2.3137`，`current=1.21.2.3138` → `update-not-available`；加 `.bpc-update-current=1.21.2.3136` → `update-available`（news 正常）→ 自动下载启动、302 跟随、进度事件正常（真实大文件 309 MB 测到 86% 手动结束，仅时间不够，非失败）。
+  - 本地 mock server（tag `v9.9.9.9999`，1 MB `.hap` + 302）：`checking-for-update` → `update-available` → 自动下载 → `download-progress` → `update-downloaded`（isDownloaded=true，path 正确）→ `shell.openPath` 自动调用 → 文件落盘大小一致；`news` Markdown 标记已去除。
+- **静态**：`node --check /tmp/app-r79.js` OK（修过 r79 notify 补丁缺分号）；`python3 scripts/verify_asar.py` → `RESULT: PASS`（replay_order 86 patches OK）。
+- **构建**：`python3 scripts/build-signed.py --product default --build-mode release` → `BUILD SUCCESSFUL in 51 s 388 ms`；HAP 内 `module.json` = `102103138 / 1.21.2.3138`；HAP 内 asar md5 `78b71a6f42fe07d213b1cfcba4988954` 与工作区一致；`modules.abc` 含 `NotificationAdapter.CheckNotificationEnabled`、`NotificationAdapter.RequestNotificationPermission`、`SERVICE_INFORMATION`；app.js 含 `bpc-update`/`CURRENT_BUILD = '1.21.2.3138'`/`__bpcUpdateStore`/`__bpcGitUpdateCancel`/`isEnableNotification"] = true`。
+- **产物**：asar **86 补丁** md5 `78b71a6f42fe07d213b1cfcba4988954` / sha256 `82dcb7905c84756917e2dd2e422d3456c12a37ba265daad66522579a9a4c25a8` / 79,370,280 B；signed HAP **309,234,623 B** sha256 `1099ca3cbfb47f1990dedf3d032a7e7afa7680e238f6fe490222fae254bb7aaa`；unsigned HAP **307,612,069 B** sha256 `b3b5d9a34921e4bf0cd8fca6a4a48fdba4809381738d71291b6c375d5211ebd8`；已复制 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3138-{signed,unsigned}.hap`。
+- **待真机验证**：
+  1. 通知：安装 r79 后首次触发推送时应有鸿蒙通知授权弹窗（`requestEnableNotification`），授权后三类推送以服务提醒渠道弹出；日志 `[Notification] ... notification pushed id=... slot=2 ...`（SERVICE_INFORMATION=2）；若未触发可等待 B 站自然推送（每周必看仅周五 18:00 后、开播/动态需关注 UP 主有更新）。
+  2. 检查更新：r79 当前 `1.21.2.3138` > GitCode 当前 latest `v1.21.2.3137` → 设置页「检查更新」应弹「已是最新版本」；要测有更新/下载/自动打开，可在 `v1.21.2.3138` 上传发行版后把 `.bpc-update-current` 写成 `1.21.2.3137` 再检查（或直接等 r80 发布）。
+- **未上传发行版**：r79 待主人真机验证通过后明确放行再 `v1.21.2.3138` latest 上传（signed+unsigned）。
+
+## 7. 文件清单
+
+- ArkTS：`web_engine/src/main/ets/adapter/NotificationAdapter.ets`、`web_engine/src/main/ets/jsbindings/NotificationAdapterBind.ets`
+- asar 补丁：`patches/fixes/2026-12-30-r79-notify`（3 ops）、`patches/fixes/2026-12-30-r79-update-gitcode`（4 ops）
+- 版本/清单：`AppScope/app.json5`（1.21.2.3138 / 102103138）、`vendor/asar/v1.21.2-1/manifest.json`（86 补丁）
+- 文档：`docs/STATUS.md`、`docs/TASKS.md`、`docs/LOGBOOK.md`、`docs/HANDOVER-2026-12-29.md`、`docs/README.md`、`README.md`、`~/Download/com.lyldeer.dshdesktop/Bilibili-PC/构建说明.md`

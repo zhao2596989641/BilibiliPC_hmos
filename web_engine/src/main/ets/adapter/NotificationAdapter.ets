@@ -52,6 +52,9 @@ export class NotificationAdapter extends BaseAdapter {
       if (grant) {
         let notificationRequest = await this.createNotificationRequest(request);
         notificationManager.publish(notificationRequest)
+          .then(() => {
+            LogUtil.info(TAG, `notification pushed id=${request.notificationId} slot=${notificationRequest.notificationSlotType} title=${request.title}`);
+          })
           .catch((error: Base.BusinessError) => {
             LogUtil.error(TAG, `notification push failed :${JSON.stringify(error.message)}`);
           });
@@ -80,6 +83,68 @@ export class NotificationAdapter extends BaseAdapter {
       LogUtil.error(TAG, `getActiveNotificationCount fail: ${JSON.stringify(err)}`);
       callback(new Array<number>());
     });
+  }
+
+  // fix(r79, 2026-12-30): CPF 原生通知绑定补全 —— libadapter.so 会调用 NotificationAdapter.CheckNotificationEnabled /
+  // NotificationAdapter.RequestNotificationPermission，但官方模板 NotificationAdapterBind.ets 未绑定，
+  // 导致 Electron Notification.isSupported() 拿不到结果（B站 NotificationService 直接跳过，一条系统通知都不发）。
+  // CheckNotificationEnabled 固定返回 true：「是否支持/可以发」由 sendNotification 内的授权流程决定，
+  // 否则首次未授权时 isSupported()=false 会先短路，永远走不到 requestEnableNotification。
+  @LogMethod
+  checkNotificationEnabled(): boolean {
+    try {
+      const enabled = notificationManager.isNotificationEnabledSync();
+      LogUtil.info(TAG, `checkNotificationEnabled enabled=${enabled}`);
+      if (!enabled) {
+        this.requestNotificationPermission();
+      }
+      return true;
+    } catch (e) {
+      LogUtil.warn(TAG, `isNotificationEnabledSync failed: ${JSON.stringify(e)}`);
+      return true;
+    }
+  }
+
+  @LogMethod
+  requestNotificationPermission(): void {
+    try {
+      notificationManager.isNotificationEnabled().then((enable: boolean) => {
+        if (enable) {
+          return;
+        }
+        let activeContext = this.ctxAdapter.getActiveContext() as common.UIAbilityContext;
+        if (!activeContext) {
+          LogUtil.error(TAG, 'requestNotificationPermission: Failed to get active context');
+          return;
+        }
+        notificationManager.requestEnableNotification(activeContext).then(() => {
+          LogUtil.info(TAG, 'requestEnableNotification granted');
+        }).catch((err: Base.BusinessError) => {
+          LogUtil.error(TAG, `requestEnableNotification fail: ${JSON.stringify(err)}`);
+        });
+      }).catch((err: Base.BusinessError) => {
+        LogUtil.error(TAG, `requestNotificationPermission isNotificationEnabled fail: ${JSON.stringify(err)}`);
+      });
+    } catch (e) {
+      LogUtil.error(TAG, `requestNotificationPermission exception: ${JSON.stringify(e)}`);
+    }
+  }
+
+  // fix(r79, 2026-12-30): 按实际通知类型设置鸿蒙通知渠道（notificationSlotType），不能留空（默认 OTHER_TYPES 不弹窗）。
+  // 原生 B 站 PC 端的系统通知只有三类推送：每周必看（热门内容推送）、关注UP主更新、主播开播提醒；
+  // 它们都是用户在「推送设置」中主动订阅的提醒 → 服务提醒 SERVICE_INFORMATION（支持横幅/锁屏/铃声，具体以系统通知设置为准）。
+  // 若后续接入私信/回复/@/赞等互动消息，应走社交通信 SOCIAL_COMMUNICATION。
+  private resolveNotificationSlotType(request: NotificationAdapterRequest): notificationManager.SlotType {
+    const text = `${request.title || ''} ${request.message || ''}`;
+    if (text.indexOf('每周必看') >= 0 || text.indexOf('更新啦') >= 0 || text.indexOf('开播啦') >= 0) {
+      return notificationManager.SlotType.SERVICE_INFORMATION;
+    }
+    if (request.silent) {
+      return deviceInfo.sdkApiVersion < 23
+        ? notificationManager.SlotType.CONTENT_INFORMATION
+        : notificationManager.SlotType.SOCIAL_COMMUNICATION;
+    }
+    return notificationManager.SlotType.SOCIAL_COMMUNICATION;
   }
 
   private checkNotificationAuthorization(callback: (grant: boolean)=>void) {
@@ -138,23 +203,14 @@ export class NotificationAdapter extends BaseAdapter {
     if (request.timestamp) {
       notificationRequest.deliveryTime = request.timestamp;
     }
+    // fix(r79, 2026-12-30): 显式设置渠道类型（默认 OTHER_TYPES 不会弹窗）；B站三类推送走服务提醒，其余保持原逻辑。
+    notificationRequest.notificationSlotType = this.resolveNotificationSlotType(request);
     if (request.silent) {
-      if (deviceInfo.sdkApiVersion < 23) {
-        notificationRequest.notificationSlotType =
-         notificationManager.SlotType.CONTENT_INFORMATION;
-      } else {
-        notificationRequest.notificationSlotType =
-          notificationManager.SlotType.SOCIAL_COMMUNICATION;
-      }
       if (notificationRequest.notificationFlags) {
         notificationRequest.notificationFlags.soundEnabled = 2;
       }
-    } else {
-      notificationRequest.notificationSlotType =
-        notificationManager.SlotType.SOCIAL_COMMUNICATION;
-      if (notificationRequest.notificationFlags) {
-        notificationRequest.notificationFlags.soundEnabled = 0;
-      }
+    } else if (notificationRequest.notificationFlags) {
+      notificationRequest.notificationFlags.soundEnabled = 0;
     }
     await this.createWantAgent(request.notificationId, CLICK_EVENT, undefined)
       .then((data) => {

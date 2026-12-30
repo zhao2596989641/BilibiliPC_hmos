@@ -1,0 +1,1 @@
+this["isEnableNotification"] = this["configService"]["abTestInfo"]["enable_system_notification"]

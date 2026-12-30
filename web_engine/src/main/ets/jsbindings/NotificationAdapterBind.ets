@@ -23,10 +23,21 @@ async function getAllNotification(callback: Function) {
   await implNotificationAdapter().getAllNotification(callback);
 }
 
+// fix(r79, 2026-12-30): 补全 CPF libadapter.so 会调用的两个 JS 绑定（官方模板漏绑）。
+function checkNotificationEnabled(): boolean {
+  return implNotificationAdapter().checkNotificationEnabled();
+}
+
+function requestNotificationPermission(): void {
+  implNotificationAdapter().requestNotificationPermission();
+}
+
 export class NotificationAdapterBind {
   static bind() {
     JsBindingUtils.bindFunction('NotificationAdapter.SendNotification', sendNotification);
     JsBindingUtils.bindFunction("NotificationAdapter.CloseNotification", closeNotification);
     JsBindingUtils.bindFunction("NotificationAdapter.GetAllNotification", getAllNotification);
+    JsBindingUtils.bindFunction("NotificationAdapter.CheckNotificationEnabled", checkNotificationEnabled);
+    JsBindingUtils.bindFunction("NotificationAdapter.RequestNotificationPermission", requestNotificationPermission);
   }
 }

@@ -4,6 +4,15 @@
 > 每条尽量带验收判据；完成后在 LOGBOOK 记一笔。
 > **收尾说明（2026-12-26 21:34）**：主人决定「先改到这里」。当前构建 **r38**（见 STATUS）。本文件 r30–r38 段中旧的「待验收/待：」行多为历史过程记录：r34–r36 相关主人已反馈暂未见问题（未逐项复验）；r37/r38 待安装验收；其余可选项已暂缓（见文末「十一、后续（暂缓）」）。
 
+## r79（消息通知接入鸿蒙 + 检查更新改走 GitCode，已出包待主人真机验证）
+
+- [x] **原生通知盘点**：`main/app.js NotificationService` 用 Electron `Notification`，仅三类系统通知——每周必看（热门内容推送）、关注UP主更新、主播开播提醒；设置页的回复/@/赞/私信是站内消息中心未读（renderer 轮询），原生 PC 端不发系统通知，本次不伪造。
+- [x] **通知接入鸿蒙**：补全 CPF `NotificationAdapter` 缺失的 `CheckNotificationEnabled`/`RequestNotificationPermission` JS 绑定（`NotificationAdapterBind.ets`）；`NotificationAdapter.ets` 新增 `checkNotificationEnabled()`（`isNotificationEnabledSync`，未授权触发授权请求，固定返回 true）、`requestNotificationPermission()`（`requestEnableNotification`）、`resolveNotificationSlotType()`（三类 B 站推送 → `SERVICE_INFORMATION` 服务提醒；其余保持原逻辑）；显式写 `notificationSlotType`（避免默认 OTHER_TYPES 不弹窗）并加 publish 日志；`app.js` 补丁 `patches/fixes/2026-12-30-r79-notify` 去掉 AB 开关依赖、配置缺省视为开启。
+- [x] **检查更新改走 GitCode**：`patches/fixes/2026-12-30-r79-update-gitcode`（4 ops）——app.js 开头注入 IIFE 覆盖 `electron-updater.autoUpdater` 的 `checkForUpdates`/`downloadUpdate`/`quitAndInstall`：查公开 `releases/latest?type=latest`（失败回退列表取最高版本）、选 `-signed.hap`、4 段版本号比较、`update-available` 后 800ms 自动下载到 `storeService.getDownloadPath()`（回退 downloads/Bilibili-PC）、复用原 progress/downloaded 事件与前端更新弹窗、下载完成自动 `shell.openPath` 打开 HAP、`quitAndInstall` 重开并退出；保留取消 token 与重置取消态。
+- [x] **本地验证**：Node mock harness 全链路通过（真实 GitCode API 检查 no-update / 本地 mock server 的 update-available → 自动下载 → 302 → progress → update-downloaded → shell.openPath）；`node --check` OK；`verify_asar` PASS（86 补丁）；构建 `BUILD SUCCESSFUL in 51 s 388 ms`。
+- [~] **待主人真机验证 r79**：① 安装 `哔哩哔哩-1.21.2.3138-signed.hap`；② 首次推送时出现通知授权弹窗，授权后三类推送以「服务提醒」渠道弹出（日志 `[Notification] ... notification pushed ... slot=2`）；③ 设置页「检查更新」应提示已是最新（当前 3138 > GitCode latest 3137）；测有更新流程可在 `v1.21.2.3138` 上传后写 `Download/.bpc-update-current`=`1.21.2.3137` 再检查（或等 r80）。
+- [ ] **上传 GitCode 发行版 `v1.21.2.3138`（latest）**：待主人验证通过并明确放行后再上传 signed+unsigned。
+
 ## r78（热门/动态/收藏等卡片长按稍后再看，已验通过）
 
 - [x] **热门/动态/收藏等页面卡片长按显示「稍后再看」**：根因 `cardAt` 只认首页 `.app_home--video-item`，CSS 也只对首页外层生效；热门（综合热门/每周必看/入站必刷/排行榜）、动态、收藏等页面的卡片是 `BiliVideoCard`（根 `.bili-video-card`）且外层类不同 → 长按无反应。修：补丁 `patches/fixes/2026-12-29-r78-card-longpress`（`main/assets/bili-preload.js`，3 处）：① CSS 加 `html.bpc-touch-input .bili-video-card.bpc-longpress-hover .bili-watch-later{display:flex!important}` + `.bili-video-card__mask{visibility:hidden!important;opacity:0!important}`；② `cardAt` 在首页分支后回退 `closest('.bili-video-card')` 且须 `querySelector('.bili-watch-later')`；③ 长按日志带 `cls`。**不新增**任何三点菜单逻辑（无 `.video_card--more` 的卡片不弹菜单；首页仍走 r68/r69 菜单分支）；1 个补丁，总 84 补丁。
