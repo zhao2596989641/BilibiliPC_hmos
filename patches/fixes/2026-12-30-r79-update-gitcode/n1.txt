@@ -1,5 +1,6 @@
 /* ===== fix(r79/r81, 2026-12-30): 检查更新改走 GitCode 发行版（复用 B 站 UpdateService / 前端更新弹窗事件链路） =====
- * - 查询 GitCode 公开仓库最新 Release（无需 token），按 4 段版本号比较（如 1.21.2.3140 > 1.21.2.3138）
+ * - 查询 GitCode 公开仓库 Release（无需 token），取最高合法版本（signed HAP）；版本比较从前往后逐段数字比较：
+ *   1.21.2.3140 先比 1，相同再比 21，相同再比 2，相同再比 3140；缺段补 0；latest 低于/等于当前只提示无更新（不报错、绝不降级）
  * - 选 signed HAP 附件；下载到用户可见的 Download/<bundleName>/（先 systemPreferences.requestDirectoryPermission 申请下载目录权限；
  *   失败/无权限时回退 B 站客户端下载目录 / userData/bilibili/BiliDownload）
  * - 发送与原 electron-updater 相同的事件：checking-for-update / update-available / update-not-available /
@@ -25,8 +26,8 @@
     var REPO = 'BilibiliPC_hmos';
     var API_BASE = 'https://api.gitcode.com/api/v5/repos/' + OWNER + '/' + REPO;
     var API_LATEST = API_BASE + '/releases/latest?type=latest';
-    var API_LIST = API_BASE + '/releases?per_page=30';
-    var CURRENT_BUILD = '1.21.2.3140'; // 每次发版与 AppScope/app.json5 versionName 同步（r81）
+    var API_LIST = API_BASE + '/releases?per_page=100';
+    var CURRENT_BUILD = '1.21.2.3141'; // 每次发版与 AppScope/app.json5 versionName 同步（r82）
     var UA = 'BilibiliPC-Harmony-Updater/1.0';
     var state = {
       info: null, asset: null, release: null, file: null, progress: null,
@@ -35,18 +36,27 @@
 
     function log(msg) { try { console.log('[bpc-update] ' + msg); } catch (e) {} }
     function toError(e) { return e instanceof Error ? e : new Error(String(e)); }
-    function validVersion(v) { return typeof v === 'string' && /^\d+(\.\d+){2,3}$/.test(v.trim()); }
-    function versionParts(v) {
-      var p = String(v).replace(/^v/i, '').trim().split('.');
+    // 版本解析/比较（从前往后逐段比较）：1.21.2.3140 -> [1,21,2,3140]
+    // 规则：
+    //  - 允许 2~4 段纯数字（可带 v 前缀/首尾空白），每段 1~9 位；缺的段按 0 补齐（1.21.2 == 1.21.2.0）
+    //  - 非数字/超过 4 段/带预发布后缀等一律视为无效（返回 null，调用方跳过或报错），不做 parseInt 截断
+    //  - 从第 1 段（大版本）开始逐段比较，只有前面段都相等才比较下一段；第 4 段（构建号）最后比较
+    //  - 返回 1/0/-1；任一版本无效返回 null
+    function parseVersion(v) {
+      if (typeof v !== 'string') { return null; }
+      var s = v.trim().replace(/^v/i, '');
+      if (!/^\d{1,9}(\.\d{1,9}){1,3}$/.test(s)) { return null; }
+      var p = s.split('.');
       var out = [];
       for (var i = 0; i < 4; i++) {
-        var n = parseInt(p[i] || '0', 10);
-        out.push(isNaN(n) ? 0 : n);
+        out.push(i < p.length ? Number(p[i]) : 0);
       }
       return out;
     }
+    function validVersion(v) { return !!parseVersion(v); }
     function compareVersion(a, b) {
-      var x = versionParts(a), y = versionParts(b);
+      var x = parseVersion(a), y = parseVersion(b);
+      if (!x || !y) { return null; }
       for (var i = 0; i < 4; i++) {
         if (x[i] > y[i]) { return 1; }
         if (x[i] < y[i]) { return -1; }
@@ -179,24 +189,28 @@
         asset: asset, raw: rel
       };
     }
+    // 以 release 列表为准，取“最高合法版本且带 HAP 附件”的 release（忽略 prerelease / 非法 tag / 无 HAP 的 release），
+    // 避免 release_status/latest 被误标成低版本时错过更高版本；列表请求失败再回退 latest 接口。
+    function pickHighestFromList(list) {
+      if (!Array.isArray(list)) { throw new Error('release list invalid'); }
+      var best = null;
+      for (var i = 0; i < list.length; i++) {
+        var r = list[i];
+        if (!r || r.prerelease === true) { continue; }
+        var ver = String(r.tag_name || '').replace(/^v/i, '').trim();
+        if (!validVersion(ver)) { continue; }
+        if (!pickAsset(r)) { continue; }
+        if (!best || (compareVersion(ver, best.version) || 0) > 0) {
+          try { best = normalizeRelease(r); } catch (e) {}
+        }
+      }
+      if (!best) { throw new Error('no valid release with HAP asset'); }
+      return best;
+    }
     function fetchLatestRelease() {
-      return requestJson(API_LATEST).then(normalizeRelease).catch(function (err) {
-        log('latest API failed (' + (err && err.message) + '), fallback to release list');
-        return requestJson(API_LIST).then(function (list) {
-          if (!Array.isArray(list)) { throw new Error('release list invalid'); }
-          var best = null;
-          for (var i = 0; i < list.length; i++) {
-            var r = list[i];
-            if (!r || r.prerelease === true) { continue; }
-            var ver = String(r.tag_name || '').replace(/^v/i, '').trim();
-            if (!validVersion(ver) || !pickAsset(r)) { continue; }
-            if (!best || compareVersion(ver, best.version) > 0) {
-              try { best = normalizeRelease(r); } catch (e) {}
-            }
-          }
-          if (!best) { throw new Error('no valid release with HAP asset'); }
-          return best;
-        });
+      return requestJson(API_LIST).then(pickHighestFromList).catch(function (err) {
+        log('release list failed (' + (err && err.message) + '), fallback to latest API');
+        return requestJson(API_LATEST).then(normalizeRelease);
       });
     }
     function buildNews(rel) {
@@ -418,11 +432,25 @@
       state.canceled = false;
       var current = readCurrentVersion();
       log('checking GitCode: current=' + current);
+      if (!validVersion(current)) {
+        log('invalid current version: ' + current);
+        au.emit('error', new Error('invalid current version: ' + current));
+        return;
+      }
       return fetchLatestRelease().then(function (rel) {
         log('latest release: ' + rel.tag + ' asset=' + rel.asset.name + ' size=' + rel.asset.size);
         var cmp = compareVersion(rel.version, current);
+        if (cmp === null) {
+          log('version compare failed: latest=' + rel.version + ' current=' + current);
+          au.emit('error', new Error('invalid version: ' + rel.version + ' / ' + current));
+          return;
+        }
         if (cmp <= 0) {
-          log('no update (latest ' + rel.version + ' <= current ' + current + ')');
+          if (cmp < 0) {
+            log('version regression ignored: latest ' + rel.version + ' < current ' + current + ' (no downgrade)');
+          } else {
+            log('no update (latest ' + rel.version + ' == current ' + current + ')');
+          }
           au.emit('update-not-available', { version: rel.version, releaseName: rel.name, releaseDate: rel.createdAt, files: [] });
           return;
         }
