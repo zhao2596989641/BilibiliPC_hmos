@@ -1,0 +1,1 @@
+n.value=="downloaded"?(m(),g("div",ox,[rx,lx,u("div",ux,[C(N,{class:"normal_vbtn",onClick:bpcOpenFolder},{default:ne(()=>[le("在文件夹中显示")]),_:1}),C(N,{class:"accent_vbtn",onClick:_},{default:ne(()=>[cx]),_:1})])])):L("",!0)

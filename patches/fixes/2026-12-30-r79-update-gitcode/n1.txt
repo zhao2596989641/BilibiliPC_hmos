@@ -1,9 +1,11 @@
-/* ===== fix(r79, 2026-12-30): 检查更新改走 GitCode 发行版（复用 B 站 UpdateService / 前端更新弹窗事件链路） =====
- * - 查询 GitCode 公开仓库最新 Release（无需 token），按 4 段版本号比较（如 1.21.2.3138 > 1.21.2.3137）
- * - 选 signed HAP 附件；下载到 B 站客户端下载目录（storeService.getDownloadPath()，回退 downloads/Bilibili-PC）
+/* ===== fix(r79/r81, 2026-12-30): 检查更新改走 GitCode 发行版（复用 B 站 UpdateService / 前端更新弹窗事件链路） =====
+ * - 查询 GitCode 公开仓库最新 Release（无需 token），按 4 段版本号比较（如 1.21.2.3140 > 1.21.2.3138）
+ * - 选 signed HAP 附件；下载到用户可见的 Download/<bundleName>/（先 systemPreferences.requestDirectoryPermission 申请下载目录权限；
+ *   失败/无权限时回退 B 站客户端下载目录 / userData/bilibili/BiliDownload）
  * - 发送与原 electron-updater 相同的事件：checking-for-update / update-available / update-not-available /
  *   download-progress / update-downloaded / error；UpdateService 与前端更新弹窗保持原链路
- * - 发现更新后自动下载；下载完成自动 shell.openPath 打开 HAP（系统安装器/默认处理程序）；quitAndInstall 重新打开并退出
+ * - 保持上游安装流程：检查更新→弹窗更新日志→用户点「立即更新」才下载（downloadUpdate）→下载完显示「立即安装」（update-downloaded，
+ *   不自动打开）→用户点「立即安装」才 quitAndInstall 打开 HAP 并退出应用
  * - 测试钩子：Download 根目录或 /data/storage/el2/base/cache 下的 .bpc-update-current 可覆盖“当前版本”（仅测试用）
  */
 (function () {
@@ -24,13 +26,12 @@
     var API_BASE = 'https://api.gitcode.com/api/v5/repos/' + OWNER + '/' + REPO;
     var API_LATEST = API_BASE + '/releases/latest?type=latest';
     var API_LIST = API_BASE + '/releases?per_page=30';
-    var CURRENT_BUILD = '1.21.2.3139'; // 每次发版与 AppScope/app.json5 versionName 同步（r80 测试版）
+    var CURRENT_BUILD = '1.21.2.3140'; // 每次发版与 AppScope/app.json5 versionName 同步（r81）
     var UA = 'BilibiliPC-Harmony-Updater/1.0';
     var state = {
       info: null, asset: null, release: null, file: null, progress: null,
-      downloading: false, downloaded: null, canceled: false, autoTimer: null, abort: null
+      downloading: false, downloaded: null, canceled: false, abort: null
     };
-    var openTimer = null;
 
     function log(msg) { try { console.log('[bpc-update] ' + msg); } catch (e) {} }
     function toError(e) { return e instanceof Error ? e : new Error(String(e)); }
@@ -52,7 +53,15 @@
       }
       return 0;
     }
-    function getDownloadDir() {
+    var APP_DIR_NAME = 'com.lyldeer.bilibiliPC';
+    function getPublicDownloadDir() {
+      try {
+        var d = electron.app.getPath('downloads');
+        if (d) { return path.join(d, APP_DIR_NAME); }
+      } catch (e) { log('getPath(downloads) failed: ' + (e && e.message)); }
+      return '';
+    }
+    function getFallbackDownloadDir() {
       try {
         var store = global.__bpcUpdateStore;
         if (store && typeof store.getDownloadPath === 'function') {
@@ -60,14 +69,42 @@
           if (p) { return p; }
         }
       } catch (e) { log('store download path failed: ' + (e && e.message)); }
+      try { return path.join(electron.app.getPath('userData'), 'bilibili', 'BiliDownload'); } catch (e2) {}
+      return '';
+    }
+    function requestDownloadDirPermission(base) {
+      return new Promise(function (resolve) {
+        try {
+          var sp = electron.systemPreferences;
+          if (!sp || typeof sp.requestDirectoryPermission !== 'function') {
+            log('systemPreferences.requestDirectoryPermission unavailable; try direct write');
+            resolve(true);
+            return;
+          }
+          Promise.resolve(sp.requestDirectoryPermission(base)).then(function (ok) {
+            log('requestDirectoryPermission(' + base + ') => ' + ok);
+            resolve(!!ok);
+          }).catch(function (e) {
+            log('requestDirectoryPermission failed: ' + (e && e.message));
+            resolve(false);
+          });
+        } catch (e) {
+          log('requestDirectoryPermission exception: ' + (e && e.message));
+          resolve(false);
+        }
+      });
+    }
+    function ensureWritableDir(dir) {
       try {
-        var v = electron.app.getPath('videos');
-        if (v) { return path.join(v, 'bilibili'); }
-      } catch (e1) {}
-      try {
-        return path.join(electron.app.getPath('downloads'), 'Bilibili-PC');
-      } catch (e2) {}
-      return path.join(electron.app.getPath('userData'), 'bilibili', 'BiliDownload');
+        fs.mkdirSync(dir, { recursive: true });
+        var probe = path.join(dir, '.bpc-write-test-' + Date.now());
+        fs.writeFileSync(probe, 'ok');
+        fs.unlinkSync(probe);
+        return true;
+      } catch (e) {
+        log('dir not writable: ' + dir + ' :: ' + (e && e.message));
+        return false;
+      }
     }
     function readCurrentVersion() {
       var candidates = ['/data/storage/el2/base/cache/.bpc-update-current'];
@@ -265,15 +302,6 @@
         }
       } catch (e) { log('openPath exception: ' + (e && e.message)); }
     }
-    function scheduleOpen(p) {
-      if (openTimer) { clearTimeout(openTimer); }
-      openTimer = setTimeout(function () {
-        openTimer = null;
-        if (state.canceled) { return; }
-        log('auto open downloaded HAP: ' + p);
-        openDownloadedFile(p);
-      }, 500);
-    }
     function copyInfo(info) {
       var out = {};
       for (var k in info) { if (Object.prototype.hasOwnProperty.call(info, k)) { out[k] = info[k]; } }
@@ -292,7 +320,6 @@
     }
     function cancelAll() {
       state.canceled = true;
-      if (state.autoTimer) { clearTimeout(state.autoTimer); state.autoTimer = null; }
       if (state.abort) { try { state.abort(); } catch (e) {} }
     }
     global.__bpcGitUpdateCancel = cancelAll;
@@ -301,13 +328,49 @@
       var info = state.info, asset = state.asset;
       if (!info || !asset) { au.emit('error', new Error('GitCode update info not ready')); return; }
       if (state.downloaded) { emitDownloaded(info, state.downloaded, 0); return; }
-      var dir = getDownloadDir();
-      var dest = path.join(dir, asset.name);
-      var expected = Number(asset.size) || 0;
       state.downloading = true;
       state.canceled = false;
-      state.file = dest;
+      state.file = null;
       state.abort = null;
+      if (token && typeof token.onCancel === 'function') { token.onCancel(cancelAll); }
+      var base = '';
+      try { base = electron.app.getPath('downloads'); } catch (e) { log('getPath(downloads) failed: ' + (e && e.message)); }
+      var ready;
+      if (base) {
+        ready = requestDownloadDirPermission(base).then(function (ok) {
+          var pub = getPublicDownloadDir();
+          if (ok && pub && ensureWritableDir(pub)) { return { dir: pub, pub: true }; }
+          var fb = getFallbackDownloadDir();
+          if (fb && ensureWritableDir(fb)) { return { dir: fb, pub: false }; }
+          return null;
+        });
+      } else {
+        ready = Promise.resolve(null).then(function () {
+          var fb = getFallbackDownloadDir();
+          if (fb && ensureWritableDir(fb)) { return { dir: fb, pub: false }; }
+          return null;
+        });
+      }
+      ready.then(function (target) {
+        if (state.canceled) { state.downloading = false; return; }
+        if (!target) {
+          state.downloading = false;
+          au.emit('error', new Error('no writable download directory'));
+          return;
+        }
+        log('download directory: ' + target.dir + (target.pub ? ' (public Download)' : ' (fallback)'));
+        beginDownload(token, target.dir);
+      }).catch(function (e) {
+        state.downloading = false;
+        au.emit('error', toError(e));
+      });
+    }
+    function beginDownload(token, dir) {
+      var info = state.info, asset = state.asset;
+      if (!info || !asset) { state.downloading = false; return; }
+      var dest = path.join(dir, asset.name);
+      var expected = Number(asset.size) || 0;
+      state.file = dest;
       log('download start: ' + asset.name + ' -> ' + dest + ' (expected ' + expected + ')');
       try {
         if (expected > 0 && fs.existsSync(dest) && fs.statSync(dest).size === expected) {
@@ -315,11 +378,9 @@
           state.downloaded = dest;
           log('already downloaded (size match), skip download');
           emitDownloaded(info, dest, expected);
-          scheduleOpen(dest);
           return;
         }
       } catch (e) {}
-      if (token && typeof token.onCancel === 'function') { token.onCancel(cancelAll); }
       var first = true, lastEmit = 0;
       function onProgress(p) {
         if (state.canceled) { return; }
@@ -343,7 +404,7 @@
         state.progress = finalEv;
         au.emit('download-progress', finalEv);
         emitDownloaded(info, dest, res.size || expected);
-        scheduleOpen(dest);
+        log('download complete; wait for user to click install (no auto open)');
       }).catch(function (err) {
         state.downloading = false;
         state.abort = null;
@@ -352,18 +413,8 @@
         au.emit('error', toError(err));
       });
     }
-    function scheduleAutoDownload(info) {
-      if (state.autoTimer) { clearTimeout(state.autoTimer); }
-      state.autoTimer = setTimeout(function () {
-        state.autoTimer = null;
-        if (state.canceled || state.downloading || state.downloaded || state.info !== info) { return; }
-        log('auto download start');
-        startDownload(null);
-      }, 800);
-    }
     function checkForUpdates() {
       au.emit('checking-for-update');
-      if (state.autoTimer) { clearTimeout(state.autoTimer); state.autoTimer = null; }
       state.canceled = false;
       var current = readCurrentVersion();
       log('checking GitCode: current=' + current);
@@ -393,7 +444,7 @@
         state.canceled = false;
         log('update available: ' + rel.version + ' (current ' + current + ')');
         au.emit('update-available', info);
-        scheduleAutoDownload(info);
+        log('update available dialog shown; waiting for user to click update (no auto download)');
       }).catch(function (err) {
         log('check failed: ' + (err && err.message));
         au.emit('error', toError(err));
@@ -433,5 +484,4 @@
     try { console.log('[bpc-update] install failed: ' + (e && e.stack || e)); } catch (e2) {}
   }
 })();
-
 const ps = f;(function (g, h) {

@@ -1,0 +1,18 @@
+{
+  "inner": "render/assets/index.458ec876.js",
+  "desc": "feat(r81, 2026-12-31): 更新弹窗「下载完成」状态在「立即安装」左侧新增「在文件夹中显示」按钮（normal_vbtn 灰色背景，与取消安装一致，非粉色 accent_vbtn）；点击调用已有 IPC system/showItemInPath(下载的 HAP 路径) 用系统文件管理器打开所在文件夹并定位文件；记录 update/downloadProgress.isDownloaded 事件的 path",
+  "ops": [
+    {
+      "old": "o1.txt",
+      "new": "n1.txt"
+    },
+    {
+      "old": "o2.txt",
+      "new": "n2.txt"
+    },
+    {
+      "old": "o3.txt",
+      "new": "n3.txt"
+    }
+  ]
+}
