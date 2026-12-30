@@ -131,3 +131,17 @@
   - 附件 signed 309,238,495 B（asset `514961`）/unsigned 307,616,389 B（asset `514962`），与本地大小一致；匿名 Range 302→206，`Content-Range: bytes 0-0/309238495`、`bytes 0-0/307616389`；
   - latest 接口返回附件列表包含上述两个 attach。
 - 主人叫停「移除 `.bpc-update-current` 测试钩子」的改动（原本已准备 v4 重建）：**本版已上传、不影响使用，测试钩子先保留，下个版本 r83 发布时顺便删除**；当前 asar 仍是 `53270a9b…`（钩子保留）、工作区干净、aborted 命令未改动任何文件（仅 build-profile.json5 临时态已恢复）。
+
+## 12. 精简 release body（2026-12-31 00:4x）
+
+- 主人反馈：更新弹窗直接用 release body，`v1.21.2.3141` 原 body 过长（截图 800+ 字）观感差，要求缩短。
+- 处理：`PATCH /releases/v1.21.2.3141` 改短 body（217 字 / 5 行）：
+  ```
+  1.21.2.3141（r82）更新内容
+  · 消息通知接入鸿蒙：每周必看 / 关注UP主更新 / 主播开播提醒走「服务提醒」渠道，修复系统通知不触发
+  · 检查更新改走 GitCode：保持原版流程（检查更新 → 更新日志 → 立即更新 → 下载 → 立即安装）
+  · 下载目录改为公共 Download/com.lyldeer.bilibiliPC，新增「在文件夹中显示」
+  · 版本比较加固：从前往后逐段比较，非法版本跳过，低版本不降级
+  ```
+- 匿名复核：latest 仍为 `v1.21.2.3141`（status latest），body 217 字，附件 signed 309,238,495 B（asset 514961）/unsigned 307,616,389 B（asset 514962）未变；`PATCH` 响应 200。
+- SOP：`docs/PLAYBOOK.md` §七 增加「发行版 body / 更新日志规则」——release body 精简到 200~300 字、4~5 行要点式，详细写 sessions；`POST /releases` 必须带 release_status latest。

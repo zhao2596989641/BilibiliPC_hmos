@@ -69,6 +69,7 @@ python3 scripts/build-signed.py
 - 上传大文件（~300MB）可能被网络中断（`curl: (56) Recv failure: Connection aborted`），脚本应重试（重新申请 upload_url）；OBS 预签名 URL 的 headers 一次性有效。`~/.dsh` 的 DSH 凭据不包含 GitCode PAT。
 - 产物命名（主人约定）：`哔哩哔哩-<versionName>-signed.hap` / `哔哩哔哩-<versionName>-unsigned.hap`，与 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/` 同名。
 - **发行版标题规则（主人 2026-12-27 改）**：只写版本号+轮次，如 `1.21.2.3101（r40）` / `1.21.2.3102（r42）` / `1.21.2.3103（r43）`；不要带 `哔哩哔哩 鸿蒙 PC …` 前缀（GitCode `PATCH /releases/{tag}` 的 body 不能为空，改名时需带原 body）。
+- **发行版 body / 更新日志规则（2026-12-31 起，主人要求）**：release body 会直接作为客户端「发现新版本」弹窗的更新日志（更新器 `buildNews` 去掉 Markdown 标记后截 1200 字；弹窗 `white-space: pre-line`、无滚动/无高度上限）→ **必须精简到约 200~300 字、4~5 行要点式**（首行 `1.21.2.xxxx（rNN）更新内容`，下面 `·` 要点），详细说明放 `docs/sessions/`；过长观感差。`POST /releases` 必须带 `"release_status":"latest"`（D-025），`PATCH /releases/{tag}` 需带 name/body/release_status。
 - 发行版页：`https://gitcode.com/{owner}/{repo}/releases/tag/{tag}`；附件下载直链 `https://gitcode.com/{owner}/{repo}/releases/download/{tag}/{name}`（URL 编码中文），匿名 GET 302 到 file-cdn，Range 206。
 - `POST /releases` 在 tag 已存在时直接挂到该 tag；若 tag 不存在则用 `target_commitish` 代建。上传后附件在 API `assets` 中 `type` 为 `attach`（源码包为 `source`）。
 
