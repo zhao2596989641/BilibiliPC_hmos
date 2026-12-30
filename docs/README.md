@@ -13,18 +13,18 @@
 | [TASKS.md](TASKS.md) | 待办清单（含待主人确认项、Phase 0~4） |
 | [UPSTREAM.md](UPSTREAM.md) | 上游版本、链接、校验信息与更新 SOP |
 | [PLAYBOOK.md](PLAYBOOK.md) | 环境、红线、踩坑速查（精简版；完整历史见旧仓） |
-| [LOGBOOK.md](LOGBOOK.md) | 活动流水账（事件 + 指针） |
+| LOGBOOK.md / HANDOVER-*.md | 工作日志与交接文档：**仅本地保存、不入库**（`.gitignore` 忽略；历史提交里仍有旧版本） |
 | [sessions/](sessions/) | 每轮详细记录（如 `2026-12-21-project-init.md`、`2026-12-27-r43-single-decor.md`） |
 | [reports/](reports/) | 专题报告（PHASE1-GoNoGo、PHASE2-shell-feature-inventory、r38-permissions 等） |
 | [../NOTICE.md](../NOTICE.md) / [../LICENSES/](../LICENSES/) | 第三方组件声明与上游许可原文（msojocs bilibili-linux、5-Super-Rookie-5 壳等） |
 
 ## 接手顺序
 
-0. **新对话先读 [HANDOVER-2026-12-29.md](HANDOVER-2026-12-29.md)**（项目总交接：主人原则 / 文档日志规范 / 每轮 SOP / 环境命令 / 当前状态与待办）；专项交接见 [HANDOVER-2026-12-28-pad-top.md](HANDOVER-2026-12-28-pad-top.md)、[HANDOVER-2026-12-28-r68.md](HANDOVER-2026-12-28-r68.md)；最新只读审计 [reports/2026-12-29-r73-code-audit.md](reports/2026-12-29-r73-code-audit.md)；
+0. **新对话先读 HANDOVER-2026-12-29.md**（项目总交接：主人原则 / 文档日志规范 / 每轮 SOP / 环境命令 / 当前状态与待办；**仅本地保存、不入库**）；专项交接见 HANDOVER-2026-12-28-pad-top.md、HANDOVER-2026-12-28-r68.md（同样本地）；最新只读审计 [reports/2026-12-29-r73-code-audit.md](reports/2026-12-29-r73-code-audit.md)；
 1. 读 [STATUS.md](STATUS.md) → 确认当前阶段、待确认项、下一步；
 2. 读 [TASKS.md](TASKS.md) → 看哪些任务可做、依赖什么；
 3. 涉及方案/边界的改动先看 [DECISIONS.md](DECISIONS.md) 与 [ARCHITECTURE.md](ARCHITECTURE.md)；
-4. 动手前后更新 STATUS / TASKS / LOGBOOK，并在 `sessions/` 留一轮记录。
+4. 动手前后更新 STATUS / TASKS / LOGBOOK（LOGBOOK 仅本地），并在 `sessions/` 留一轮记录。
 
 ## 当前状态（2026-12-30，r79 最新构建 1.21.2.3138 待真机验证；r78/r77/r76/r75 已验通过）
 

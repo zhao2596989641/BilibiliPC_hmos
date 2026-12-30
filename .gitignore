@@ -38,3 +38,7 @@ __pycache__/
 .DS_Store
 Thumbs.db
 .bpc-tmp/
+
+# 工作日志与交接文档仅本地保存（2026-12-30 主人要求不入库；历史提交保留）
+/docs/LOGBOOK.md
+/docs/HANDOVER-*.md
