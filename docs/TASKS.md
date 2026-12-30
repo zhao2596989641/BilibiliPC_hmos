@@ -4,6 +4,17 @@
 > 每条尽量带验收判据；完成后在 LOGBOOK 记一笔。
 > **收尾说明（2026-12-26 21:34）**：主人决定「先改到这里」。当前构建 **r38**（见 STATUS）。本文件 r30–r38 段中旧的「待验收/待：」行多为历史过程记录：r34–r36 相关主人已反馈暂未见问题（未逐项复验）；r37/r38 待安装验收；其余可选项已暂缓（见文末「十一、后续（暂缓）」）。
 
+## r81（1.21.2.3140：恢复上游更新流程 + 公共下载目录 + 「在文件夹中显示」按钮）
+
+- [x] **恢复上游安装流程（修上轮自动化一条龙）**：去掉 `scheduleAutoDownload` / `scheduleOpen`；`checkForUpdates` 发现更新只 `emit("update-available")`（前端弹更新日志）→ 用户点「立即更新」→ `update/downloadUpdate` → `UpdateService.downloadUpdate` → 注入 `downloadUpdate(token)` 下载 → 下载完只 `emit("update-downloaded")`（前端显示「立即安装」）→ 用户点「立即安装」→ `update/quitAndInstall` → 注入 `quitAndInstall()` 才 `shell.openPath` 打开并 `app.quit()`。
+- [x] **下载目录改到公共目录**：之前 r79/r80 用 `storeService.getDownloadPath()`，默认 `<app.getPath('videos')>/bilibili`；HarmonyOS 的 videos 目录不可授权写入 → B 站回退 `<userData>/bilibili/BiliDownload`（应用沙箱）。r81 改为 `app.getPath('downloads')/com.lyldeer.bilibiliPC`（`/storage/Users/currentUser/Download/com.lyldeer.bilibiliPC`），下载前调用 `systemPreferences.requestDirectoryPermission(下载目录)` 申请 `READ_WRITE_DOWNLOAD_DIRECTORY`；失败才回退 `storeService.getDownloadPath()`/userData。写入前做写探针，失败自动回退并记日志 `[bpc-update] download directory: ...`。
+- [x] **弹窗加「在文件夹中显示」**：`patches/fixes/2026-12-31-r81-show-in-folder`（renderer `index.458ec876.js` 3 处）：下载完成状态在「立即安装」左侧新增 `normal_vbtn` 灰色按钮「在文件夹中显示」（与取消安装一致，非粉色 `accent_vbtn`）；`update/downloadProgress` 的 `isDownloaded` 事件保存 `path` 到 `bpcDownloadedPath`；点击调用已有 IPC `system/showItemInPath`（主进程 `handleShowItemInPath` → `shell.showItemInFolder` → CPF `FileManagerAdapter.openItemInFolder` 打开文件夹并定位文件）。
+- [x] **本地验证**：Node mock harness 验证 r81 注入逻辑——检查后 1.5s 无自动下载；手动 `downloadUpdate` 才请求目录权限并下载到 `<downloads>/com.lyldeer.bilibiliPC`；下载完不自动打开；手动 `quitAndInstall` 才 `shell.openPath` + `app.quit`（PASS）；renderer `node --check` OK；app.js `node --check` OK；`verify_asar` PASS（87 补丁）；构建 `BUILD SUCCESSFUL in 36 s 901 ms`。
+- [x] **构建/版本**：`1.21.2.3140` / `102103140`；asar 87 补丁 md5 `b5f9c6c04576b0454c2382d093a46d43` / 79,372,847 B / sha256 `eca6eec29930dedded66ecd0b3e30fdc2de749b23db26a22abd1fbac689a96d1`；signed HAP 309,240,248 B（`64221c4c…`）/unsigned 307,614,636 B（`dc2aa4f6…`）；已复制 Download `哔哩哔哩-1.21.2.3140-{signed,unsigned}.hap`（本地构建，未上传大包）；commit `b8e96cc`；tag `v1.21.2.3140`/`v1.21.2.3141` → `b8e96cc`。
+- [x] **测试 Release `v1.21.2.3141`（latest）**：仅上传 424 B 文本占位 `哔哩哔哩-1.21.2.3141-signed.hap`（asset `514905`，非真实 HAP）；release body 写明验证步骤；`v1.21.2.3139` 测试 Release 已撤回（删 341B 附件 + tag，曾恢复 3137 latest 后切到 3141）。
+- [~] **待主人验证 r81（安装 1.21.2.3140）**：① 安装 `哔哩哔哩-1.21.2.3140-signed.hap`；② 设置 → 检查更新 → 只弹 3141 更新日志（不自动下载）；③ 点「立即更新」→ 首次弹出下载目录权限（允许）→ 进度下载 424B 占位文件到 `Download/com.lyldeer.bilibiliPC`；④ 下载完显示「在文件夹中显示」（灰）+「立即安装」（粉），点前者打开文件夹；⑤ 点「立即安装」才打开占位文件（提示无效，预期）并退出应用。
+- [ ] **测完清理**：删除测试 Release `v1.21.2.3141` + tag，恢复 stable latest（`v1.21.2.3137` 或正式上传 3140 后切 3140）；正式版再上传真实 signed HAP。
+
 ## r80（1.21.2.3139 测试版：仅版本号 +1，用于验证 3138 → 3139 检查更新链路）
 
 - [x] **只升版本号（代码不变）**：`AppScope/app.json5` → `1.21.2.3139` / `102103139`；更新器内置 `CURRENT_BUILD` 同步 `1.21.2.3139`（补丁 `2026-12-30-r79-update-gitcode` n1；asar 86 补丁 md5 `09cb20cfe88c9766ebb30a637a3a4f9b` / 79,370,290 B，verify_asar PASS）；构建 `BUILD SUCCESSFUL in 35 s 118 ms`；本地 HAP：signed 309,234,612 B（`b494c79d…`）/unsigned 307,612,079 B（`20b9f083…`）；**未上传大包**。
