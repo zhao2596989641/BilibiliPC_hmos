@@ -107,3 +107,19 @@
 - 构建：r81 `1.21.2.3140` / `102103140`（commit `b8e96cc`）；构建 `BUILD SUCCESSFUL in 36 s 901 ms`；asar 87 补丁 md5 `b5f9c6c04576b0454c2382d093a46d43` / 79,372,847 B / sha256 `eca6eec29930dedded66ecd0b3e30fdc2de749b23db26a22abd1fbac689a96d1`；signed HAP 309,240,248 B（`64221c4c…`）/unsigned 307,614,636 B（`dc2aa4f6…`）；已复制 Download（本地真实 HAP 未上传）；HAP 内确认无 `scheduleAutoDownload`/`scheduleOpen`、含 `requestDirectoryPermission`、`com.lyldeer.bilibiliPC`、`CURRENT_BUILD=1.21.2.3140`、`在文件夹中显示`/`bpcOpenFolder`/`system/showItemInPath`。
 - 发布状态：`v1.21.2.3139` 测试 Release 已撤回（删 341B 附件 asset 514838 + tag；恢复 3137 latest）；新建测试 Release `v1.21.2.3141`（latest，tag `v1.21.2.3141` → `b8e96cc`）仅上传 424 B 文本占位 `哔哩哔哩-1.21.2.3141-signed.hap`（asset `514905`），用于已安装 3140 验证修复流程；tag `v1.21.2.3140` 也指向 `b8e96cc`（无 release，本地包）。
 - 待主人用 1.21.2.3140 真机验证；测完删 3141 测试 Release 并恢复 stable latest。
+
+## 10. r82 版本比较加固 + 正式 Release 1.21.2.3141（2026-12-31 00:1x–00:3x）
+
+- 主人要求（上传 3140 大包中途叫停）：版本比较应**从前往后逐段检查**（1.21.2.3141 先比 1、相同比 21、相同比 2、相同比 3141）；并检查边界——例如误传低版本（如 1.21.2.3040）时会不会报错/错乱。
+- v3 更新器逻辑：
+  - `parseVersion`：允许 2~4 段纯数字（可选 v 前缀/空白），每段 1~9 位，缺段补 0；非数字/超 4 段/预发布后缀/超长段返回 null（不做 parseInt 截断）。
+  - `compareVersion`：从第 1 段到第 4 段逐段比较，前段不等即决定；任一无效返回 null。
+  - `fetchLatestRelease`：改为先请求 `/releases?per_page=100`，`pickHighestFromList` 取「最高合法版本且带 HAP 附件」的 release（跳过 prerelease/非法 tag/无 HAP）；列表失败才回退 `/releases/latest?type=latest`；避免 latest 被误标成低版本时错过更高版本。
+  - `checkForUpdates`：current 非法→error；compare null→error；`latest < current` → 仅 `update-not-available` 并记 `version regression ignored: latest X < current Y (no downgrade)`（不报错、不降级）；`latest == current` → no update；只有 latest > current 才 `update-available`。
+  - 测试钩子 `.bpc-update-current` 仍生效（校验合法版本）。
+- 测试：
+  - 单元测试 15 条 compareVersion：第 1/2/3/4 段决定、3040 vs 3140、相等、缺段补 0、v 前缀、非数字/预发布/5 段/1 段/空串/超 9 位均 PASS。
+  - mock 全流程 6 场景 PASS：低版本列表(3040/3139)对 current 3140 → none 无报错不降级；列表取最高 3140；1.22.0.0 第 2 段升级；2.0.0.0 第 1 段升级；预发布/无 HAP/非法 tag 跳过取 1.21.3.0；列表 500 回退 latest 3040 → none。
+  - r81 流程 harness（不自动下载/不自动打开、手动下载→update-downloaded、手动 quitAndInstall→openPath+quit、public Download/com.lyldeer.bilibiliPC + requestDirectoryPermission）PASS。
+- 版本/构建：r82 = `1.21.2.3141` / `102103141`；commit `403520c`；tag `v1.21.2.3141` → `403520c`；构建 `BUILD SUCCESSFUL in 36 s 94 ms`；asar 87 补丁 md5 `53270a9bdebb5a8817741e0494e6c330` / 79,374,600 B / sha256 `d0b9aa1263e444401dc43b7aa0941c99e309d6f66f79724ee4905f28d19d597c`；signed HAP 309,238,495 B（sha256 `3a8e73f19b9af62c7690ed45996ddb68cd9c8e0ffff954681eccb092f8c5e0eb`）/unsigned 307,616,389 B（sha256 `8899343d2d90f340303abe45956a747a2ebe10d39a9a5971d61c423e4095ab14`）；已复制 Download。
+- 发布：正式 Release `v1.21.2.3141`（name `1.21.2.3141（r82）`，latest，target `403520c`）已创建并核对 `/releases/latest?type=latest` = `v1.21.2.3141`；`v1.21.2.3140` 空 Release/tag 已撤回（曾临时恢复 3137 latest 再切 3141）；`v1.21.2.3141` 原 424B 占位测试 Release 已删。自动上传 signed HAP 时 GitCode 连接中断（PUT 57MB 后 rc=56），主人改口「帮我创建好发行版，我直接在网页上传附件」，已停止上传，release 当前无附件，待主人网页手动上传 `哔哩哔哩-1.21.2.3141-{signed,unsigned}.hap`；上传后复核。

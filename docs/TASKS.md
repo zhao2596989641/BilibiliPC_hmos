@@ -4,6 +4,16 @@
 > 每条尽量带验收判据；完成后在 LOGBOOK 记一笔。
 > **收尾说明（2026-12-26 21:34）**：主人决定「先改到这里」。当前构建 **r38**（见 STATUS）。本文件 r30–r38 段中旧的「待验收/待：」行多为历史过程记录：r34–r36 相关主人已反馈暂未见问题（未逐项复验）；r37/r38 待安装验收；其余可选项已暂缓（见文末「十一、后续（暂缓）」）。
 
+## r82（1.21.2.3141：版本比较加固 + 正式 Release）
+
+- [x] **版本比较逻辑加固（主人要求边界检查）**：从前往后逐段数字比较（`1.21.2.3141` 先比 1、再 21、再 2、最后 3141；缺段补 0）；严格解析（2~4 段纯数字，可带 v 前缀；非数字/超 4 段/预发布后缀/单段超 9 位返回无效并跳过，不做 parseInt 截断）；`fetchLatestRelease` 改为以 release 列表取「最高合法版本且带 HAP 附件」的 release（忽略 prerelease/无 HAP/非法 tag；列表失败才回退 latest 接口）；`latest ≤ current` 只 `update-not-available`，**不报错、不降级**（如误传 1.21.2.3040 被忽略并记日志 `version regression ignored`）；当前版本非法时明确报错不崩溃。
+- [x] **本地验证**：单元测试 15 条 compareVersion 用例全过（第 1/2/3/4 段决定、缺段、v 前缀、非法/预发布/5 段/超长/空串）；mock 全流程 6 场景全过（低版本不降级不报错、最高版本选择、第 2 段/第 1 段升级、非法/预发布/无 HAP 跳过、列表失败回退 latest）；r81 流程回归 harness（不自动下载/不自动打开、手动下载+手动安装）PASS。
+- [x] **构建/版本**：`1.21.2.3141` / `102103141`；asar 87 补丁 md5 `53270a9bdebb5a8817741e0494e6c330` / 79,374,600 B / sha256 `d0b9aa1263e444401dc43b7aa0941c99e309d6f66f79724ee4905f28d19d597c`（verify_asar PASS）；signed HAP 309,238,495 B（`3a8e73f1…`）/unsigned 307,616,389 B（`8899343d…`）；已复制 Download `哔哩哔哩-1.21.2.3141-{signed,unsigned}.hap`；commit `403520c`；tag `v1.21.2.3141` → `403520c`。
+- [x] **正式 Release 已创建**：`v1.21.2.3141`（r82，`release_status: latest`，target `403520c`；`/releases/latest?type=latest` 复核 = `v1.21.2.3141`）；`v1.21.2.3140` 空 Release/tag 已撤回；2139/3138 测试版已撤回。
+- [~] **附件待主人在网页手动上传**：`哔哩哔哩-1.21.2.3141-signed.hap`（309,238,495 B，sha256 `3a8e73f19b9af62c7690ed45996ddb68cd9c8e0ffff954681eccb092f8c5e0eb`）与 `哔哩哔哩-1.21.2.3141-unsigned.hap`（307,616,389 B，sha256 `8899343d2d90f340303abe45956a747a2ebe10d39a9a5971d61c423e4095ab14`）；本地上传脚本因网络断开已停止，改由主人网页上传。
+- [ ] **上传后复核**：匿名/API 查附件 size、匿名 Range 206、`/releases/latest?type=latest` 仍为 3141；复核后更新正式文档。
+- [ ] **r82 真机验证（可选）**：安装 1.21.2.3141 后验证检查更新/下载/立即安装流程；误传低版本场景可后续用测试 release 验证。
+
 ## r81（1.21.2.3140：恢复上游更新流程 + 公共下载目录 + 「在文件夹中显示」按钮）
 
 - [x] **恢复上游安装流程（修上轮自动化一条龙）**：去掉 `scheduleAutoDownload` / `scheduleOpen`；`checkForUpdates` 发现更新只 `emit("update-available")`（前端弹更新日志）→ 用户点「立即更新」→ `update/downloadUpdate` → `UpdateService.downloadUpdate` → 注入 `downloadUpdate(token)` 下载 → 下载完只 `emit("update-downloaded")`（前端显示「立即安装」）→ 用户点「立即安装」→ `update/quitAndInstall` → 注入 `quitAndInstall()` 才 `shell.openPath` 打开并 `app.quit()`。

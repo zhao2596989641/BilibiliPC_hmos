@@ -26,7 +26,13 @@
 3. 涉及方案/边界的改动先看 [DECISIONS.md](DECISIONS.md) 与 [ARCHITECTURE.md](ARCHITECTURE.md)；
 4. 动手前后更新 STATUS / TASKS / LOGBOOK（LOGBOOK 仅本地），并在 `sessions/` 留一轮记录。
 
-## 当前状态（2026-12-31，r81 1.21.2.3140 已构建/测试 Release 3141 已上传，待真机验证；r78/r77/r76/r75 已验通过）
+## 当前状态（2026-12-31，r82 1.21.2.3141 Release 已创建 latest、附件待主人网页上传；r78/r77/r76/r75 已验通过）
+
+最新构建 **r82**：1.21.2.3141 / 102103141（含 r79 通知接入、r81 更新流程恢复/公共下载目录/在文件夹中显示、r82 版本比较加固）；asar 87 补丁 `53270a9b…` / 79,374,600 B；signed HAP 309,238,495 B、unsigned 307,616,389 B；GitCode 发行版 `v1.21.2.3141`（latest，tag `v1.21.2.3141` → `403520c`）已创建，附件（signed/unsigned）待主人网页手动上传；`v1.21.2.3140` 空 Release 已撤回。
+
+### 历史（r81/r80/r79，2026-12-30）
+
+#### 当前状态（2026-12-31，r81 1.21.2.3140 已构建/测试 Release 3141 已上传，待真机验证；r78/r77/r76/r75 已验通过）
 
 最新构建 **r81**：1.21.2.3140 / 102103140（恢复上游更新流程：检查→日志弹窗→用户点「立即更新」才下载→下载完只显示「立即安装」+「在文件夹中显示」→用户点「立即安装」才打开并退出；下载目录公共 `Download/com.lyldeer.bilibiliPC`，先 `requestDirectoryPermission` 申请权限；弹窗新增灰色「在文件夹中显示」按钮走 `system/showItemInPath`）；asar 87 补丁 `b5f9c6c0…` / 79,372,847 B；本地 signed HAP 309,240,248 B、unsigned 307,614,636 B（未上传大包）；GitCode 测试 Release `v1.21.2.3141`（latest）仅 424 B 文本占位 `哔哩哔哩-1.21.2.3141-signed.hap`（asset `514905`）；`v1.21.2.3139` 测试 Release 已撤回。
 

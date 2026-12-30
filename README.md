@@ -5,7 +5,7 @@
 
 ⚠️ **非官方项目**，与哔哩哔哩官方无关。客户端本体版权归上海宽娱数码科技有限公司所有；许可与第三方声明见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
 
-> 📌 **当前阶段（2026-12-31，r81 · 恢复上游更新流程 + 公共下载目录 + 在文件夹中显示 · 1.21.2.3140，待真机验证）**：**版本 1.21.2.3140 / versionCode 102103140**（代码 = r79 通知/GitCode 更新 + r81 流程/目录/按钮修复；r78 已验通过）。更新流程恢复上游：检查更新只弹更新日志、用户点「立即更新」才下载、下载完显示「立即安装」与「在文件夹中显示」、用户点「立即安装」才打开并退出；下载到公共 `Download/com.lyldeer.bilibiliPC`（申请目录权限，失败回退 B 站下载目录）；asar **87 补丁** `b5f9c6c0…` / 79,372,847 B（verify_asar PASS）；本地 signed HAP 309,240,248 B（`64221c4c…`）、unsigned 307,614,636 B（`dc2aa4f6…`）；GitCode 测试 Release `v1.21.2.3141`（latest，tag `b8e96cc`）仅 424 B 文本占位 `哔哩哔哩-1.21.2.3141-signed.hap`（asset `514905`），供已安装 3140 验证；`v1.21.2.3139` 测试 Release 已撤回；工作日志/交接仅本地；见 [docs/sessions/2026-12-30-r79-notify-update.md](docs/sessions/2026-12-30-r79-notify-update.md)。
+> 📌 **当前阶段（2026-12-31，r82 · 版本比较加固 + 正式 Release v1.21.2.3141，附件待网页手动上传）**：**版本 1.21.2.3141 / versionCode 102103141**（含 r79 通知、r81 更新流程/公共下载目录/在文件夹中显示、r82 版本比较加固；r78 已验通过）。版本比较从前往后逐段（1→21→2→3141）；release 列表取最高合法版本且带 HAP；latest≤current 只提示无更新、不报错不降级；asar **87 补丁** `53270a9b…` / 79,374,600 B（verify_asar PASS）；signed HAP 309,238,495 B（`3a8e73f1…`）、unsigned 307,616,389 B（`8899343d…`）；GitCode 发行版 `v1.21.2.3141`（latest）已创建（tag `v1.21.2.3141` → `403520c`），signed/unsigned 附件待主人网页上传；`v1.21.2.3140` 空 Release 已撤回；工作日志/交接仅本地；见 [docs/sessions/2026-12-30-r79-notify-update.md](docs/sessions/2026-12-30-r79-notify-update.md)。
 > 旧项目保留在同级 [`../bilibili-electron-HarmonyOS`](../bilibili-electron-HarmonyOS)（已独立为旧仓库根），只作参考与回退，不再在新项目里继续缝补。
 
 ---
