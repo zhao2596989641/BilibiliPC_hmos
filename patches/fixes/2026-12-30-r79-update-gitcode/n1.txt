@@ -24,7 +24,7 @@
     var API_BASE = 'https://api.gitcode.com/api/v5/repos/' + OWNER + '/' + REPO;
     var API_LATEST = API_BASE + '/releases/latest?type=latest';
     var API_LIST = API_BASE + '/releases?per_page=30';
-    var CURRENT_BUILD = '1.21.2.3138'; // 每次发版与 AppScope/app.json5 versionName 同步（r79）
+    var CURRENT_BUILD = '1.21.2.3139'; // 每次发版与 AppScope/app.json5 versionName 同步（r80 测试版）
     var UA = 'BilibiliPC-Harmony-Updater/1.0';
     var state = {
       info: null, asset: null, release: null, file: null, progress: null,

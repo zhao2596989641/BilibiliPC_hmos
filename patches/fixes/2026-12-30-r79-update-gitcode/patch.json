@@ -1,6 +1,6 @@
 {
   "inner": "main/app.js",
-  "desc": "feat(r79, 2026-12-30): 检查更新渠道改走 GitCode（查询公开 Release 最新 signed HAP、按 4 段版本号比较；自动下载到 B 站客户端下载目录；下载完成自动 shell.openPath 打开 HAP；复用 UpdateService 事件与前端更新弹窗；暴露 __bpcUpdateStore 供取下载目录、cancel 钩子与重置取消态）",
+  "desc": "feat(r79, 2026-12-30): 检查更新渠道改走 GitCode（查询公开 Release 最新 signed HAP、按 4 段版本号比较；自动下载到 B 站客户端下载目录；下载完成自动 shell.openPath 打开 HAP；复用 UpdateService 事件与前端更新弹窗；暴露 __bpcUpdateStore 供取下载目录、cancel 钩子与重置取消态）（r80 测试版仅将内置 CURRENT_BUILD 从 1.21.2.3138 同步为 1.21.2.3139，其余代码不变）",
   "ops": [
     {
       "old": "o1.txt",

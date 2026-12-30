@@ -11,12 +11,13 @@
     //   r77 再 +1 → 3136（冷启动唤醒输入法一次又消失：render/assets/index.458ec876.js 主界面 mc() 的离屏隐藏 input 启动 focus()/200ms blur() 触发软键盘；保留 focus/blur 时序，给该 input 加 readonly + inputmode="none" 抑制虚拟键盘；1 个补丁，总 83 补丁）
     //   r76 再 +1 → 3135（播放页顶栏扩展按钮配色/字体/间距修正：图标 currentColor 跟随播放页主题、.text 继承、图标右距 4px、.extension 左距 10px 与前进/后退按钮间距对齐；bilibili.css 扩展补丁，asar 仍 82 补丁）
     //   versionName = 上游前三段 . 自编译段4位；自编译段 = [第几个大版本][中版本][小版本2位]。
-    //   r79 再 +1 → 3138（消息通知接入鸿蒙：补全 CPF NotificationAdapter 的 CheckNotificationEnabled/RequestNotificationPermission 绑定 + 三类原生推送走服务提醒渠道 SERVICE_INFORMATION；检查更新改走 GitCode Release、自动下载到客户端下载目录并自动打开；2 个 app.js 补丁，总 86 补丁）
-//   本工程为全新重建（旧项目止于 1.21.1.2104，第 2 个大版本）→ 第 3 个大版本、中版本 1、小版本 32 → 3132（r72）、33 → 3133（r74）、34 → 3134（r75）、35 → 3135（r76）、36 → 3136（r77）、37 → 3137（r78）、38 → 3138（r79）；
+    //   r79 再 +1 → 3138（消息通知接入鸿蒙 + 检查更新改走 GitCode；2 个 app.js 补丁，总 86 补丁）
+    //   r80 再 +1 → 3139（测试版：仅版本号 +1，代码与 r79 相同；用于让已安装的 1.21.2.3138 通过 GitCode 检查更新到 3139，验证自动下载/自动打开链路）
+//   本工程为全新重建（旧项目止于 1.21.1.2104，第 2 个大版本）→ 第 3 个大版本、中版本 1、小版本 32 → 3132（r72）、33 → 3133（r74）、34 → 3134（r75）、35 → 3135（r76）、36 → 3136（r77）、37 → 3137（r78）、38 → 3138（r79）、39 → 3139（r80 测试版）；
     //   前三段跟上游 bilibili-linux v1.21.2-1（1.21.2）→ 1.21.2.3132。
     //   versionCode = 1 | 021(补零 minor) | 0 | 3132 = 102103132（旧规则：1|02|00| + 2101 = 102002101）。
-    "versionCode": 102103138,
-    "versionName": "1.21.2.3138",
+    "versionCode": 102103139,
+    "versionName": "1.21.2.3139",
     "icon": "$media:app_layered_image",
     "label": "$string:app_name",
     "configuration": "$profile:configuration",
