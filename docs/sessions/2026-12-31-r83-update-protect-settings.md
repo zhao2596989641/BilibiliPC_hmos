@@ -63,3 +63,12 @@
   - 附件 `-1.21.2.3142-signed.hap`（asset id `976468321`，299 B，digest `sha256:61087e7e5ab281e0d46a8d41c03119ca352de846c4f8bdee2e83e0f0839cc837`）。注意：GitHub API 上传/改名会丢掉非 ASCII 中文前缀，`哔哩哔哩-1.21.2.3142-signed.hap` 实际保存为 `-1.21.2.3142-signed.hap`（前导 `-`）；后续 GitHub fallback 选择附件不能依赖 `哔哩哔哩-` 前缀，按 `-signed.hap` 后缀匹配即可。
   - 匿名核验：Release 网页 200 含标题/正文；附件直链 302→206 `Content-Range: bytes 0-0/299`；完整下载 299 B，sha256 与本地一致。
 - 临时 token 仅存 `/tmp/.gh_token_r83`（chmod 600），用完已删除，未写入仓库/文档/日志；主人应在 GitHub 吊销该 token。GitLab/GitCode token 也已删除临时文件。
+
+## 10. 3143 更新器测试占位 Release（2026-12-31 14:4x）
+
+- 目的：真实 3142 已是最新时无法测试 r83 新更新器的下载保护；创建更高版本 3143 占位 Release，便于安装真实 3142 后点检查更新实测（下载 → 大小+SHA-256 校验 → 立即安装 → 打开 327 B 占位文件提示无效属预期）。
+- GitCode：`POST /releases` → 200；`v1.21.2.3143`，name `1.21.2.3143（r83 更新器测试版）`，latest，target `3ca4beae920b237069c80d5faf505962e8d3dd5c`，body 115 字；上传 327 B 占位 `哔哩哔哩-1.21.2.3143-signed.hap`（asset `516981`，digest `sha256:1c0c996354a3606bdefec148c26161163aeb48d4359c5bf41a9ca6867f4ffad8`）；认证 GET latest/release 200 且 latest=3143；CDN Range 302→206 `bytes 0-0/327`。
+- GitHub：用 classic token（`public_repo`）`POST /releases` → 201；Release id `505013189`，`v1.21.2.3143`，name 同上，target 同上，draft=false/prerelease=false；上传 327 B 占位 → asset id `976475278`，name `-1.21.2.3143-signed.hap`（GitHub API 再次去掉中文前缀），digest `sha256:1c0c9963…`；网页 200、匿名 Range 302→206 `bytes 0-0/327`、完整下载 327 B sha256 与本地一致。
+- 期间观测：GitCode 匿名 API（list/latest）在创建后出现 429 `Threshold: 10W times per user per hour`，认证接口 200；说明共享匿名限流确实会发生，客户端 r83 的 429 降级（不回退 latest/不重试/弹窗重新检查+前往 GitCode 下载）可在此时验证；等限流恢复后再测成功下载。
+- 占位副本：`~/Download/com.lyldeer.dshdesktop/Bilibili-PC/测试占位-1.21.2.3142/`（299 B）与 `测试占位-1.21.2.3143/`（327 B）；GitHub 上传需用 ASCII 文件名（或接受 GitHub 去中文前缀后的 `-1.21.2.3143-signed.hap`）。
+- 清理：临时 GitCode PAT 与 GitHub classic token 文件已删除，未入库/文档/日志；主人应吊销本次对话中出现的 fine-grained 与 classic token。测试完成后需删除 3143 占位 Release/tag，并把 3142 的占位附件替换为真实 HAP。
