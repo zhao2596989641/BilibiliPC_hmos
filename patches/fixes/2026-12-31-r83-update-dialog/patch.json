@@ -1,6 +1,6 @@
 {
   "inner": "render/assets/index.458ec876.js",
-  "desc": "feat(r83, 2026-12-31): 更新弹窗错误态适配 GitCode 下载保护——按错误阶段显示「重新检查/重新下载」+「前往 GitCode 下载」（下载失败打开对应 tag Release 页，检查失败/429 打开 Releases 列表页；通过已有 window/openInBrowser 走系统浏览器）；文案区分限流/下载失败/校验失败/检查失败，替换上游「前往官网下载 app.bilibili.com」；不再引用旧 hoisted vx/hx；r83-fix：错误态按钮改为左灰「前往 GitCode 下载」+ 右粉「重新检查/重新下载」，错误态容器去掉 confirm（改 already_new_btn，space-between 不挤）；同步修「下载成功」两按钮容器去掉 confirm（downLoaded_dialog_btn）避免拥挤",
+  "desc": "feat(r83, 2026-12-31): 更新弹窗错误态适配 GitCode 下载保护——按错误阶段显示「重新检查/重新下载」+「前往 GitCode 下载」（下载失败打开对应 tag Release 页，检查失败/429 打开 Releases 列表页；通过已有 window/openInBrowser 走系统浏览器）；文案区分限流/下载失败/校验失败/检查失败，替换上游「前往官网下载 app.bilibili.com」；不再引用旧 hoisted vx/hx；r83-fix：错误态按钮改为左灰「前往 GitCode 下载」+ 右粉「重新检查/重新下载」，错误态容器去掉 confirm（改 already_new_btn，space-between 不挤）；同步修「下载成功」两按钮容器去掉 confirm（downLoaded_dialog_btn）避免拥挤；r83-fix2：错误弹窗按钮/文案「前往 GitCode 下载」→「前往仓库下载」（左灰；6字在140px按钮内居中，加 textAlign center），点击仍打开 GitCode Releases 页",
   "ops": [
     {
       "old": "o1.txt",

@@ -5,7 +5,7 @@
 
 ⚠️ **非官方项目**，与哔哩哔哩官方无关。客户端本体版权归上海宽娱数码科技有限公司所有；许可与第三方声明见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
 
-> 📌 **当前阶段（2026-12-31，r83-fix · 更新检查修复 + 弹窗按钮布局）**：**版本 1.21.2.3142 / versionCode 102103142**（修复构建，本地已完成待覆盖安装验证；r78~r82 已验/已发布）。修 GitCode releases 默认从旧到新导致 per_page=10 截断新版本、一直提示已是最新：列表加 `direction=desc` + latest 兜底；错误弹窗左灰「前往 GitCode 下载」/右粉「重新检查/重新下载」并去 `confirm` 居中类（下载成功两按钮同样修）；asar 92 补丁 `3d51208e…` / 79,394,923 B（verify_asar PASS）；signed HAP 309,269,598 B（`11ff3843…`）、unsigned 307,643,757 B（`3897069e…`）。测试 Release：GitCode `v1.21.2.3143` latest（327 B 占位 signed，asset 516981）+ GitHub `v1.21.2.3143`（id 505013189，asset 976475278）与 3142 占位均保留；正式 HAP 待测试后上传并清理 3143 占位（详见 `docs/sessions/2026-12-31-r83-update-protect-settings.md`）。
+> 📌 **当前阶段（2026-12-31，r83-fix2 · GitHub 镜像更新检测 + 错误按钮「前往仓库下载」）**：**版本 1.21.2.3142 / versionCode 102103142**（修复构建，本地已完成待覆盖安装验证；r78~r82 已验/已发布）。修 GitCode releases 顺序（direction=desc + latest 兜底）；GitCode 失败（含 429）自动回退 GitHub 镜像 API 查更新（GitHub 直连/ghproxy 镜像下载，大小+SHA-256 校验，403/429 不重试）；错误弹窗左灰「前往仓库下载」（居中，跳 GitCode Releases 页）+ 右粉重试；asar 92 补丁 `c9265d73…` / 79,397,251 B（verify_asar PASS）；signed HAP 309,275,463 B（`595e8f3d…`）、unsigned 307,646,085 B（`bba2a693…`）。测试 Release：GitCode `v1.21.2.3143` latest（327 B 占位）+ GitHub `v1.21.2.3143`（id 505013189）；latest.json 方案待定（GitCode raw 通道已实测可用，5 分钟缓存）。
 > 旧项目保留在同级 [`../bilibili-electron-HarmonyOS`](../bilibili-electron-HarmonyOS)（已独立为旧仓库根），只作参考与回退，不再在新项目里继续缝补。
 
 ---

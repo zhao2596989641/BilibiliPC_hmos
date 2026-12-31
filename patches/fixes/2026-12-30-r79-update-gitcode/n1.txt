@@ -1,5 +1,7 @@
 /* ===== fix(r79/r81/r83, 2026-12-31): 检查更新改走 GitCode 发行版（复用 B 站 UpdateService / 前端更新弹窗事件链路） =====
- * - 查询 GitCode 公开仓库 Release（无需 token），取最高合法版本（signed HAP）；版本号从前往后逐段数字比较；
+ * - 主通道：查询 GitCode 公开仓库 Release（无需 token），取最高合法版本（signed HAP）；版本号从前往后逐段数字比较；
+ * - 兜底：GitCode 检查失败（429/网络/5xx/403）→ GitHub 镜像仓库 API 查 Release（同样取最高合法版本且带 HAP）→ 用 GitHub 附件 digest 校验；
+ *   GitHub 下载优先直连，失败按 GH_MIRROR_PREFIXES 镜像前缀顺序尝试；GitHub 匿名 API 60 次/小时/IP，403/429 不重试直接报错；
  *   latest 低于/等于当前只提示无更新（不报错、不降级）；Release 列表 per_page=10，429 不回退 latest、不自动重试
  * - 选 signed HAP 附件；下载到用户可见的 Download/<bundleName>/（先 systemPreferences.requestDirectoryPermission 申请下载目录权限；
  *   失败/无权限时回退 B 站客户端下载目录 / userData/bilibili/BiliDownload）
@@ -30,6 +32,10 @@
     var API_BASE = 'https://api.gitcode.com/api/v5/repos/' + OWNER + '/' + REPO;
     var API_LATEST = API_BASE + '/releases/latest?type=latest';
     var API_LIST = API_BASE + '/releases?per_page=10&direction=desc';
+    // GitHub 镜像仓库（同名仓库 zhao2596989641/BilibiliPC_hmos；匿名 API 60 次/小时/IP）
+    var GH_API_BASE = 'https://api.github.com/repos/' + OWNER + '/' + REPO;
+    var GH_API_LIST = GH_API_BASE + '/releases?per_page=10';
+    var GH_MIRROR_PREFIXES = ['https://ghproxy.net/', 'https://gh-proxy.com/'];
     var CURRENT_BUILD = '1.21.2.3142'; // 每次发版与 AppScope/app.json5 versionName 同步（r83）
     var UA = 'BilibiliPC-Harmony-Updater/1.0';
     var RELEASES_PAGE = 'https://gitcode.com/' + OWNER + '/' + REPO + '/releases';
@@ -212,7 +218,7 @@
       return {
         version: ver, tag: tag, name: rel.name || tag, body: rel.body || '',
         createdAt: rel.created_at || rel.released_at || rel.updated_at || '',
-        asset: asset, raw: rel
+        asset: asset, raw: rel, source: 'gitcode'
       };
     }
     // 以 release 列表为准，取“最高合法版本且带 HAP 附件”的 release（忽略 prerelease / 非法 tag / 无 HAP 的 release），
@@ -222,7 +228,7 @@
       var best = null;
       for (var i = 0; i < list.length; i++) {
         var r = list[i];
-        if (!r || r.prerelease === true) { continue; }
+        if (!r || r.prerelease === true || r.draft === true) { continue; }
         var ver = String(r.tag_name || '').replace(/^v/i, '').trim();
         if (!validVersion(ver)) { continue; }
         if (!pickAsset(r)) { continue; }
@@ -268,6 +274,15 @@
           log('release list failed (' + (err && err.message) + '), fallback to latest API');
           return apiRequestWithOneRetry(function () { return requestJson(API_LATEST); }, 'latest API')
             .then(normalizeRelease);
+        });
+    }
+    function fetchLatestGitHubRelease() {
+      log('trying GitHub mirror API: ' + GH_API_LIST);
+      return apiRequestWithOneRetry(function () { return requestJson(GH_API_LIST); }, 'GitHub release list')
+        .then(function (list) {
+          var rel = pickHighestFromList(list);
+          rel.source = 'github';
+          return rel;
         });
     }
     function releasePageUrl(rel) {
@@ -529,6 +544,15 @@
       var expected = Number(asset.size) || 0;
       var expectedHash = parseDigest(asset);
       var tmp = dest + '.part';
+      var downloadUrls = [asset.browser_download_url];
+      try {
+        if (state.release && state.release.source === 'github') {
+          for (var mi = 0; mi < GH_MIRROR_PREFIXES.length; mi++) {
+            var mu = GH_MIRROR_PREFIXES[mi] + asset.browser_download_url;
+            if (downloadUrls.indexOf(mu) < 0) { downloadUrls.push(mu); }
+          }
+        }
+      } catch (eDlUrls) {}
       state.file = dest;
       state.verifiedSize = 0;
       state.verifiedSha256 = '';
@@ -617,7 +641,8 @@
             return;
           }
           attempt++;
-          log('download attempt ' + attempt + '/' + MAX_DOWNLOAD_ATTEMPTS);
+          var attemptUrl = downloadUrls[(attempt - 1) % downloadUrls.length];
+          log('download attempt ' + attempt + '/' + MAX_DOWNLOAD_ATTEMPTS + ' url=' + String(attemptUrl).slice(0, 140));
           var first = true, lastEmit = 0;
           function onProgress(p) {
             if (state.canceled) { return; }
@@ -629,7 +654,7 @@
             state.progress = ev;
             au.emit('download-progress', ev);
           }
-          downloadAttempt(asset.browser_download_url, dest, expected, onProgress, function (abort) {
+          downloadAttempt(attemptUrl, dest, expected, onProgress, function (abort) {
             state.abort = abort;
             if (state.canceled) { try { abort(); } catch (e) {} }
           }, function () { return state.canceled; }).then(function (res) {
@@ -657,7 +682,8 @@
               return;
             }
             log('download attempt ' + attempt + ' failed: ' + (err && err.message));
-            if (err && err.retryable === false) {
+            var moreUrls = downloadUrls.length > 1 && attempt < downloadUrls.length;
+            if (err && err.retryable === false && !moreUrls) {
               cleanupAll();
               emitDownloadError(err, info, 'download');
               return;
@@ -785,9 +811,20 @@
         return Promise.resolve();
       }
       var p = fetchLatestRelease().then(function (rel) {
+        return rel;
+      }, function (gcErr) {
+        log('GitCode check failed (' + (gcErr && gcErr.message) + ')' + (is429(gcErr) ? ' (rate limited)' : '') + '; try GitHub mirror');
+        return fetchLatestGitHubRelease().then(function (ghRel) {
+          log('GitHub mirror release: ' + ghRel.tag + ' asset=' + ghRel.asset.name + ' size=' + ghRel.asset.size + ' digest=' + (ghRel.asset.digest || 'none'));
+          return ghRel;
+        }, function (ghErr) {
+          log('GitHub mirror check failed: ' + (ghErr && ghErr.message));
+          throw gcErr;
+        });
+      }).then(function (rel) {
         checkState.lastAt = Date.now();
         checkState.lastRelease = rel;
-        log('latest release: ' + rel.tag + ' asset=' + rel.asset.name + ' size=' + rel.asset.size + ' digest=' + (rel.asset.digest || 'none'));
+        log('latest release: ' + rel.tag + ' source=' + (rel.source || 'gitcode') + ' asset=' + rel.asset.name + ' size=' + rel.asset.size + ' digest=' + (rel.asset.digest || 'none'));
         handleReleaseResult(rel, current);
       }).catch(function (err) {
         log('check failed: ' + (err && err.message) + (is429(err) ? ' (rate limited)' : ''));
