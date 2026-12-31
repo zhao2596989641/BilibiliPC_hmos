@@ -1,0 +1,60 @@
+    // fix(r84, 2026-12-31): 精选页单指点按改为切换「标题」显隐——右下角「标题」按钮 = .bpx-player-ctrl-clear（pcSpecialMode 独有）。
+    // 直接 click 原按钮，按钮自身状态（图标/提示文字/Player_Summary_Change）随之一并切换；不再切换整条控制栏。
+    function selectedTitleButton(video) {
+      try {
+        var c = video && video.closest ? video.closest('.bpx-player-container') : null;
+        if (c) { var b = c.querySelector('.bpx-player-ctrl-clear'); if (b) { return b; } }
+        var shown = document.querySelector('.app_container--selected .app_selected--player.app_selected--shown .bpx-player-ctrl-clear');
+        if (shown) { return shown; }
+        return document.querySelector('.app_container--selected .app_selected--item-active .bpx-player-ctrl-clear');
+      } catch (e) { return null; }
+    }
+    function selectedSingleTap(video) {
+      selTapTimer = null;
+      selLastTapAt = 0;
+      var btn = selectedTitleButton(video);
+      if (btn) {
+        try { btn.click(); tlog('selected single tap toggle title (ctrl-clear)'); return; } catch (eB) {}
+      }
+      // 兜底：按钮尚未挂载时直接切 summary-wrap 显隐；按钮出现后再点会自行同步状态。
+      try {
+        var c2 = video && video.closest ? video.closest('.bpx-player-container') : null;
+        var sw = c2 ? c2.querySelector('.bpx-player-summary-wrap') : null;
+        if (sw) {
+          var hidden = sw.style.display === 'none';
+          sw.style.display = hidden ? 'block' : 'none';
+          tlog('selected single tap toggle title (direct ' + (hidden ? 'show' : 'hide') + ')');
+          return;
+        }
+      } catch (eS) {}
+      tlog('selected single tap title button not found');
+    }
+    function selectedPlayPause(video) {
+      var hasBridge = false;
+      try { hasBridge = document.documentElement && document.documentElement.getAttribute('data-bpc-ctl') === '1'; } catch (e0) {}
+      var container = null;
+      try { container = video && video.closest ? video.closest('.bpx-player-container') : null; } catch (eC) {}
+      if (hasBridge && container) {
+        // fix(r84): 把 bpc-ctl 派发到本视频的播放器容器（bubbles 到 document）而不是 document 本身；
+        // core.js 监听端只让包含 target 的 player 响应，避免精选页预加载的相邻视频 player 收到 playPause 后瞬间出声。
+        try { container.dispatchEvent(new CustomEvent('bpc-ctl', { detail: 'playPause', bubbles: true })); tlog('selected doubletap playPause (bpc-ctl scoped)'); return; } catch (eD) {}
+      }
+      if (video) {
+        try {
+          if (video.paused) { var p = video.play(); if (p && p.catch) { p.catch(function () {}); } } else { video.pause(); }
+          tlog('selected doubletap ' + (video.paused ? 'pause' : 'play') + ' (video fallback)');
+        } catch (e1) { tlog('selected doubletap fallback failed ' + e1); }
+      }
+    }
+    function selectedTap(video) {
+      var now = Date.now();
+      if (now - selLastTapAt < 320) {
+        if (selTapTimer !== null) { clearTimeout(selTapTimer); selTapTimer = null; }
+        selLastTapAt = 0;
+        selectedPlayPause(video);
+        return;
+      }
+      selLastTapAt = now;
+      if (selTapTimer !== null) { clearTimeout(selTapTimer); }
+      selTapTimer = setTimeout(function () { selectedSingleTap(video); }, 320);
+    }

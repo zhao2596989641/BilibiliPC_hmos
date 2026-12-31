@@ -1,0 +1,6 @@
+{
+  "inner": "main/assets/bili-preload.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(r84, 2026-12-31): 精选页触控——单击改为点击当前 player 的 .bpx-player-ctrl-clear（精选页独有「标题」按钮，按钮状态/图标/Player_Summary_Change 同步切换；缺按钮时兜底切 .bpx-player-summary-wrap 显隐）；双击 bpc-ctl(playPause) 改为派发到本视频 .bpx-player-container（bubbles）不再 document 广播，避免预加载的下一视频 player 瞬间出声；无容器时走 video 直接 play/pause 兜底"
+}

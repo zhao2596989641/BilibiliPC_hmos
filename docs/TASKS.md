@@ -4,6 +4,14 @@
 > 每条尽量带验收判据；完成后在 LOGBOOK 记一笔。
 > **收尾说明（2026-12-26 21:34）**：主人决定「先改到这里」。当前构建 **r38**（见 STATUS）。本文件 r30–r38 段中旧的「待验收/待：」行多为历史过程记录：r34–r36 相关主人已反馈暂未见问题（未逐项复验）；r37/r38 待安装验收；其余可选项已暂缓（见文末「十一、后续（暂缓）」）。
 
+## r84（1.21.2.3142 修复包：精选页触控修复）
+
+- [x] **双击漏出下一视频声音（仅触控双击）**：根因 = 精选页每个 SelectedItem 都建 bpx player（预加载相邻项），r55 core.js 在 document 上监听 `bpc-ctl`；触控双击 preload 向 document 广播 `playPause`，相邻 player 也 play 后被 SelectedItem 的 Player_Play 处理器立即 pause → 漏 0.x 秒。修：preload 把 `bpc-ctl` 派发到本视频 `.bpx-player-container`（bubbles）；core.js 监听端 `ev.target` 为元素且不在本 player `nodes.container` 内则忽略（document 级派发仍兼容视频页）。补丁 `2026-12-31-r84-selected-touch-core` + `-preload`。
+- [x] **精选页触控单击改为切「标题」**：`selectedSingleTap(video)` 改为 `click()` 当前 player 的 `.bpx-player-ctrl-clear`（pcSpecialMode 独有「标题」按钮，截图确认右下角「标题」），按钮状态/图标/Player_Summary_Change 同步；缺按钮时兜底切 `.bpx-player-summary-wrap` 显隐；`selectedTap` 定时器传 video。
+- [x] **验证**：逻辑测试 15 项 PASS；`node --check` OK；`verify_asar` PASS（94 补丁）；构建 `BUILD SUCCESSFUL in 35 s 323 ms`；HAP 内 asar md5 `c1878c70…` 一致。
+- [x] **构建产物**：版本仍 `1.21.2.3142` / `102103142`；signed `309,285,563 B`（sha256 `5cf4fe2c…`）/ unsigned `307,652,368 B`（`c8b41360…`）；已覆盖 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3142-{signed,unsigned}.hap`；未上传发行版。
+- [ ] **待主人真机验证 r84**：精选页触控双击暂停/播放不再漏出下一视频声音；单击切换标题显隐且右下角「标题」按钮状态同步；长按 3x / 上下滑切视频不受影响。
+
 ## r83（1.21.2.3142：更新器下载保护 + 自动检查更新 + 状态栏沉浸 + 插件设置主题）
 
 - [x] **更新器下载保护（方案 A + 校验）**：自动重试 2 次（1s/3s 退避）+ Range 从 `.part` 续传；4xx 不重试；429 不回退 latest、不重试；列表 per_page=10；下载完成强制校验最终大小（asset.size/Content-Length/Content-Range）与 SHA-256（GitCode `asset.digest=sha256:…`），**校验通过才 rename `.hap` 并 emit `update-downloaded`（才弹「下载成功/立即安装」）**；失败删除 `.part`；已存在文件大小+SHA-256 均一致才跳过；手动连点 3s/自动检查 5min 复用缓存；移除 `.bpc-update-current` 测试钩子。

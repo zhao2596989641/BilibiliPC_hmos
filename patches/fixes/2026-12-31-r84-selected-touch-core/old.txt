@@ -1,0 +1,1 @@
+try{document.addEventListener("bpc-ctl",(ev)=>{try{const op=ev&&ev.detail;

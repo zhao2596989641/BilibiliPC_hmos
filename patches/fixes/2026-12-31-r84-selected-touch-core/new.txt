@@ -1,0 +1,1 @@
+try{document.addEventListener("bpc-ctl",(ev)=>{try{if(ev&&ev.target&&ev.target.nodeType===1&&this.nodes&&this.nodes.container&&!this.nodes.container.contains(ev.target))return;const op=ev&&ev.detail;

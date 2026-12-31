@@ -1,0 +1,39 @@
+# 2026-12-31 · r84 精选页触控修复（双击漏音 + 单击切标题）
+
+> 构建：**1.21.2.3142 / 102103142**（本地修复包，同版本覆盖，未上传发行版；未真机验证）
+> asar：**94 补丁** `c1878c70f262c9160184f4110624439d` / 79,403,534 B / sha256 `a1e27622591dabe38a1cdfdfa468df41a56ebe98e048b5ea910d9598654ef41b`
+> HAP：signed **309,285,563 B**（sha256 `5cf4fe2c…`）/ unsigned **307,652,368 B**（`c8b41360…`）；`BUILD SUCCESSFUL in 35 s 323 ms`
+
+## 1. 主人反馈
+
+- 精选页双击暂停/开始，会漏出 **0.x 秒下一个视频的声音**，随后消失；**只在触控双击时出现**，点按钮、鼠标键盘都正常。
+- 精选页触控单击改为精选页独有的隐藏/显示「标题」（截图确认就是右下角「标题」按钮），切换后**按钮状态也要同步切换**。
+
+## 2. 根因
+
+- 精选页每个 `SelectedItem` 都会 `createPlayer`（`pcSpecialMode: true`，滑动窗口内预加载相邻视频），每个 player 都因 r55 core.js 补丁在 **`document`** 上注册 `bpc-ctl` 监听。
+- 触控双击时 preload `selectedPlayPause` → `document.dispatchEvent(new CustomEvent('bpc-ctl',{detail:'playPause'}))` → 所有 player 同时收到并各自 `portStore.play()/pause()`；非激活的相邻视频 `play()` 后触发 `Player_Play`，被 `SelectedItem` 的 `Va` 处理器立即 `pause()`（`w.value` 为 false），于是漏出 0.x 秒声音。页面按钮 / 鼠标键盘只操作当前 player，所以正常。
+- 单击原为 `bpc-ctl('toggle')`（切整条控制栏）。「标题」按钮是 core.js 里仅 `pcSpecialMode` 才安装的 `Se` 类：底部右侧 `.bpx-player-ctrl-clear`，点击时切 `summaryWrap.style.display`、图标动画、tooltip，并 emit `Player_Summary_Change`（SelectedItem 的 `Zt`/`R` 据此记录标题隐藏态，切走时自动复位）。所以直接点它就能保证按钮状态同步。
+
+## 3. 改动
+
+- `patches/fixes/2026-12-31-r84-selected-touch-core`（`render/assets/lib/core.js`）：`bpc-ctl` 监听开头加
+  `if(ev&&ev.target&&ev.target.nodeType===1&&this.nodes&&this.nodes.container&&!this.nodes.container.contains(ev.target))return;`
+  —— 元素级派发只命中包含该元素的 player；document 级派发（target 为 document，nodeType 9）保持兼容视频页。
+- `patches/fixes/2026-12-31-r84-selected-touch-preload`（`main/assets/bili-preload.js`）：
+  - 新增 `selectedTitleButton(video)`：优先本视频 `.bpx-player-container .bpx-player-ctrl-clear`；兜底 `.app_container--selected .app_selected--player.app_selected--shown ...` 与 `.app_selected--item-active ...`。
+  - `selectedSingleTap(video)`：改为 `btn.click()`（按钮状态/图标/`Player_Summary_Change` 同步切换）；按钮尚未挂载时兜底切 `.bpx-player-summary-wrap` 的 `display`；`selectedTap` 的定时器改为传 `video`。
+  - `selectedPlayPause(video)`：有桥（`data-bpc-ctl=1`）且找到本视频 `.bpx-player-container` 时，改为 `container.dispatchEvent(new CustomEvent('bpc-ctl',{detail:'playPause',bubbles:true}))`（不再 `document` 广播）；无桥/无容器时走 `video.play()/pause()` 兜底。
+- manifest：`patches`/`replay_order` 追加 2 项（共 94），`result` 与 `bili-preload.js`/`core.js` 的 size/delta 同步。
+
+## 4. 验证
+
+- 逻辑测试 15 项全部 PASS（`/tmp/test_r84_selected_touch.js`）：单击点当前容器 `.bpx-player-ctrl-clear` 且不广播；双击只在容器派发 `playPause`（bubbles=true）且不触发直接 play/pause；双击取消防单击；无桥时 video 直接 play/pause；缺按钮时 summary-wrap 显隐兜底；core 过滤语义（元素级只命中目标 player、document 级仍全响应）。
+- `node --check`（preload / core.js）通过；`python3 scripts/verify_asar.py` **PASS**（94 补丁）；构建成功，HAP 内 asar md5 与工作区一致，preload/core 标记都在。
+- **未真机验证**：待主人用同版本 3142 覆盖安装后测试。
+
+## 5. 注意
+
+- 精选页单击**不再切换控制栏**（按主人要求改为切「标题」）；长按 3x、上下滑切视频、双击暂停/播放保持不变。
+- 若单击时按钮还没挂载会走 summary-wrap 兜底（按钮状态此时可能暂不同步，等按钮出现后再点即恢复同步）；正常进入精选页后按钮已存在。
+- 版本仍保持 `1.21.2.3142`（方便同版本覆盖安装；3143 仍是更新器测试占位 Release）。

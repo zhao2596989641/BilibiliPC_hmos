@@ -1,0 +1,33 @@
+    function selectedSingleTap() {
+      selTapTimer = null;
+      selLastTapAt = 0;
+      bpcCtl('toggle');
+      tlog('selected single tap toggle');
+    }
+    function selectedPlayPause(video) {
+      var hasBridge = false;
+      try { hasBridge = document.documentElement && document.documentElement.getAttribute('data-bpc-ctl') === '1'; } catch (e0) {}
+      if (hasBridge) {
+        bpcCtl('playPause');
+        tlog('selected doubletap playPause (bpc-ctl)');
+        return;
+      }
+      if (video) {
+        try {
+          if (video.paused) { var p = video.play(); if (p && p.catch) { p.catch(function () {}); } } else { video.pause(); }
+          tlog('selected doubletap ' + (video.paused ? 'pause' : 'play') + ' (video fallback)');
+        } catch (e1) { tlog('selected doubletap fallback failed ' + e1); }
+      }
+    }
+    function selectedTap(video) {
+      var now = Date.now();
+      if (now - selLastTapAt < 320) {
+        if (selTapTimer !== null) { clearTimeout(selTapTimer); selTapTimer = null; }
+        selLastTapAt = 0;
+        selectedPlayPause(video);
+        return;
+      }
+      selLastTapAt = now;
+      if (selTapTimer !== null) { clearTimeout(selTapTimer); }
+      selTapTimer = setTimeout(selectedSingleTap, 320);
+    }

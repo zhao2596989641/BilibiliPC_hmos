@@ -1,0 +1,6 @@
+{
+  "inner": "render/assets/lib/core.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "fix(r84, 2026-12-31): bpc-ctl 监听端按事件 target 限定作用范围——ev.target 为元素且不在本 player 的 nodes.container 内时忽略（document 级派发仍兼容视频页）；配合 preload 精选页把 playPause 派发到当前 player 容器，避免多个精选 player 一起响应"
+}

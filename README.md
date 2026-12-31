@@ -5,7 +5,7 @@
 
 ⚠️ **非官方项目**，与哔哩哔哩官方无关。客户端本体版权归上海宽娱数码科技有限公司所有；许可与第三方声明见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
 
-> 📌 **当前阶段（2026-12-31，r83-fix3 · latest.json 静态优先通道）**：**版本 1.21.2.3142 / versionCode 102103142**（修复构建，本地已完成待覆盖安装验证；r78~r82 已验/已发布）。更新检查/下载优先静态 `latest.json`（raw.gitcode.com 主 → GitHub raw 备，带 t 破缓存），零 API 调用；manifest 直链优先 GitCode CDN → GitHub CDN/ghproxy 镜像，大小+SHA-256 校验；失败才回退 GitCode API → GitHub API → 左灰「前往仓库下载」（居中，跳 GitCode Releases 页）+ 右粉重试；asar 92 补丁 `2959b914…` / 79,401,253 B（verify_asar PASS）；signed HAP 309,279,653 B（`1fa1b19b…`）、unsigned 307,650,087 B（`9f61681c…`）。`latest.json` 当前指向 3143 占位（327 B）；正式 HAP 上传后需同步更新 latest.json；测试 Release GitCode `v1.21.2.3143` latest + GitHub `v1.21.2.3143`（id 505011793? 实际 505013189）保留。
+> 📌 **当前阶段（2026-12-31，r84 精选页触控修复）**：**版本 1.21.2.3142 / versionCode 102103142**（同版本修复包，本地已完成待覆盖安装验证；r78~r82 已验/已发布）。精选页触控：双击暂停/播放只作用当前 player（修漏出下一视频 0.x 秒声音，bpc-ctl 改为容器级派发 + core.js 按 target 过滤）；单击改为切换右下角「标题」按钮 `.bpx-player-ctrl-clear`（按钮状态同步，不再切控制栏）；asar 94 补丁 `c1878c70…` / 79,403,534 B（verify_asar PASS）；signed HAP 309,285,563 B（`5cf4fe2c…`）、unsigned 307,652,368 B（`c8b41360…`）。r83-fix3（latest.json 静态优先通道、GitHub 镜像更新兜底、更新弹窗按钮/文案）仍在本包内；`latest.json` 当前指向 3143 占位（327 B）；正式 HAP 上传后需同步更新 latest.json；测试 Release GitCode `v1.21.2.3143` latest + GitHub `v1.21.2.3143`（id 505013189）保留。
 > 旧项目保留在同级 [`../bilibili-electron-HarmonyOS`](../bilibili-electron-HarmonyOS)（已独立为旧仓库根），只作参考与回退，不再在新项目里继续缝补。
 
 ---
