@@ -54,3 +54,12 @@
 ## 8. 待主人事项
 
 1. 安装真实 3142 真机验证；2. 给 GitHub PAT 或网页创建 GitHub Release（占位或正式）；3. 测试通过后替换 GitCode 3142 占位附件为真实 signed+unsigned HAP，更新 release 名称/body（200~300 字要点式），GitHub 同上；4. 如需测 3143 占位请说一声。
+
+## 9. GitHub 测试 Release（2026-12-31 14:4x）
+
+- 先用主人提供的 fine-grained token 尝试创建 Release，403 `Resource not accessible by personal access token`；响应头 `x-accepted-github-permissions: contents=write`，确认该 token 缺 Contents: Read and write（可能未选中仓库/未开该权限）。
+- 主人改用 classic token（`X-OAuth-Scopes: public_repo`）后成功：
+  - Release id `505011793`，tag `v1.21.2.3142`，name `1.21.2.3142（r83 测试版）`，target `de0dc208d1fb174e6344771573bf0cb8682c2e83`，draft=false/prerelease=false，页面 <https://github.com/zhao2596989641/BilibiliPC_hmos/releases/tag/v1.21.2.3142>。
+  - 附件 `-1.21.2.3142-signed.hap`（asset id `976468321`，299 B，digest `sha256:61087e7e5ab281e0d46a8d41c03119ca352de846c4f8bdee2e83e0f0839cc837`）。注意：GitHub API 上传/改名会丢掉非 ASCII 中文前缀，`哔哩哔哩-1.21.2.3142-signed.hap` 实际保存为 `-1.21.2.3142-signed.hap`（前导 `-`）；后续 GitHub fallback 选择附件不能依赖 `哔哩哔哩-` 前缀，按 `-signed.hap` 后缀匹配即可。
+  - 匿名核验：Release 网页 200 含标题/正文；附件直链 302→206 `Content-Range: bytes 0-0/299`；完整下载 299 B，sha256 与本地一致。
+- 临时 token 仅存 `/tmp/.gh_token_r83`（chmod 600），用完已删除，未写入仓库/文档/日志；主人应在 GitHub 吊销该 token。GitLab/GitCode token 也已删除临时文件。

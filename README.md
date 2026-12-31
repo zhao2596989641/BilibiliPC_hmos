@@ -5,7 +5,7 @@
 
 ⚠️ **非官方项目**，与哔哩哔哩官方无关。客户端本体版权归上海宽娱数码科技有限公司所有；许可与第三方声明见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
 
-> 📌 **当前阶段（2026-12-31，r83 · 更新器下载保护 + 自动检查更新 + 状态栏沉浸 + 插件设置深浅色）**：**版本 1.21.2.3142 / versionCode 102103142**（r83，本地构建已完成，待真机验证；r78~r82 已验/已发布）。更新器：自动重试 2 次 + Range 续传 + 大小/SHA-256 校验通过才弹「立即安装」+ 429 降级 + 错误态「重新检查/重新下载」与「前往 GitCode 下载」+ 移除 `.bpc-update-current` 钩子；设置页启动选项新增「自动检查更新」；插件设置鸿蒙设置改卡片式 + 新增「状态栏沉浸」+ AntD 深浅色跟随软件主题；状态栏图标随应用主题实时反色；asar 92 补丁 `4ba8156d…` / 79,393,546 B（verify_asar PASS）；signed HAP 309,270,977 B（`a0bd9398…`）、unsigned 307,642,380 B（`12a4ae27…`）。GitCode 测试 Release `v1.21.2.3142`（latest，占位 299 B signed，待传正式 HAP；详见 `docs/sessions/2026-12-31-r83-update-protect-settings.md`）。
+> 📌 **当前阶段（2026-12-31，r83 · 更新器下载保护 + 自动检查更新 + 状态栏沉浸 + 插件设置深浅色）**：**版本 1.21.2.3142 / versionCode 102103142**（r83，本地构建已完成，待真机验证；r78~r82 已验/已发布）。更新器：自动重试 2 次 + Range 续传 + 大小/SHA-256 校验通过才弹「立即安装」+ 429 降级 + 错误态「重新检查/重新下载」与「前往 GitCode 下载」+ 移除 `.bpc-update-current` 钩子；设置页启动选项新增「自动检查更新」；插件设置鸿蒙设置改卡片式 + 新增「状态栏沉浸」+ AntD 深浅色跟随软件主题；状态栏图标随应用主题实时反色；asar 92 补丁 `4ba8156d…` / 79,393,546 B（verify_asar PASS）；signed HAP 309,270,977 B（`a0bd9398…`）、unsigned 307,642,380 B（`12a4ae27…`）。GitCode 测试 Release `v1.21.2.3142`（latest，299 B 占位 signed）+ GitHub 测试 Release `v1.21.2.3142`（id 505011793，占位附件 `-1.21.2.3142-signed.hap` 299 B，匿名 Range 206 已核验）；正式 signed+unsigned HAP 待测试后上传（详见 `docs/sessions/2026-12-31-r83-update-protect-settings.md`）。
 > 旧项目保留在同级 [`../bilibili-electron-HarmonyOS`](../bilibili-electron-HarmonyOS)（已独立为旧仓库根），只作参考与回退，不再在新项目里继续缝补。
 
 ---
