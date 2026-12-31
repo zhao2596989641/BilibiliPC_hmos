@@ -11,9 +11,9 @@
 - [x] **验证**：逻辑测试 15 项 PASS；`node --check` OK；`verify_asar` PASS（94 补丁）；构建 `BUILD SUCCESSFUL in 35 s 323 ms`；HAP 内 asar md5 `c1878c70…` 一致。
 - [x] **构建产物**：版本仍 `1.21.2.3142` / `102103142`；signed `309,285,563 B`（sha256 `5cf4fe2c…`）/ unsigned `307,652,368 B`（`c8b41360…`）；已覆盖 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3142-{signed,unsigned}.hap`；未上传发行版。
 - [x] **主人真机验证 r84（2026-12-31 16:35）**：主人反馈「看起来没啥问题」（精选页双击不再漏音、单击切标题按钮状态同步）。
-- [x] **v1.21.2.3142 Release 完善（2026-12-31 16:4x）**：GitCode + GitHub 两侧名称改 `1.21.2.3142（r84）`，body 换 278 字 5 行要点式（r83 更新器/latest.json/设置项 + r84 精选页触控，符合 200~300 字规则），删除 299 B 占位附件（GitCode asset 516960 / GitHub asset 976468321，DELETE 204；现两侧均无 attach）；GitCode `release_status` 保持 `none`，`v1.21.2.3143` 仍 latest 供主人测试；`latest.json` 仍指向 3143（未改，保证测试更新流程）。
+- [x] **v1.21.2.3142 Release 完善（2026-12-31 16:4x）**：GitCode + GitHub 两侧名称改 `1.21.2.3142（r84）`，body 初版 278 字技术向，主人 17:5x 要求改大众化文案 → 已换 159 字 5 行（像商用 App 更新日志：优化更新体验/修复已是最新/设置项/精选页；GitCode+GitHub PATCH 200 复核），删除 299 B 占位附件（GitCode asset 516960 / GitHub asset 976468321，DELETE 204；现两侧均无 attach）；GitCode `release_status` 保持 `none`，`v1.21.2.3143` 仍 latest 供主人测试；`latest.json` 仍指向 3143（未改，保证测试更新流程）。
 - [ ] **待主人上传真实 HAP**：把 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3142-signed.hap`（309,285,563 B，sha256 `5cf4fe2c…`）与 `-unsigned.hap`（307,652,368 B，`c8b41360…`）上传到 GitCode/GitHub `v1.21.2.3142`（GitHub 会去掉中文前缀成 `-1.21.2.3142-signed.hap` / `-1.21.2.3142-unsigned.hap`）。
-- [ ] **主人测完删除 3143 占位 Release 后**：把 GitCode `v1.21.2.3142` `release_status` 置 `latest`；更新仓库根 `latest.json` 指向 3142（version 1.21.2.3142、size 309,285,563、sha256 `5cf4fe2c…`、assetName `哔哩哔哩-1.21.2.3142-signed.hap`、github.assetName `-1.21.2.3142-signed.hap`、downloadUrl/releaseUrl/body）并 commit+push main；验证 raw.gitcode / GitHub raw。
+- [ ] **主人测完删除 3143 占位 Release 后**：把 GitCode `v1.21.2.3142` `release_status` 置 `latest`；更新仓库根 `latest.json` 指向 3142（version 1.21.2.3142、size 309,285,563、sha256 `5cf4fe2c…`、assetName `哔哩哔哩-1.21.2.3142-signed.hap`、github.assetName `-1.21.2.3142-signed.hap`、downloadUrl/releaseUrl/body=3142 的大众化更新文案）并 commit+push main；验证 raw.gitcode / GitHub raw。
 
 
 ## r83（1.21.2.3142：更新器下载保护 + 自动检查更新 + 状态栏沉浸 + 插件设置主题）
@@ -35,7 +35,7 @@
 - [x] **r83-fix3（2026-12-31 17:1x，版本仍 1.21.2.3142）**：新增根目录 `latest.json` 并作为首选检查/下载通道：检查顺序 latest.json（raw.gitcode.com 主 → raw.githubusercontent.com 备，带 `t=` 破缓存）→ GitCode API → GitHub API；下载优先 manifest 的 GitCode CDN 直链 → GitHub CDN → ghproxy 镜像，重试/Range/大小+SHA-256 不变；常规路径零 API 调用。mock 4 场景（GitCode raw 命中零 API、GitCode raw 失败切 GitHub raw、两者失败回退 GitCode API、manifest 下载 404 切 GitHub 直链）ALL PASS；真实网络 LIVE PASS（raw.gitcode.com→manifest 3143 占位 327B→GitCode CDN→sha256 校验通过，零 API）。实测 raw.gitcode.com 对新推送 latest.json 有几分钟 403「暂不支持预览」传播窗口，GitHub raw 备份可即时兜底；jsDelivr/raw.atomgit.com/GitCode API raw 亦可访问。asar 92 补丁 `2959b914…`/79,401,253 B verify_asar PASS；signed 309,279,653 B（`1fa1b19b…`）/unsigned 307,650,087 B（`9f61681c…`），已覆盖 Download 的 3142 包。**发版 SOP：每次上传正式 HAP 后必须同步更新 latest.json（size/sha256/body/url）并 push main**。
 - [~] **待主人安装 3142 真机验证**：① 更新弹窗/下载保护（注意 3142 已是最新，要测新更新器需更高版本占位 Release，如 3143，或另行验证）；② 设置「自动检查更新」开关与重启持久化；③ 插件设置「状态栏沉浸」开关、重启持久化、自由多窗↔普通模式切换、状态栏图标随主题实时反色；④ 插件设置卡片 UI 与深浅色跟随；⑤ 开机自动启动文字不置灰。
 - [x] **GitHub 测试 Release（2026-12-31 14:4x）**：用主人临时 classic PAT（`public_repo`）创建 `v1.21.2.3142` Release（id `505011793`，name `1.21.2.3142（r83 测试版）`，target `de0dc20`，非 draft/非 prerelease），上传 299 B 占位附件 `-1.21.2.3142-signed.hap`（asset `976468321`，digest `sha256:61087e7e…`）；GitHub API 上传/改名会去掉非 ASCII 中文前缀（原 `哔哩哔哩-…` → `-…`）；网页 200、匿名 Range 302→206 `bytes 0-0/299`、完整下载 sha256 一致；临时 token 已删除，待主人吊销。
-- [ ] **正式发行**：测试通过后删除 GitCode 3142 占位附件/Release（或直接替换）并上传真实 signed+unsigned HAP（本地：`~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3142-{signed,unsigned}.hap`），更新 release body 为 200~300 字要点式；同步 GitHub Release。
+- [ ] **正式发行**：测试通过后删除 GitCode 3142 占位附件/Release（或直接替换）并上传真实 signed+unsigned HAP（本地：`~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3142-{signed,unsigned}.hap`），release body 用大众化更新日志（参考 3142 的 159 字风格，见 PLAYBOOK §七）；同步 GitHub Release。
 
 ## r82（1.21.2.3141：版本比较加固 + 正式 Release）
 

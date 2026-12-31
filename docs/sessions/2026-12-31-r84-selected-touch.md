@@ -41,9 +41,9 @@
 ## 6. v1.21.2.3142 Release 完善（2026-12-31 16:4x）
 
 - 主人真机测试 r84 后反馈「看起来没啥问题」；要求完善 3142 Release（HAP 附件主人自己上传），3143 测试 Release 保留。
-- GitCode `v1.21.2.3142`（token API）：`PATCH /releases/v1.21.2.3142` `{name:"1.21.2.3142（r84）", body:<278 字 5 行>, release_status:"none"}` → 200，`release_status` 仍 `none`（`v1.21.2.3143` 仍 latest）；`DELETE /releases/v1.21.2.3142/attach_files/516960?access_token=…`（299 B 占位）→ 204；复测 assets 只剩 4 条 source、无 attach。
+- GitCode `v1.21.2.3142`（token API）：`PATCH /releases/v1.21.2.3142` `{name:"1.21.2.3142（r84）", body:<初版 278 字 5 行，后改为 159 字大众化文案>, release_status:"none"}` → 200，`release_status` 仍 `none`（`v1.21.2.3143` 仍 latest）；`DELETE /releases/v1.21.2.3142/attach_files/516960?access_token=…`（299 B 占位）→ 204；复测 assets 只剩 4 条 source、无 attach。
 - GitHub `v1.21.2.3142`（id 505011793）：`PATCH /releases/505011793` `{name, body}` → 200；`DELETE /releases/assets/976468321`（299 B 占位 `-1.21.2.3142-signed.hap`）→ 204；复测 assets 为空，网页标题 `Release 1.21.2.3142（r84）`，body 显示正确。
-- Release body（278 字，5 行，符合 200~300 字规则）：
+- Release body 初版（278 字、5 行，技术向；**已被主人要求替换，见下方修订**）：
   ```
   1.21.2.3142（r84）更新内容
   · 检查更新/下载优先读取静态 latest.json（不占 API 额度），GitCode 失败自动回退 GitHub 镜像；下载支持断点续传、重试与大小/SHA-256 校验
@@ -53,3 +53,18 @@
   ```
 - 保持未动：`v1.21.2.3143`（GitCode latest，327 B 占位；GitHub id 505013189，`-1.21.2.3143-signed.hap`）、仓库根 `latest.json` 仍指向 3143（保证主人继续测试 3143 更新流程；3143 删除后再改为 3142 并 push）。
 - 临时 token 文件已删除；主人之前发过的 classic/fine-grained GitHub token 仍建议吊销。
+
+### 6.1 更新日志文案改为大众化（2026-12-31 17:5x，主人要求）
+
+- 主人反馈：更新日志不需要写这么详细，按大众能理解的方式、像市面上商用 App 的更新日志写就行。
+- 处理：GitCode + GitHub `v1.21.2.3142` Release body 均 `PATCH` 为 **159 字 5 行**大众化文案（均 200 复核）；`name` 保持 `1.21.2.3142（r84）`；GitCode `release_status` 仍 `none`（3143 仍 latest）；占位附件此前已删、无 attach。
+- 现行文案（与两端 Release 一致；后续 latest.json 指向 3142 时 `body` 也用它）：
+  ```
+1.21.2.3142（r84）更新内容
+· 优化更新体验：检查更新更稳定，下载支持断点续传与自动校验
+· 修复部分情况下一直提示「已是最新版本」的问题
+· 设置新增「自动检查更新」开关与「状态栏沉浸」选项，界面和状态栏图标自动适配深浅色
+· 精选页：修复双击暂停/播放时短暂出现其他视频声音的问题，单击可切换标题显示
+  ```
+- 规则同步到 `docs/PLAYBOOK.md` §七：按商用 App 更新日志写，只写用户可感知的变化，不写 latest.json / API / SHA-256 / Release 列表等技术名词，3~5 条要点、100~250 字。
+- 临时 token 文件已删除。
