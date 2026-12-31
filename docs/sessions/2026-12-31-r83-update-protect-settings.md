@@ -72,3 +72,13 @@
 - 期间观测：GitCode 匿名 API（list/latest）在创建后出现 429 `Threshold: 10W times per user per hour`，认证接口 200；说明共享匿名限流确实会发生，客户端 r83 的 429 降级（不回退 latest/不重试/弹窗重新检查+前往 GitCode 下载）可在此时验证；等限流恢复后再测成功下载。
 - 占位副本：`~/Download/com.lyldeer.dshdesktop/Bilibili-PC/测试占位-1.21.2.3142/`（299 B）与 `测试占位-1.21.2.3143/`（327 B）；GitHub 上传需用 ASCII 文件名（或接受 GitHub 去中文前缀后的 `-1.21.2.3143-signed.hap`）。
 - 清理：临时 GitCode PAT 与 GitHub classic token 文件已删除，未入库/文档/日志；主人应吊销本次对话中出现的 fine-grained 与 classic token。测试完成后需删除 3143 占位 Release/tag，并把 3142 的占位附件替换为真实 HAP。
+
+## 11. r83-fix：更新检查误判「已是最新」+ 按钮布局（2026-12-31 15:2x，版本保持 1.21.2.3142）
+
+- 主人反馈：安装 3142 后检查更新一直显示最新版本；GitCode 限流弹窗两个按钮挤在一起，要求左灰「前往 GitCode 下载」、右粉重试。
+- 日志：导出目录 `logs/export-20261231-150942` 中 `asar-md5.txt` = `4ba8156d…`（r83 3142），`main.log` 为导出权限报错无主进程 console；hilog 中无 `[bpc-update]`（Electron console 未进 hilog）。
+- 根因实测：GitCode `GET /releases?per_page=10` 默认**从旧到新**返回，`total_count=12`、第 1 页是 3101/3102/3103/3104/3105/3108/3113/3121/3137/3141，3142/3143 在 `page=2`；加 `&direction=desc` 才返回 3143/3142/3141/…（`sort=desc`/`order_by` 无效，`direction=desc` 有效）。r83 将 per_page 从 100 降到 10 后列表最高只到 3141 < 当前 3142，`compareVersion` 判为低版本（no downgrade）→ `update-not-available` → 弹「已是最新版本」。
+- 修复（`patches/fixes/2026-12-30-r79-update-gitcode/n1.txt` + main/app.js）：`API_LIST = API_BASE + '/releases?per_page=10&direction=desc'`；新增防御：若列表最高合法版本 `best < current`（合法 current），再请求 `/releases/latest?type=latest` 兜底，latest 更高则采用，失败保留列表结果（不会降级）。mock 测试新增 case7（列表只给 3141、latest 给 3143、current=3142 → 应 available 3143）通过，7 场景 ALL PASS。
+- 弹窗（`patches/fixes/2026-12-31-r83-update-dialog`）：根因 CSS `.root_container .already_new .confirm { justify-content:center }` 使 `already_new_btn confirm` 两按钮居中相邻。改：错误态容器去掉 `confirm` 用 `already_new_btn`（flex space-between width 304），按钮顺序改为左 `normal_vbtn`「前往 GitCode 下载」+ 右 `accent_vbtn`「重新检查/重新下载」；同时「下载成功」两按钮容器 `ux` 由 `downLoaded_dialog_btn confirm` 改为 `downLoaded_dialog_btn`（避免同样拥挤）。patch 增 op4（o4/n4），n3 更新。
+- 构建：版本保持 `1.21.2.3142`/`102103142`（预发布迭代，方便直接覆盖安装）；asar 92 补丁 md5 `3d51208e6f89225b7c34c6843b4bed6f` / sha256 `fe8bca005f9ba50f2f291876f9c957dfa53755ced0afd7c8ec7bc6adc48d4e1e` / 79,394,923 B，verify_asar PASS；`BUILD SUCCESSFUL in 2 min 21 s 891 ms`；signed HAP 309,269,598 B sha256 `11ff3843a1c8a8947d82e3d42ccc02e5c2acb0cfe2d4c533f256d4af0cf45937`；unsigned 307,643,757 B sha256 `3897069e53fe06b13154d6557864482f5176e71d07f0bea8521d68ed8603a377`；已覆盖 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3142-{signed,unsigned}.hap`。
+- 验证提醒：安装修复包（同版本覆盖，`hdc install -r`）后，当前版本 3142 < 3143 占位 Release，应能检查到 3143 并走新下载保护；若 GitCode 匿名 API 仍 429，会弹限流弹窗（此时正好核对左灰/右粉按钮与间距）。若同版本覆盖安装被系统拒绝，需升级版本号（待主人反馈）。

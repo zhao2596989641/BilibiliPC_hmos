@@ -150,9 +150,9 @@
     ],
     "result": {
       "path": "web_engine/src/main/resources/resfile/resources/app.asar",
-      "size": 79393546,
-      "sha256": "4615cfd91479a9c3bc34ad5295ee805de0828ff6e8446455e8a7e3d52b26444f",
-      "md5": "4ba8156d199eefb065135c271bc78296",
+      "size": 79394923,
+      "sha256": "fe8bca005f9ba50f2f291876f9c957dfa53755ced0afd7c8ec7bc6adc48d4e1e",
+      "md5": "3d51208e6f89225b7c34c6843b4bed6f",
       "files_changed_vs_upstream": [
         {
           "file": "index.js",
@@ -163,9 +163,9 @@
         },
         {
           "file": "main/app.js",
-          "size": 1038414,
-          "delta": 79067,
-          "note": "tray-menu（去退出、tray-mute v3）+ tray-nav + close-owner v3 + download-notify v2 + live-show v2（show 后 400ms loadURL + did-fail-load 重试/日志）+ player-show v1 + live-show v2 (250ms/retry/watchdog/did-start-loading/dom-ready) + player-show 实际生效 + r28 handleSetFullScreen 三级复验 + Ctrl+W before-input-event + r29 E7 预热窗延后/O5 bili-helper+watchAppLog 跳过/D2 gamepad 延后+空安全 + r30 E7 守卫/timer 清理、D2 closed/hide 判空 + r32 fs-exit 代次（__bpcFsGen/enter-full-screen）+ o5-applog watchAppLogChange 入口 OHOS return + r50 --bpc-back argv + r51 .bpc-back-req 轮询（v1）+ r52 返回文件桥 v2（[back] 日志 / 单窗口 surface closeBySurface / 主窗 goBack；无历史 minimize 回桌面） + r53 返回只触发一次/页内浮层优先（back-overlay-once） + r55 返回先退全屏（__bpcProbeFs → document.exitFullscreen） + r68 window/isVisible 对单窗口 surface 返回可见时同步 sendToSurface(window/visibleChange,true)（修 PiP 返回后 B 站 isVisible 缓存 false 反暂停） + r69 window/isVisible 第 2 参标记 __bpcPipRecover → 向该 surface 补发 window/playerWindowRecover（PiP 返回恢复 B 站 store.isVisible） + r70 harmony-window-mode（.bpc-pad-mode/普通模式·自由多窗·电脑模式窗口行为/跟随软件设置/平台切换即时 switchMode keepSoftware/local-set IPC）+ switchMode keepSoftware + collectRestoreInfo 隐藏窗口保护 + r71 back-pad-multi-main（平板普通模式多窗口视频页无历史侧滑返回：close 非主窗后 showMain 恢复主窗，避免直接回桌面） + r72 fs-sync（handleSetFullScreen 进入/退出都写 .bpc-fs-req 给 ArkTS 原生按真实状态 maximize/recover；r72 退出重试保留）+ raise（player/live/main focus/openMainWindowPage/focusMainWindow/focusPlayerWindow/universal/main-create 补 focus 置前） + r79 通知：AB 开关强制 true、notification 配置缺省开启；r79 更新：GitCode Release 检查/4 段版本号比较/signed HAP 自动下载到客户端下载目录/下载完成自动 shell.openPath 打开/quitAndInstall 打开并退出（注入 autoUpdater 覆盖，复用 UpdateService 事件与前端弹窗） + r81：恢复上游更新流程（不自动下载/不自动打开；立即更新→下载→立即安装→打开+退出）；下载目录 Download/com.lyldeer.bilibiliPC（requestDirectoryPermission 申请目录权限，失败回退 B 站下载目录）；CURRENT_BUILD→1.21.2.3140 + r82：版本比较加固（逐段 1→21→2→3141；非法版本跳过；release 列表取最高合法版本；latest≤current 不报错不降级）；CURRENT_BUILD→1.21.2.3141 + r83：更新器下载保护（重试/Range 续传/大小+SHA-256 校验/429 降级）；移除 .bpc-update-current 钩子",
+          "size": 1039739,
+          "delta": 80392,
+          "note": "tray-menu（去退出、tray-mute v3）+ tray-nav + close-owner v3 + download-notify v2 + live-show v2（show 后 400ms loadURL + did-fail-load 重试/日志）+ player-show v1 + live-show v2 (250ms/retry/watchdog/did-start-loading/dom-ready) + player-show 实际生效 + r28 handleSetFullScreen 三级复验 + Ctrl+W before-input-event + r29 E7 预热窗延后/O5 bili-helper+watchAppLog 跳过/D2 gamepad 延后+空安全 + r30 E7 守卫/timer 清理、D2 closed/hide 判空 + r32 fs-exit 代次（__bpcFsGen/enter-full-screen）+ o5-applog watchAppLogChange 入口 OHOS return + r50 --bpc-back argv + r51 .bpc-back-req 轮询（v1）+ r52 返回文件桥 v2（[back] 日志 / 单窗口 surface closeBySurface / 主窗 goBack；无历史 minimize 回桌面） + r53 返回只触发一次/页内浮层优先（back-overlay-once） + r55 返回先退全屏（__bpcProbeFs → document.exitFullscreen） + r68 window/isVisible 对单窗口 surface 返回可见时同步 sendToSurface(window/visibleChange,true)（修 PiP 返回后 B 站 isVisible 缓存 false 反暂停） + r69 window/isVisible 第 2 参标记 __bpcPipRecover → 向该 surface 补发 window/playerWindowRecover（PiP 返回恢复 B 站 store.isVisible） + r70 harmony-window-mode（.bpc-pad-mode/普通模式·自由多窗·电脑模式窗口行为/跟随软件设置/平台切换即时 switchMode keepSoftware/local-set IPC）+ switchMode keepSoftware + collectRestoreInfo 隐藏窗口保护 + r71 back-pad-multi-main（平板普通模式多窗口视频页无历史侧滑返回：close 非主窗后 showMain 恢复主窗，避免直接回桌面） + r72 fs-sync（handleSetFullScreen 进入/退出都写 .bpc-fs-req 给 ArkTS 原生按真实状态 maximize/recover；r72 退出重试保留）+ raise（player/live/main focus/openMainWindowPage/focusMainWindow/focusPlayerWindow/universal/main-create 补 focus 置前） + r79 通知：AB 开关强制 true、notification 配置缺省开启；r79 更新：GitCode Release 检查/4 段版本号比较/signed HAP 自动下载到客户端下载目录/下载完成自动 shell.openPath 打开/quitAndInstall 打开并退出（注入 autoUpdater 覆盖，复用 UpdateService 事件与前端弹窗） + r81：恢复上游更新流程（不自动下载/不自动打开；立即更新→下载→立即安装→打开+退出）；下载目录 Download/com.lyldeer.bilibiliPC（requestDirectoryPermission 申请目录权限，失败回退 B 站下载目录）；CURRENT_BUILD→1.21.2.3140 + r82：版本比较加固（逐段 1→21→2→3141；非法版本跳过；release 列表取最高合法版本；latest≤current 不报错不降级）；CURRENT_BUILD→1.21.2.3141 + r83：更新器下载保护（重试/Range 续传/大小+SHA-256 校验/429 降级）；移除 .bpc-update-current 钩子 + r83-fix：GitCode releases 列表 direction=desc + latest 安全兜底",
           "upstream_size": 959347
         },
         {
@@ -177,9 +177,9 @@
         },
         {
           "file": "render/assets/index.458ec876.js",
-          "size": 535779,
-          "delta": 2073,
-          "note": "tray-nav：goToPage 增 MinePage/MineWatchLaterPage/MineFavoritePage/MessagePage；r77：隐藏 input 加 readonly+inputmode=none 防冷启动弹输入法 + r81：UpdateDialog 下载完成状态新增「在文件夹中显示」按钮（normal_vbtn；Me(\"system/showItemInPath\",[下载HAP路径])） + r83：UpdateDialog 错误态「重新检查/重新下载」+「前往 GitCode 下载」",
+          "size": 535831,
+          "delta": 2125,
+          "note": "tray-nav：goToPage 增 MinePage/MineWatchLaterPage/MineFavoritePage/MessagePage；r77：隐藏 input 加 readonly+inputmode=none 防冷启动弹输入法 + r81：UpdateDialog 下载完成状态新增「在文件夹中显示」按钮（normal_vbtn；Me(\"system/showItemInPath\",[下载HAP路径])） + r83：UpdateDialog 错误态「重新检查/重新下载」+「前往 GitCode 下载」 + r83-fix：错误态/下载成功两按钮容器去 confirm 并调整左右顺序",
           "upstream_size": 533706
         },
         {
