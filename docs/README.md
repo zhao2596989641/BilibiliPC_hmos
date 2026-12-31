@@ -2,6 +2,8 @@
 
 > 本目录是 `bilibili_PC` 全新项目的文档体系（2026-12-21 新写，不继承旧仓库文档正文；旧文档仍在 `../../bilibili-electron-HarmonyOS/docs/` 可查）。
 
+> 📌 **r83（2026-12-31，1.21.2.3142）**：更新器下载保护（重试/Range 续传/大小+SHA-256 校验/429 降级/错误弹窗）、自动检查更新开关、状态栏沉浸与图标反色、插件设置卡片 UI + 深浅色跟随；本地构建完成待验；GitCode 测试 Release `v1.21.2.3142`（299 B 占位 signed）；GitHub 已推 main+tag，Release 待 PAT/网页创建。详见 `status.md` 与 `sessions/2026-12-31-r83-update-protect-settings.md`。
+
 ## 文件职责
 
 | 文件 | 职责 |

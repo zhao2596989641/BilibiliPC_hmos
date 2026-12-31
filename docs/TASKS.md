@@ -4,6 +4,22 @@
 > 每条尽量带验收判据；完成后在 LOGBOOK 记一笔。
 > **收尾说明（2026-12-26 21:34）**：主人决定「先改到这里」。当前构建 **r38**（见 STATUS）。本文件 r30–r38 段中旧的「待验收/待：」行多为历史过程记录：r34–r36 相关主人已反馈暂未见问题（未逐项复验）；r37/r38 待安装验收；其余可选项已暂缓（见文末「十一、后续（暂缓）」）。
 
+## r83（1.21.2.3142：更新器下载保护 + 自动检查更新 + 状态栏沉浸 + 插件设置主题）
+
+- [x] **更新器下载保护（方案 A + 校验）**：自动重试 2 次（1s/3s 退避）+ Range 从 `.part` 续传；4xx 不重试；429 不回退 latest、不重试；列表 per_page=10；下载完成强制校验最终大小（asset.size/Content-Length/Content-Range）与 SHA-256（GitCode `asset.digest=sha256:…`），**校验通过才 rename `.hap` 并 emit `update-downloaded`（才弹「下载成功/立即安装」）**；失败删除 `.part`；已存在文件大小+SHA-256 均一致才跳过；手动连点 3s/自动检查 5min 复用缓存；移除 `.bpc-update-current` 测试钩子。
+- [x] **更新失败弹窗**：按阶段区分「重新检查/重新下载」+「前往 GitCode 下载」（下载失败打开对应 tag Release 页，检查失败/429 打开 Releases 列表页；`window/openInBrowser` 走系统浏览器）；文案区分限流/下载失败/校验失败/检查失败；替换上游「前往官网下载 app.bilibili.com」。
+- [x] **自动检查更新开关**：设置 → 常规 → 启动选项第二个（开机自动启动下方）新增「自动检查更新」（默认开启）；读写 `bpc/harmony-window-mode/get|set` 的 `autoCheckUpdate`（dataStore 持久化）；关闭时仅跳过启动 + 24h 自动检查，手动「检查更新」不受影响。
+- [x] **开机自动启动文字不置灰**：v-checkbox 加 `bpc-autostart-label` 类，CSS 仅保留复选框 disabled 置灰样式，label 文字用 `var(--text1)` 跟随主题。
+- [x] **插件设置「鸿蒙设置」**：改成 AntD Card 卡片式板块（标题+正文，与漫游设置一致）；新增「状态栏沉浸」Switch（读写 `immersive`，dataStore 持久化）；窗口行为下拉保留。
+- [x] **插件设置深浅色**：AntD ConfigProvider 不再写死 darkAlgorithm，改为读取 `html.bili_dark` + MutationObserver 实时切换（弹窗/通知/Card/Switch/Select/文字全部随软件主题反色）。
+- [x] **状态栏沉浸壳层**：app.js 将 `immersive` 落盘 `.bpc-status-immersive`；WebAbility 启动读取 + 300ms 轮询；平板普通模式沉浸时隐藏状态栏并取消顶部避让、页面根 padding 归 0；自由多窗/电脑模式恢复显示状态栏；自由多窗→普通模式按设置判断；视频全屏逻辑同步兼容沉浸；`AppWindowAdapter.applyPadTopRect` / `WebBaseAbility.updateAvoidAreaStatus` / `WebAbility.padTopInset` 均按沉浸判断。
+- [x] **状态栏图标/文字颜色**：`applyStatusBarStyle` 读取 `biliDecorMainDark`/`biliDecorPlayerDark`（应用内主题，非系统）设置 `statusBarContentColor`/`navigationBarContentColor` 白色/黑色，1s/500ms decor 轮询实时反色（按 MCP 文档：沉浸式下 statusBarContentColor 不会自动联动，需手动 setWindowSystemBarProperties）。
+- [x] **持久化核查**：`harmony-window-mode` 原设置与新增 autoCheckUpdate/immersive 均走 StoreService `dataStore`（electron-store 文件 `store`，与隐私/推送设置同源）；沉浸另落盘 `.bpc-status-immersive`（cache+files）供启动首帧读取。
+- [x] **本地验证**：更新器 v4 mock 测试 ALL PASS（成功下载+校验、已有文件跳过、断线 Range 续传、坏哈希 3 次重试后失败且清空 `.part`、429 不回退 latest、list 500 重试）；`verify_asar` PASS；`node --check` 通过；release 构建成功。
+- [~] **待主人安装 3142 真机验证**：① 更新弹窗/下载保护（注意 3142 已是最新，要测新更新器需更高版本占位 Release，如 3143，或另行验证）；② 设置「自动检查更新」开关与重启持久化；③ 插件设置「状态栏沉浸」开关、重启持久化、自由多窗↔普通模式切换、状态栏图标随主题实时反色；④ 插件设置卡片 UI 与深浅色跟随；⑤ 开机自动启动文字不置灰。
+- [ ] **GitHub Release**：本机无 GitHub PAT（只有 SSH key，已推 main + tag `v1.21.2.3142`）→ 待主人给临时 GitHub PAT 或网页创建 `v1.21.2.3142` Release 并上传占位文件（本地可见：`~/Download/com.lyldeer.dshdesktop/Bilibili-PC/测试占位-1.21.2.3142/哔哩哔哩-1.21.2.3142-signed.hap`，299 B）。
+- [ ] **正式发行**：测试通过后删除 GitCode 3142 占位附件/Release（或直接替换）并上传真实 signed+unsigned HAP（本地：`~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3142-{signed,unsigned}.hap`），更新 release body 为 200~300 字要点式；同步 GitHub Release。
+
 ## r82（1.21.2.3141：版本比较加固 + 正式 Release）
 
 - [x] **版本比较逻辑加固（主人要求边界检查）**：从前往后逐段数字比较（`1.21.2.3141` 先比 1、再 21、再 2、最后 3141；缺段补 0）；严格解析（2~4 段纯数字，可带 v 前缀；非数字/超 4 段/预发布后缀/单段超 9 位返回无效并跳过，不做 parseInt 截断）；`fetchLatestRelease` 改为以 release 列表取「最高合法版本且带 HAP 附件」的 release（忽略 prerelease/无 HAP/非法 tag；列表失败才回退 latest 接口）；`latest ≤ current` 只 `update-not-available`，**不报错、不降级**（如误传 1.21.2.3040 被忽略并记日志 `version regression ignored`）；当前版本非法时明确报错不崩溃。

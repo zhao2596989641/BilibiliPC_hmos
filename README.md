@@ -5,7 +5,7 @@
 
 ⚠️ **非官方项目**，与哔哩哔哩官方无关。客户端本体版权归上海宽娱数码科技有限公司所有；许可与第三方声明见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
 
-> 📌 **当前阶段（2026-12-31，r82 · 版本比较加固 + 正式 Release v1.21.2.3141 已上传核验）**：**版本 1.21.2.3141 / versionCode 102103141**（含 r79 通知、r81 更新流程/公共下载目录/在文件夹中显示、r82 版本比较加固；r78 已验通过）。版本比较从前往后逐段（1→21→2→3141）；release 列表取最高合法版本且带 HAP；latest≤current 只提示无更新、不报错不降级；asar **87 补丁** `53270a9b…` / 79,374,600 B（verify_asar PASS）；signed HAP 309,238,495 B（`3a8e73f1…`，asset `514961`）、unsigned 307,616,389 B（`8899343d…`，asset `514962`）；GitCode 发行版 `v1.21.2.3141`（latest，tag → `403520c`）已上传 signed+unsigned，匿名 Range 302→206 校验一致；`.bpc-update-current` 测试钩子按主人要求暂留、下个版本 r83 移除；`v1.21.2.3140` 空 Release 已撤回；工作日志/交接仅本地；见 [docs/sessions/2026-12-30-r79-notify-update.md](docs/sessions/2026-12-30-r79-notify-update.md)。
+> 📌 **当前阶段（2026-12-31，r83 · 更新器下载保护 + 自动检查更新 + 状态栏沉浸 + 插件设置深浅色）**：**版本 1.21.2.3142 / versionCode 102103142**（r83，本地构建已完成，待真机验证；r78~r82 已验/已发布）。更新器：自动重试 2 次 + Range 续传 + 大小/SHA-256 校验通过才弹「立即安装」+ 429 降级 + 错误态「重新检查/重新下载」与「前往 GitCode 下载」+ 移除 `.bpc-update-current` 钩子；设置页启动选项新增「自动检查更新」；插件设置鸿蒙设置改卡片式 + 新增「状态栏沉浸」+ AntD 深浅色跟随软件主题；状态栏图标随应用主题实时反色；asar 92 补丁 `4ba8156d…` / 79,393,546 B（verify_asar PASS）；signed HAP 309,270,977 B（`a0bd9398…`）、unsigned 307,642,380 B（`12a4ae27…`）。GitCode 测试 Release `v1.21.2.3142`（latest，占位 299 B signed，待传正式 HAP；详见 `docs/sessions/2026-12-31-r83-update-protect-settings.md`）。
 > 旧项目保留在同级 [`../bilibili-electron-HarmonyOS`](../bilibili-electron-HarmonyOS)（已独立为旧仓库根），只作参考与回退，不再在新项目里继续缝补。
 
 ---

@@ -1,0 +1,56 @@
+# 2026-12-31 · r83 更新器下载保护 + 自动检查更新 + 状态栏沉浸 + 插件设置主题
+
+版本：`1.21.2.3142` / `102103142`（r83）；commit `de0dc20`；tag `v1.21.2.3142`。本轮未在真机验证（待主人安装 3142）。
+
+## 1. 更新器 v4（`patches/fixes/2026-12-30-r79-update-gitcode/n1.txt`，注入 main/app.js）
+
+- 主通道仍为 GitCode Release 列表（`per_page=10`，取最高合法版本且带 HAP；`latest` 不得降级）；`fetchLatestRelease` 列表失败才回退 `/releases/latest`，但 **429 不回退、不重试**；网络/5xx 允许重试 1 次（2s）；检查成功缓存 5 分钟供自动检查复用、手动连点 3s 内复用；在途检查复用同一 Promise。
+- 下载保护：`downloadAttempt` 单次尝试（从 `.part` 用 `Range: bytes=<have>-` 续传；206 校验 Content-Range/总长；服务器 200 则从头；失败保留 `.part` 供重试）；外层最多 3 次尝试（1s/3s 退避；4xx 不重试；取消/`CancellationError` 立即停并清 `.part`）。
+- 完整性校验：最终文件大小必须等于 `asset.size`；`digest=sha256:<hex>` 存在时流式计算 SHA-256 并比对；**两者通过后才 rename `.part` → `.hap` 并 `emit('update-downloaded')`**，因此「下载成功/立即安装」弹窗只在校验后出现；坏哈希会删 `.part` 并重下（仍计入 3 次尝试），最终失败清 `.part` 并报错；`asset` 无 digest 时退化为仅大小校验并记日志；已存在的 `.hap` 必须大小+SHA-256 均一致才跳过。
+- 错误阶段：error 对象带 `bpcStage`（check/download）/`bpcReason`/`bpcRateLimited`/`bpcReleaseUrl`/`bpcReleasesUrl`/`bpcVersion`；主进程 `UpdateService` 的 error 处理器把上述字段透传到 `update/updateInfo`（`patches/fixes/2026-12-31-r83-update-protect`）。
+- 移除 `.bpc-update-current` 测试钩子：`readCurrentVersion()` 固定返回 `CURRENT_BUILD`（`1.21.2.3142`，与 AppScope 同步）。
+- mock 测试（`/tmp/test_updater_v4.js`，6 场景 + 校验/续传）全部 PASS：正常下载+SHA-256、已有文件跳过、断线 Range 续传、坏哈希 3 次后失败且删除 `.part`、429 不回退 latest、list 500 重试 1 次成功。
+
+## 2. 更新弹窗（`patches/fixes/2026-12-31-r83-update-dialog`，renderer index.458ec876.js）
+
+- 错误态不再显示「请到哔哩哔哩官网下载最新版本 / 前往官网下载（app.bilibili.com）」；改为按阶段显示「重新检查 / 重新下载」（粉色主按钮）+「前往 GitCode 下载」（灰色），文案区分限流/下载失败/校验失败/检查失败；`window/openInBrowser` 打开对应 tag Release 页（下载失败）或 Releases 列表页（检查失败/429）。
+- 保留 r81 的「在文件夹中显示」按钮与「立即安装」流程。
+
+## 3. 自动检查更新开关 + 开机自动启动文字
+
+- `patches/fixes/2026-12-31-r83-harmony-settings`（main/app.js 注入引擎扩展）：dataStore 新增 `BPC_HARMONY_AUTO_CHECK_UPDATE`（默认 true）/ `BPC_HARMONY_STATUS_IMMERSIVE`（默认 false）；snapshot 增加 `autoCheckUpdate`/`immersive`；set 支持两字段；`immersive` 落盘 `.bpc-status-immersive`（`/data/storage/el2/base/cache` + `files`）；暴露 `global.__bpcAutoCheckUpdateEnabled` / `__bpcStatusImmersive`；启动/变化时同步写文件。
+- `patches/fixes/2026-12-31-r83-update-protect`：`UpdateService.checkForUpdate(U)` 在 `U=true`（启动 / 24h 自动）且 `__bpcAutoCheckUpdateEnabled()===false` 时直接 return；手动检查（U=false）不受影响。
+- `patches/fixes/2026-12-31-r83-settings-autocheck`：Settings 启动选项开机自动启动下方新增「自动检查更新」v-checkbox（读取/保存 `bpc/harmony-window-mode/get|set` 的 autoCheckUpdate，监听 changed 广播），开机自动启动 v-checkbox 加 `class:"bpc-autostart-label"`。
+- `patches/fixes/2026-12-31-r83-autostart-label-css`：`style.dee15f74.css` 追加 `.vui_checkbox--disabled.bpc-autostart-label{color:var(--text1)!important}`（仅保留复选框置灰样式，label 文字跟随主题色）。
+
+## 4. 插件设置（`page.js` 扩展补丁 2 条，manifest extension_patches 现 3 条 page.js 记录）
+
+- `2026-12-31-r83-plugin-theme`：`rR` 读取 `document.documentElement.classList.contains("bili_dark")`，MutationObserver 监听 html class 变化；AntD `theme` 深色用 `DV.darkAlgorithm`、浅色用 `{}`（不再写死深色）。
+- `2026-12-31-r83-harmony-panel`：鸿蒙设置改为 AntD Card（`el`）卡片板块：`鸿蒙窗口行为设置`（两个 `Zi` 下拉 + 说明）+ `状态栏`（`di` Switch「状态栏沉浸」+ 说明）；移除写死 `#888` 颜色；读取/保存新的 `immersive` 字段。
+
+## 5. 状态栏沉浸与图标反色（ArkTS）
+
+- 文档依据（MCP）：沉浸式布局下 `statusBarContentColor` 不会随系统深浅色自动联动，需要监听变化后手动调用 `setWindowSystemBarProperties`；`setSpecificSystemBarEnabled('status', …)` 仅非自由窗口主窗口全屏布局下生效；颜色用 `#FFFFFF`/`#000000`。
+- `WebAbility.ets`：启动读取 `.bpc-status-immersive` → AppStorage `bpcStatusImmersive`；300ms 轮询文件变化并应用；`padTopInset()` 沉浸返回 0；`applyTabletStatusBarVisibility()` 按 `padNormal && (immersive || padFsFull)` 隐藏状态栏、自由模式恢复显示；`syncPadNormalState` 模式切换时重算状态栏与矩形；`applyStatusBarStyle()` 读取 `biliDecorMainDark`/`biliDecorPlayerDark`（未上报退回系统色）设置 `statusBarContentColor`/`navigationBarContentColor`（白/黑），在 decorTimer（主窗 1s / 其他 500ms）实时更新；启动 tablet 块按沉浸决定初始状态栏显隐；初始 storage.statusBarHeight 在沉浸时为 0。
+- `AppWindowAdapter.applyPadTopRect()`：状态栏 `showStatus = !full && !immersive`，导航条仍 `!full`；`topPx` 仅在 `!full && !immersive` 时取状态栏高度；退出全屏时沉浸仍保持隐藏。
+- `WebBaseAbility.updateAvoidAreaStatus()`：仅当 `bpcPadNormal===1 && bpcStatusImmersive===1` 时非全屏也隐藏状态栏；自由多窗/电脑模式不受影响。
+- `electron/src/main/ets/pages/Index.ets` / `NodeHandleWindow.ets`：新增 `@StorageProp('bpcStatusImmersive')`，`getPadTop()` 在沉浸或视频全屏时返回 0。
+
+## 6. 持久化核查
+
+- `StoreService.dataStore = new CachedStore({name:"store",encryptionKey:STORE_ENCRYPT})`（electron-store，落盘用户数据目录），与隐私政策/推送等设置同一存储；`BPC_HARMONY_WM_PAD/FREE` 与新增 `BPC_HARMONY_AUTO_CHECK_UPDATE`/`BPC_HARMONY_STATUS_IMMERSIVE` 均通过 `getDataStoreKey` 读写。
+- 插件面板保存后由主进程返回 snapshot 并广播 `bpc/harmony-window-mode-changed`；ArkTS 侧读取 app.js 落盘的 `.bpc-status-immersive` 文件（cache+files），重启首帧即可恢复沉浸状态。
+- 说明：未在真机做「改设置→杀进程→重开」实测，代码路径已核对；待主人真机验证。
+
+## 7. 版本/构建/发行
+
+- `AppScope/app.json5`：`1.21.2.3142` / `102103142`；asar 92 补丁 md5 `4ba8156d199eefb065135c271bc78296`，sha256 `4615cfd91479a9c3bc34ad5295ee805de0828ff6e8446455e8a7e3d52b26444f`，79,393,546 B；verify_asar PASS。
+- 构建 `BUILD SUCCESSFUL in 58 s 278 ms`；signed HAP 309,270,977 B sha256 `a0bd9398e332c87f7ab152370e6004a7aafe2edf0524614bfbcabde907eaef35`；unsigned 307,642,380 B sha256 `12a4ae279b127ec8e4dd776b4d945ac5a40c1c54f9a12287d54fbcc131d1303a`；已复制 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3142-{signed,unsigned}.hap`。
+- 代码 commit `de0dc20` 已推 GitCode main 与 GitHub main（GitHub 远端 `ssh://git@ssh.github.com:443/zhao2596989641/BilibiliPC_hmos.git`，22 端口被关只能用 443）；tag `v1.21.2.3142` 已推两侧。
+- GitCode 测试 Release `v1.21.2.3142`（latest，name `1.21.2.3142（r83 测试版）`，target `de0dc20`）已创建，body 91 字；仅上传 299 B 文本占位 `哔哩哔哩-1.21.2.3142-signed.hap`（asset `516960`，digest `sha256:61087e7e5ab281e0d46a8d41c03119ca352de846c4f8bdee2e83e0f0839cc837`，匿名 Range 206 `bytes 0-0/299`）；占位副本另放 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/测试占位-1.21.2.3142/`，不覆盖真实 HAP。
+- GitHub Release **未创建**：GitHub REST 创建 Release/上传附件必须有 PAT（SSH 只能推代码/tag），本机无 GitHub token；需主人给临时 PAT（classic `repo` 或 fine-grained Contents:Read + Releases:Read/Write）或网页创建 `v1.21.2.3142` Release 并上传占位文件。GitHub 匿名 API 60 次/小时/IP、本机出口已遇 403。
+- 注意：3142 占位 Release 与已安装 3141 配合可测「发现更新/下载/校验/立即安装（占位包无效）」；但 r83 新下载保护代码在 3142 内，如需实测新更新器的重试/校验/429 弹窗，需要安装真实 3142 后再造一个更高版本（如 `v1.21.2.3143` 占位）Release，或另行安排。
+
+## 8. 待主人事项
+
+1. 安装真实 3142 真机验证；2. 给 GitHub PAT 或网页创建 GitHub Release（占位或正式）；3. 测试通过后替换 GitCode 3142 占位附件为真实 signed+unsigned HAP，更新 release 名称/body（200~300 字要点式），GitHub 同上；4. 如需测 3143 占位请说一声。
