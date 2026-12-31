@@ -1,0 +1,20 @@
+{
+  "version": "1.21.2.3143",
+  "tag": "v1.21.2.3143",
+  "releaseName": "1.21.2.3143（r83 更新器测试版）",
+  "releaseDate": "2026-12-31T14:47:00+08:00",
+  "body": "1.21.2.3143（r83 更新器测试版）更新内容\n· 本 Release 附件为 3143 占位文件（非真实 HAP），仅用于测试 r83 更新器的下载/重试/校验/立即安装流程\n· 正式安装包与正式更新说明待测试通过后替换",
+  "assetName": "哔哩哔哩-1.21.2.3143-signed.hap",
+  "size": 327,
+  "sha256": "1c0c996354a3606bdefec148c26161163aeb48d4359c5bf41a9ca6867f4ffad8",
+  "downloadUrl": "https://gitcode.com/zhao2596989641/BilibiliPC_hmos/releases/download/v1.21.2.3143/%E5%93%94%E5%93%A9%E5%93%94%E5%93%A9-1.21.2.3143-signed.hap",
+  "releaseUrl": "https://gitcode.com/zhao2596989641/BilibiliPC_hmos/releases/tag/v1.21.2.3143",
+  "github": {
+    "tag": "v1.21.2.3143",
+    "assetName": "-1.21.2.3143-signed.hap",
+    "size": 327,
+    "sha256": "1c0c996354a3606bdefec148c26161163aeb48d4359c5bf41a9ca6867f4ffad8",
+    "downloadUrl": "https://github.com/zhao2596989641/BilibiliPC_hmos/releases/download/v1.21.2.3143/-1.21.2.3143-signed.hap",
+    "releaseUrl": "https://github.com/zhao2596989641/BilibiliPC_hmos/releases/tag/v1.21.2.3143"
+  }
+}

@@ -1,5 +1,7 @@
 /* ===== fix(r79/r81/r83, 2026-12-31): 检查更新改走 GitCode 发行版（复用 B 站 UpdateService / 前端更新弹窗事件链路） =====
- * - 主通道：查询 GitCode 公开仓库 Release（无需 token），取最高合法版本（signed HAP）；版本号从前往后逐段数字比较；
+ * - 首选通道（不占 API 额度）：静态 latest.json —— 先 raw.gitcode.com（主）/ raw.githubusercontent.com（备），带 t 时间戳破 5 分钟缓存；
+ *   用 manifest 的 downloadUrl（GitCode CDN）/ github.downloadUrl + 镜像前缀下载 HAP，大小+SHA-256 校验；全程不调用 API；
+ * - 兜底通道：latest.json 都失败 → GitCode 公开 Release API（取最高合法版本，signed HAP）→ GitHub 镜像 API → 最后「前往仓库下载」（GitCode Releases 页）；
  * - 兜底：GitCode 检查失败（429/网络/5xx/403）→ GitHub 镜像仓库 API 查 Release（同样取最高合法版本且带 HAP）→ 用 GitHub 附件 digest 校验；
  *   GitHub 下载优先直连，失败按 GH_MIRROR_PREFIXES 镜像前缀顺序尝试；GitHub 匿名 API 60 次/小时/IP，403/429 不重试直接报错；
  *   latest 低于/等于当前只提示无更新（不报错、不降级）；Release 列表 per_page=10，429 不回退 latest、不自动重试
@@ -36,6 +38,12 @@
     var GH_API_BASE = 'https://api.github.com/repos/' + OWNER + '/' + REPO;
     var GH_API_LIST = GH_API_BASE + '/releases?per_page=10';
     var GH_MIRROR_PREFIXES = ['https://ghproxy.net/', 'https://gh-proxy.com/'];
+    // 静态元数据通道（优先，完全不占 API 额度）：GitCode raw 主、GitHub raw 备；每次带 t 破 5 分钟 CDN 缓存
+    var STATIC_MANIFEST_URLS = [
+      'https://raw.gitcode.com/' + OWNER + '/' + REPO + '/raw/main/latest.json',
+      'https://raw.githubusercontent.com/' + OWNER + '/' + REPO + '/main/latest.json'
+    ];
+    var MANIFEST_TIMEOUT_MS = 8000;
     var CURRENT_BUILD = '1.21.2.3142'; // 每次发版与 AppScope/app.json5 versionName 同步（r83）
     var UA = 'BilibiliPC-Harmony-Updater/1.0';
     var RELEASES_PAGE = 'https://gitcode.com/' + OWNER + '/' + REPO + '/releases';
@@ -135,7 +143,7 @@
       // r83: 移除 .bpc-update-current 测试钩子，固定使用打包版本
       return CURRENT_BUILD;
     }
-    function requestJson(urlStr, redirects) {
+    function requestJson(urlStr, redirects, timeoutMs) {
       return new Promise(function (resolve, reject) {
         var u;
         try { u = new URL(urlStr).toString(); } catch (e) { reject(e); return; }
@@ -145,7 +153,7 @@
           if (status >= 300 && status < 400 && res.headers.location) {
             res.resume();
             if ((redirects || 0) >= 5) { reject(new Error('too many redirects')); return; }
-            resolve(requestJson(new URL(res.headers.location, u).toString(), (redirects || 0) + 1));
+            resolve(requestJson(new URL(res.headers.location, u).toString(), (redirects || 0) + 1, timeoutMs));
             return;
           }
           var chunks = [];
@@ -170,7 +178,7 @@
           res.on('error', reject);
         });
         req.on('error', reject);
-        req.setTimeout(30000, function () { try { req.destroy(new Error('GitCode API timeout')); } catch (e) {} });
+        req.setTimeout(timeoutMs || 30000, function () { try { req.destroy(new Error('API timeout')); } catch (e) {} });
       });
     }
     function is429(err) { return !!(err && (err.status === 429 || err.rateLimited === true)); }
@@ -275,6 +283,56 @@
           return apiRequestWithOneRetry(function () { return requestJson(API_LATEST); }, 'latest API')
             .then(normalizeRelease);
         });
+    }
+    // ===== 静态 latest.json（优先通道，不走 API）=====
+    function normalizeManifest(obj) {
+      if (!obj || typeof obj !== 'object') { throw new Error('manifest empty'); }
+      var ver = String(obj.version || '').replace(/^v/i, '').trim();
+      if (!validVersion(ver)) { throw new Error('manifest invalid version: ' + obj.version); }
+      var tag = String(obj.tag || ('v' + ver)).trim();
+      var size = Number(obj.size) || 0;
+      if (!(size > 0)) { throw new Error('manifest invalid size: ' + obj.size); }
+      var sha = String(obj.sha256 || '').trim().toLowerCase();
+      if (!/^[0-9a-f]{64}$/.test(sha)) { throw new Error('manifest invalid sha256'); }
+      var url = typeof obj.downloadUrl === 'string' ? obj.downloadUrl.trim() : '';
+      if (!/^https?:\/\//i.test(url)) { throw new Error('manifest invalid downloadUrl'); }
+      var urls = [url];
+      var gh = (obj.github && typeof obj.github === 'object') ? obj.github : null;
+      var ghUrl = gh && typeof gh.downloadUrl === 'string' ? gh.downloadUrl.trim() : '';
+      if (/^https?:\/\//i.test(ghUrl)) {
+        if (urls.indexOf(ghUrl) < 0) { urls.push(ghUrl); }
+        for (var i = 0; i < GH_MIRROR_PREFIXES.length; i++) {
+          var mu = GH_MIRROR_PREFIXES[i] + ghUrl;
+          if (urls.indexOf(mu) < 0) { urls.push(mu); }
+        }
+      }
+      var assetName = String(obj.assetName || ('bilibili-' + ver + '-signed.hap'));
+      if (!/\.hap$/i.test(assetName)) { throw new Error('manifest invalid assetName'); }
+      return {
+        version: ver, tag: tag, name: String(obj.releaseName || obj.name || tag),
+        body: String(obj.body || ''), createdAt: String(obj.releaseDate || obj.createdAt || ''),
+        source: 'manifest', downloadUrls: urls, manifest: obj,
+        asset: { name: assetName, size: size, digest: 'sha256:' + sha, browser_download_url: url, type: 'attach' },
+        raw: obj
+      };
+    }
+    function fetchStaticManifest() {
+      var idx = 0;
+      function next() {
+        if (idx >= STATIC_MANIFEST_URLS.length) { return Promise.reject(new Error('all static manifests failed')); }
+        var base = STATIC_MANIFEST_URLS[idx++];
+        var u = base + (base.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now();
+        log('manifest try: ' + base);
+        return requestJson(u, 0, MANIFEST_TIMEOUT_MS).then(function (obj) {
+          var rel = normalizeManifest(obj);
+          log('manifest ok: ' + rel.version + ' tag=' + rel.tag + ' size=' + rel.asset.size + ' via=' + base);
+          return rel;
+        }).catch(function (err) {
+          log('manifest failed (' + (err && err.message) + '): ' + base);
+          return next();
+        });
+      }
+      return next();
     }
     function fetchLatestGitHubRelease() {
       log('trying GitHub mirror API: ' + GH_API_LIST);
@@ -544,7 +602,13 @@
       var expected = Number(asset.size) || 0;
       var expectedHash = parseDigest(asset);
       var tmp = dest + '.part';
-      var downloadUrls = [asset.browser_download_url];
+      var downloadUrls = [];
+      try {
+        if (state.release && Array.isArray(state.release.downloadUrls) && state.release.downloadUrls.length > 0) {
+          downloadUrls = state.release.downloadUrls.slice(0);
+        }
+      } catch (eDlUrls0) {}
+      if (!downloadUrls.length) { downloadUrls = [asset.browser_download_url]; }
       try {
         if (state.release && state.release.source === 'github') {
           for (var mi = 0; mi < GH_MIRROR_PREFIXES.length; mi++) {
@@ -810,16 +874,21 @@
         emitCheckError(new Error('invalid current version: ' + current));
         return Promise.resolve();
       }
-      var p = fetchLatestRelease().then(function (rel) {
+      var p = fetchStaticManifest().then(function (rel) {
         return rel;
-      }, function (gcErr) {
-        log('GitCode check failed (' + (gcErr && gcErr.message) + ')' + (is429(gcErr) ? ' (rate limited)' : '') + '; try GitHub mirror');
-        return fetchLatestGitHubRelease().then(function (ghRel) {
-          log('GitHub mirror release: ' + ghRel.tag + ' asset=' + ghRel.asset.name + ' size=' + ghRel.asset.size + ' digest=' + (ghRel.asset.digest || 'none'));
-          return ghRel;
-        }, function (ghErr) {
-          log('GitHub mirror check failed: ' + (ghErr && ghErr.message));
-          throw gcErr;
+      }, function (mErr) {
+        log('static manifest check failed (' + (mErr && mErr.message) + '); fallback to GitCode API');
+        return fetchLatestRelease().then(function (rel) {
+          return rel;
+        }, function (gcErr) {
+          log('GitCode check failed (' + (gcErr && gcErr.message) + ')' + (is429(gcErr) ? ' (rate limited)' : '') + '; try GitHub mirror');
+          return fetchLatestGitHubRelease().then(function (ghRel) {
+            log('GitHub mirror release: ' + ghRel.tag + ' asset=' + ghRel.asset.name + ' size=' + ghRel.asset.size + ' digest=' + (ghRel.asset.digest || 'none'));
+            return ghRel;
+          }, function (ghErr) {
+            log('GitHub mirror check failed: ' + (ghErr && ghErr.message));
+            throw gcErr;
+          });
         });
       }).then(function (rel) {
         checkState.lastAt = Date.now();
