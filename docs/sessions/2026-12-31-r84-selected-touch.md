@@ -68,3 +68,14 @@
   ```
 - 规则同步到 `docs/PLAYBOOK.md` §七：按商用 App 更新日志写，只写用户可感知的变化，不写 latest.json / API / SHA-256 / Release 列表等技术名词，3~5 条要点、100~250 字。
 - 临时 token 文件已删除。
+
+## 7. 正式发布收尾（2026-12-31 18:3x–18:5x）
+
+- 主人 18:36 通知：GitCode 附件已上传（GitHub 稍后传），要求删除 3143 测试 Release 并更新 latest.json。
+- **GitCode `v1.21.2.3142`**：主人上传真实 signed `哔哩哔哩-1.21.2.3142-signed.hap`（309,285,563 B，asset `518285`，digest `sha256:5cf4fe2c…`）与 unsigned `哔哩哔哩-1.21.2.3142-unsigned.hap`（307,652,368 B，asset `518320`，`c8b41360…`），与本地构建完全一致；`release_status=latest`（`/releases/latest?type=latest` = v1.21.2.3142）。
+- **删除 3143 测试（GitCode）**：`DELETE /releases/v1.21.2.3143/attach_files/516981?access_token=…` → 204；`DELETE /tags/v1.21.2.3143?access_token=…` → 200（GitCode 无 release DELETE；删 tag 即消 release）；复测 `GET /releases/v1.21.2.3143` → 404、latest=3142、`/releases?direction=desc` 首项 3142、`git ls-remote --tags gitcode refs/tags/v1.21.2.3143` 为空。
+- **删除 3143 测试（GitHub）**：`DELETE /releases/505013189` → 204；`DELETE /git/refs/tags/v1.21.2.3143` → 204；复测 `GET /releases/tags/v1.21.2.3143` → 404、`/releases/latest` = v1.21.2.3142、`git ls-remote --tags github` 无 3143。
+- **latest.json 更新**：指向 3142：`version 1.21.2.3142`、`tag v1.21.2.3142`、`releaseName 1.21.2.3142（r84）`、`releaseDate 2026-12-31T18:40:00+08:00`、`body`=159 字大众化文案、`assetName 哔哩哔哩-1.21.2.3142-signed.hap`、`size 309285563`、`sha256 5cf4fe2c…`、`downloadUrl`=GitCode 附件 API 的编码直链、`releaseUrl`=GitCode tag 页；`github` 字段预置 `tag v1.21.2.3142`、`assetName -1.21.2.3142-signed.hap`、同 size/sha256、GitHub 预期直链与 tag 页（待主人上传 GitHub 附件后可用）。提交 `cf9c57c` push GitCode+GitHub main。
+- **验证**：GitHub raw latest.json 200（0.60s，version 3142）；raw.gitcode.com 刚推送短暂 403「暂不支持预览」，约数分钟后 200；GitCode API raw 200（no-cache）；GitCode CDN signed HAP `Range 0-1023` → 206、`Content-Range: bytes 0-1023/309285563`、首字节 `PK`（HAP/ZIP）；真实更新器 live check（提取 built app.js 更新器，把 CURRENT_BUILD 临时改为 1.21.2.3141）从 raw.gitcode.com latest.json 发现 1.21.2.3142（source=manifest、159 字 news、不自动下载）→ `LIVE CHECK PASS`。
+- **待办**：主人上传 GitHub 3142 附件（signed 会成 `-1.21.2.3142-signed.hap`；unsigned 可选）后复核 GitHub asset size/digest 与 `latest.json.github` 字段一致（manifest 的 github 直链此时才生效）。
+- 临时 token 已清理（/tmp/.gc_token_r85、/tmp/.gh_token_r85 已删除）。

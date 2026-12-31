@@ -5,7 +5,7 @@
 
 ⚠️ **非官方项目**，与哔哩哔哩官方无关。客户端本体版权归上海宽娱数码科技有限公司所有；许可与第三方声明见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
 
-> 📌 **当前阶段（2026-12-31，r84 精选页触控修复）**：**版本 1.21.2.3142 / versionCode 102103142**（同版本修复包，本地已完成待覆盖安装验证；r78~r82 已验/已发布）。精选页触控：双击暂停/播放只作用当前 player（修漏出下一视频 0.x 秒声音，bpc-ctl 改为容器级派发 + core.js 按 target 过滤）；单击改为切换右下角「标题」按钮 `.bpx-player-ctrl-clear`（按钮状态同步，不再切控制栏）；asar 94 补丁 `c1878c70…` / 79,403,534 B（verify_asar PASS）；signed HAP 309,285,563 B（`5cf4fe2c…`）、unsigned 307,652,368 B（`c8b41360…`）。r83-fix3（latest.json 静态优先通道、GitHub 镜像更新兜底、更新弹窗按钮/文案）仍在本包内；`latest.json` 当前指向 3143 占位（327 B）；正式 HAP 上传后需同步更新 latest.json；测试 Release GitCode `v1.21.2.3143` latest + GitHub `v1.21.2.3143`（id 505013189）保留。
+> 📌 **当前阶段（2026-12-31，r84 精选页触控修复 · 1.21.2.3142 正式发布）**：**版本 1.21.2.3142 / versionCode 102103142**（主人真机验证通过）。精选页触控：双击暂停/播放只作用当前 player（修漏出下一视频 0.x 秒声音）；单击改为切换右下角「标题」按钮（状态同步）。asar 94 补丁 `c1878c70…` / 79,403,534 B（verify_asar PASS）；signed HAP 309,285,563 B（`5cf4fe2c…`）、unsigned 307,652,368 B（`c8b41360…`）。GitCode `v1.21.2.3142`（`1.21.2.3142（r84）`，159 字大众化更新日志）真实 signed+unsigned HAP 已上传并设为 latest；GitHub `v1.21.2.3142` name/body 已更新、附件待主人上传；`v1.21.2.3143` 测试占位 Release+tag 已从 GitCode/GitHub 删除；仓库根 `latest.json` 已指向 3142（GitCode CDN 直链 + github 字段）并 push main；GitHub raw / raw.gitcode / CDN Range / live check 均验证通过。
 > 旧项目保留在同级 [`../bilibili-electron-HarmonyOS`](../bilibili-electron-HarmonyOS)（已独立为旧仓库根），只作参考与回退，不再在新项目里继续缝补。
 
 ---
