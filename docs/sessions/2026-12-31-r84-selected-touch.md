@@ -37,3 +37,19 @@
 - 精选页单击**不再切换控制栏**（按主人要求改为切「标题」）；长按 3x、上下滑切视频、双击暂停/播放保持不变。
 - 若单击时按钮还没挂载会走 summary-wrap 兜底（按钮状态此时可能暂不同步，等按钮出现后再点即恢复同步）；正常进入精选页后按钮已存在。
 - 版本仍保持 `1.21.2.3142`（方便同版本覆盖安装；3143 仍是更新器测试占位 Release）。
+
+## 6. v1.21.2.3142 Release 完善（2026-12-31 16:4x）
+
+- 主人真机测试 r84 后反馈「看起来没啥问题」；要求完善 3142 Release（HAP 附件主人自己上传），3143 测试 Release 保留。
+- GitCode `v1.21.2.3142`（token API）：`PATCH /releases/v1.21.2.3142` `{name:"1.21.2.3142（r84）", body:<278 字 5 行>, release_status:"none"}` → 200，`release_status` 仍 `none`（`v1.21.2.3143` 仍 latest）；`DELETE /releases/v1.21.2.3142/attach_files/516960?access_token=…`（299 B 占位）→ 204；复测 assets 只剩 4 条 source、无 attach。
+- GitHub `v1.21.2.3142`（id 505011793）：`PATCH /releases/505011793` `{name, body}` → 200；`DELETE /releases/assets/976468321`（299 B 占位 `-1.21.2.3142-signed.hap`）→ 204；复测 assets 为空，网页标题 `Release 1.21.2.3142（r84）`，body 显示正确。
+- Release body（278 字，5 行，符合 200~300 字规则）：
+  ```
+  1.21.2.3142（r84）更新内容
+  · 检查更新/下载优先读取静态 latest.json（不占 API 额度），GitCode 失败自动回退 GitHub 镜像；下载支持断点续传、重试与大小/SHA-256 校验
+  · 修复 GitCode Release 列表顺序导致一直显示「已是最新」；限流/下载失败弹窗可重新检查或前往仓库下载
+  · 设置新增「自动检查更新」开关；插件设置新增「状态栏沉浸」，卡片 UI 与深浅色实时跟随主题，状态栏图标随主题反色
+  · 精选页触控：修复双击暂停/播放漏出下一视频声音；单击改为切换右下角「标题」按钮并同步按钮状态
+  ```
+- 保持未动：`v1.21.2.3143`（GitCode latest，327 B 占位；GitHub id 505013189，`-1.21.2.3143-signed.hap`）、仓库根 `latest.json` 仍指向 3143（保证主人继续测试 3143 更新流程；3143 删除后再改为 3142 并 push）。
+- 临时 token 文件已删除；主人之前发过的 classic/fine-grained GitHub token 仍建议吊销。

@@ -10,7 +10,11 @@
 - [x] **精选页触控单击改为切「标题」**：`selectedSingleTap(video)` 改为 `click()` 当前 player 的 `.bpx-player-ctrl-clear`（pcSpecialMode 独有「标题」按钮，截图确认右下角「标题」），按钮状态/图标/Player_Summary_Change 同步；缺按钮时兜底切 `.bpx-player-summary-wrap` 显隐；`selectedTap` 定时器传 video。
 - [x] **验证**：逻辑测试 15 项 PASS；`node --check` OK；`verify_asar` PASS（94 补丁）；构建 `BUILD SUCCESSFUL in 35 s 323 ms`；HAP 内 asar md5 `c1878c70…` 一致。
 - [x] **构建产物**：版本仍 `1.21.2.3142` / `102103142`；signed `309,285,563 B`（sha256 `5cf4fe2c…`）/ unsigned `307,652,368 B`（`c8b41360…`）；已覆盖 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3142-{signed,unsigned}.hap`；未上传发行版。
-- [ ] **待主人真机验证 r84**：精选页触控双击暂停/播放不再漏出下一视频声音；单击切换标题显隐且右下角「标题」按钮状态同步；长按 3x / 上下滑切视频不受影响。
+- [x] **主人真机验证 r84（2026-12-31 16:35）**：主人反馈「看起来没啥问题」（精选页双击不再漏音、单击切标题按钮状态同步）。
+- [x] **v1.21.2.3142 Release 完善（2026-12-31 16:4x）**：GitCode + GitHub 两侧名称改 `1.21.2.3142（r84）`，body 换 278 字 5 行要点式（r83 更新器/latest.json/设置项 + r84 精选页触控，符合 200~300 字规则），删除 299 B 占位附件（GitCode asset 516960 / GitHub asset 976468321，DELETE 204；现两侧均无 attach）；GitCode `release_status` 保持 `none`，`v1.21.2.3143` 仍 latest 供主人测试；`latest.json` 仍指向 3143（未改，保证测试更新流程）。
+- [ ] **待主人上传真实 HAP**：把 `~/Download/com.lyldeer.dshdesktop/Bilibili-PC/哔哩哔哩-1.21.2.3142-signed.hap`（309,285,563 B，sha256 `5cf4fe2c…`）与 `-unsigned.hap`（307,652,368 B，`c8b41360…`）上传到 GitCode/GitHub `v1.21.2.3142`（GitHub 会去掉中文前缀成 `-1.21.2.3142-signed.hap` / `-1.21.2.3142-unsigned.hap`）。
+- [ ] **主人测完删除 3143 占位 Release 后**：把 GitCode `v1.21.2.3142` `release_status` 置 `latest`；更新仓库根 `latest.json` 指向 3142（version 1.21.2.3142、size 309,285,563、sha256 `5cf4fe2c…`、assetName `哔哩哔哩-1.21.2.3142-signed.hap`、github.assetName `-1.21.2.3142-signed.hap`、downloadUrl/releaseUrl/body）并 commit+push main；验证 raw.gitcode / GitHub raw。
+
 
 ## r83（1.21.2.3142：更新器下载保护 + 自动检查更新 + 状态栏沉浸 + 插件设置主题）
 
