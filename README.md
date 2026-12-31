@@ -5,7 +5,7 @@
 
 ⚠️ **非官方项目**，与哔哩哔哩官方无关。客户端本体版权归上海宽娱数码科技有限公司所有；许可与第三方声明见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
 
-> 📌 **当前阶段（2026-12-31，r83-fix2 · GitHub 镜像更新检测 + 错误按钮「前往仓库下载」）**：**版本 1.21.2.3142 / versionCode 102103142**（修复构建，本地已完成待覆盖安装验证；r78~r82 已验/已发布）。修 GitCode releases 顺序（direction=desc + latest 兜底）；GitCode 失败（含 429）自动回退 GitHub 镜像 API 查更新（GitHub 直连/ghproxy 镜像下载，大小+SHA-256 校验，403/429 不重试）；错误弹窗左灰「前往仓库下载」（居中，跳 GitCode Releases 页）+ 右粉重试；asar 92 补丁 `c9265d73…` / 79,397,251 B（verify_asar PASS）；signed HAP 309,275,463 B（`595e8f3d…`）、unsigned 307,646,085 B（`bba2a693…`）。测试 Release：GitCode `v1.21.2.3143` latest（327 B 占位）+ GitHub `v1.21.2.3143`（id 505013189）；latest.json 方案待定（GitCode raw 通道已实测可用，5 分钟缓存）。
+> 📌 **当前阶段（2026-12-31，r83-fix3 · latest.json 静态优先通道）**：**版本 1.21.2.3142 / versionCode 102103142**（修复构建，本地已完成待覆盖安装验证；r78~r82 已验/已发布）。更新检查/下载优先静态 `latest.json`（raw.gitcode.com 主 → GitHub raw 备，带 t 破缓存），零 API 调用；manifest 直链优先 GitCode CDN → GitHub CDN/ghproxy 镜像，大小+SHA-256 校验；失败才回退 GitCode API → GitHub API → 左灰「前往仓库下载」（居中，跳 GitCode Releases 页）+ 右粉重试；asar 92 补丁 `2959b914…` / 79,401,253 B（verify_asar PASS）；signed HAP 309,279,653 B（`1fa1b19b…`）、unsigned 307,650,087 B（`9f61681c…`）。`latest.json` 当前指向 3143 占位（327 B）；正式 HAP 上传后需同步更新 latest.json；测试 Release GitCode `v1.21.2.3143` latest + GitHub `v1.21.2.3143`（id 505011793? 实际 505013189）保留。
 > 旧项目保留在同级 [`../bilibili-electron-HarmonyOS`](../bilibili-electron-HarmonyOS)（已独立为旧仓库根），只作参考与回退，不再在新项目里继续缝补。
 
 ---

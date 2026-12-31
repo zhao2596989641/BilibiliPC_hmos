@@ -95,3 +95,20 @@
 - 测试：更新器 mock 3 场景 NEW ALL PASS：A GitCode 429+GitHub API 200→直连下载校验成功；B GitCode 429+GitHub 403→保留 GitCode 限流错误；C GitHub 直连 404→镜像前缀下载成功。基础 7 场景（成功/跳过/续传/坏哈希/429/列表重试/旧列表兜底）此前已 PASS。
 - 构建：asar 92 补丁 md5 `c9265d739c849b84dee2baaf34660d3e` / sha256 `6bf92b8c9d99b08b9bfb0809707436d97f6599e4f2ae7d4c71c193c3a9f1fcdc` / 79,397,251 B，verify_asar PASS；`BUILD SUCCESSFUL in 31 s 605 ms`；signed HAP 309,275,463 B sha256 `595e8f3d54444eda137de1337e6ce80a55a42c88e9952a256548179d9cb3a2b7`；unsigned 307,646,085 B sha256 `bba2a693ee19530fdccbd5e4d85faf98a9beedbd4fb72f3b8df56400e98c470e`；已覆盖 Download 的 3142 本地包。
 - GitCode 静态通道实测：`https://raw.gitcode.com/zhao2596989641/BilibiliPC_hmos/raw/main/README.md` → 200 `text/plain;charset=UTF-8`，`Cache-Control: public, max-age=300, must-revalidate`（5 分钟缓存）；`gitcode.com/.../raw/main/...` 返回 404 页面不可用；raw.gitcode.com 是独立静态通道，不是 api.gitcode.com REST API，按机理不占 API 限流桶（需后续实测观察）。latest.json 方案待主人决定是否实施。
+
+## 13. r83-fix3：静态 latest.json 首选通道（检查+下载不占 API 额度，2026-12-31 17:1x，版本仍 1.21.2.3142）
+
+- 主人决定：加 `latest.json`，之后优先用这种不占用 API 额度的方式检查和下载。
+- 仓库新增根文件 `latest.json`（当前指向 3143 占位：version `1.21.2.3143`，tag `v1.21.2.3143`，releaseName，releaseDate，body 115 字，assetName `哔哩哔哩-1.21.2.3143-signed.hap`，size 327，sha256 `1c0c9963…`，downloadUrl GitCode CDN URL，releaseUrl GitCode tag 页；`github` 字段：assetName `-1.21.2.3143-signed.hap`、downloadUrl GitHub URL、releaseUrl GitHub tag 页；size/sha256 相同）。
+- 更新器（`patches/fixes/2026-12-30-r79-update-gitcode/n1.txt` + main/app.js）：
+  - 新常量 `STATIC_MANIFEST_URLS = ['https://raw.gitcode.com/zhao2596989641/BilibiliPC_hmos/raw/main/latest.json', 'https://raw.githubusercontent.com/zhao2596989641/BilibiliPC_hmos/main/latest.json']`、`MANIFEST_TIMEOUT_MS=8000`；`requestJson` 增加 timeoutMs 参数（默认 30000）。
+  - `normalizeManifest(obj)` 严格校验 version/size/sha256(64hex)/downloadUrl(http~https)/assetName(.hap)；构造 rel `source='manifest'`、`downloadUrls=[GitCode downloadUrl, github.downloadUrl, ghproxy+githubUrl, gh-proxy+githubUrl]`、asset digest=`sha256:<sha>`、body=release body。
+  - `fetchStaticManifest()` 依次尝试两个 raw URL（追加 `?t=Date.now()` 破缓存，8s 超时，无重试）；失败才走原 fetchLatestRelease（GitCode API）→ fetchLatestGitHubRelease（GitHub API）→ 错误弹窗。
+  - `beginDownload` 优先使用 `state.release.downloadUrls` 列表（第 n 次尝试取 urls[(n-1)%len]，4xx 在还有 URL 时继续）；校验逻辑不变（大小+SHA-256；验证通过才 rename+emit update-downloaded）。
+  - 常规检查/下载路径完全不调用 GitCode API / GitHub API（零 API 额度）。
+- 实测（本机网络）：
+  - 推送后立即访问 `raw.gitcode.com/.../raw/main/latest.json` 返回 403 `暂不支持预览`（新文件传播窗口，约数分钟）；随后恢复 200 text/plain 0.41s，`Cache-Control: max-age=300`，ETag；`raw.atomgit.com` 同格式 200 0.38s；`cdn.jsdelivr.net/gh/...@main/latest.json` 200 1.28s（缓存 12h/7d，可能旧）；`api.gitcode.com/api/v5/repos/.../raw/latest.json?ref=main` 200 no-cache；`raw.githubusercontent.com` 200 0.45~0.8s，`max-age=300`。
+  - 真实端到端（Node 提取 built updater 运行，非真机 App）：`manifest try raw.gitcode.com` → `manifest ok 1.21.2.3143 size=327` → 下载 GitCode CDN URL 327B → `download verified sha256=1c0c9963…` → emit update-downloaded；**零 API 请求**；LIVE PASS（含等待 ~6.7s，其中脚本等待 5s）。
+- mock 测试（`/tmp/test_updater_v4_manifest.js`）4 场景 ALL PASS：manifest 命中（m1=1, api=0, ghApi=0）；manifest1 404→manifest2 200（api=0）；两 manifest 404→GitCode API 回退（api=1）；manifest downloadUrl 404→GitHub 直链下载成功（bad=1, ghFile=1, api=0）。此前 7 场景基础 + 3 场景 GitHub 兜底仍 PASS。
+- 构建：asar 92 补丁 md5 `2959b91411696b9b340c5b6c2324e39a` / sha256 `e403e9081b6eddf7940fc7ad5ecb323963c801c6f985e0ba0d30d480578c14b1` / 79,401,253 B，verify_asar PASS；`BUILD SUCCESSFUL in 31 s 901 ms`；signed HAP 309,279,653 B sha256 `1fa1b19b352314d672caa803d3d56218ef9513166debe28e95059d114a62cd8b`；unsigned 307,650,087 B sha256 `9f61681c2c20a56c969b5d1bb3ebec14f0ed4c50b282c01c5dbc3d82be991e40`；已覆盖 Download 的 3142 本地包；commit `6ecfe9b` 已推 GitCode/GitHub main。
+- **发版注意**：`latest.json` 当前指向 3143 占位（327 B）；上传真实 3143 signed HAP 后必须立刻更新 latest.json 的 `size/sha256/body`（及 github 字段）并 push main（GitCode raw 新提交可能有几分钟 403 传播窗口，GitHub raw 即时可用）；同时更新 PLAYBOOK SOP。若不更新 latest.json，客户端优先读它会看不到新版本。
