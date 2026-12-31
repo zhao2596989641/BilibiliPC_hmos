@@ -1,20 +1,20 @@
 {
-  "version": "1.21.2.3143",
-  "tag": "v1.21.2.3143",
-  "releaseName": "1.21.2.3143（r83 更新器测试版）",
-  "releaseDate": "2026-12-31T14:47:00+08:00",
-  "body": "1.21.2.3143（r83 更新器测试版）更新内容\n· 本 Release 附件为 3143 占位文件（非真实 HAP），仅用于测试 r83 更新器的下载/重试/校验/立即安装流程\n· 正式安装包与正式更新说明待测试通过后替换",
-  "assetName": "哔哩哔哩-1.21.2.3143-signed.hap",
-  "size": 327,
-  "sha256": "1c0c996354a3606bdefec148c26161163aeb48d4359c5bf41a9ca6867f4ffad8",
-  "downloadUrl": "https://gitcode.com/zhao2596989641/BilibiliPC_hmos/releases/download/v1.21.2.3143/%E5%93%94%E5%93%A9%E5%93%94%E5%93%A9-1.21.2.3143-signed.hap",
-  "releaseUrl": "https://gitcode.com/zhao2596989641/BilibiliPC_hmos/releases/tag/v1.21.2.3143",
+  "version": "1.21.2.3142",
+  "tag": "v1.21.2.3142",
+  "releaseName": "1.21.2.3142（r84）",
+  "releaseDate": "2026-12-31T18:40:00+08:00",
+  "body": "1.21.2.3142（r84）更新内容\n· 优化更新体验：检查更新更稳定，下载支持断点续传与自动校验\n· 修复部分情况下一直提示「已是最新版本」的问题\n· 设置新增「自动检查更新」开关与「状态栏沉浸」选项，界面和状态栏图标自动适配深浅色\n· 精选页：修复双击暂停/播放时短暂出现其他视频声音的问题，单击可切换标题显示",
+  "assetName": "哔哩哔哩-1.21.2.3142-signed.hap",
+  "size": 309285563,
+  "sha256": "5cf4fe2cf84feffb18552e9491d2981452c997e14a192e89fd362f650b69fd27",
+  "downloadUrl": "https://gitcode.com/zhao2596989641/BilibiliPC_hmos/releases/download/v1.21.2.3142/%E5%93%94%E5%93%A9%E5%93%94%E5%93%A9-1.21.2.3142-signed.hap",
+  "releaseUrl": "https://gitcode.com/zhao2596989641/BilibiliPC_hmos/releases/tag/v1.21.2.3142",
   "github": {
-    "tag": "v1.21.2.3143",
-    "assetName": "-1.21.2.3143-signed.hap",
-    "size": 327,
-    "sha256": "1c0c996354a3606bdefec148c26161163aeb48d4359c5bf41a9ca6867f4ffad8",
-    "downloadUrl": "https://github.com/zhao2596989641/BilibiliPC_hmos/releases/download/v1.21.2.3143/-1.21.2.3143-signed.hap",
-    "releaseUrl": "https://github.com/zhao2596989641/BilibiliPC_hmos/releases/tag/v1.21.2.3143"
+    "tag": "v1.21.2.3142",
+    "assetName": "-1.21.2.3142-signed.hap",
+    "size": 309285563,
+    "sha256": "5cf4fe2cf84feffb18552e9491d2981452c997e14a192e89fd362f650b69fd27",
+    "downloadUrl": "https://github.com/zhao2596989641/BilibiliPC_hmos/releases/download/v1.21.2.3142/-1.21.2.3142-signed.hap",
+    "releaseUrl": "https://github.com/zhao2596989641/BilibiliPC_hmos/releases/tag/v1.21.2.3142"
   }
 }
