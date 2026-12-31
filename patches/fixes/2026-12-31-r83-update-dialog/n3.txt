@@ -1,0 +1,1 @@
+n.value=="updateError"?(m(),g("div",dx,[fx,u("div",{class:"already_new_info"},z(bpcErrText.value),1),u("div",mx,[C(N,{class:"accent_vbtn",onClick:bpcRetryUpdate},{default:ne(()=>[z(bpcErrRetryLabel.value)]),_:1}),C(N,{class:"normal_vbtn",onClick:bpcGoRepo},{default:ne(()=>[le("前往 GitCode 下载")]),_:1})])])):L("",!0)

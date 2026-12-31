@@ -1,0 +1,50 @@
+    function __wmWriteSetting(scope, val) {
+      try {
+        var st = __wmStore();
+        if (!st) { return false; }
+        var k = st["getDataStoreKey"](scope === "pad" ? __wmKeyPad : __wmKeyFree);
+        st["dataStore"]["set"](k, val);
+        return true;
+      } catch (e5) { return false; }
+    }
+    function __wmReadBool(key, def) {
+      try {
+        var st = __wmStore();
+        if (!st) { return def; }
+        var k = st["getDataStoreKey"](key);
+        var v = st["dataStore"]["get"](k);
+        if (typeof v === "boolean") { return v; }
+        if (v === "1" || v === 1) { return true; }
+        if (v === "0" || v === 0) { return false; }
+        return def;
+      } catch (e5b) { return def; }
+    }
+    function __wmWriteBool(key, val) {
+      try {
+        var st = __wmStore();
+        if (!st) { return false; }
+        var k = st["getDataStoreKey"](key);
+        st["dataStore"]["set"](k, !!val);
+        return true;
+      } catch (e5c) { return false; }
+    }
+    function __wmReadImmersive() { return __wmReadBool(__wmKeyImmersive, false); }
+    function __wmReadAutoCheck() { return __wmReadBool(__wmKeyAutoCheck, true); }
+    function __wmSyncImmersiveFile(force) {
+      try {
+        var st = __wmStore();
+        if (!st) { return; }
+        var val = __wmReadImmersive() ? "1" : "0";
+        if (!force && global.__bpcImmersiveFileWritten === val) { return; }
+        global.__bpcImmersiveFileWritten = val;
+        var fsMod = (typeof __bpcFs !== "undefined" && __bpcFs) ? __bpcFs : null;
+        if (!fsMod) { try { fsMod = require("fs"); } catch (eFs0) {} }
+        if (!fsMod) { return; }
+        for (var i = 0; i < __wmImmersivePaths.length; i++) {
+          try { fsMod.writeFileSync(__wmImmersivePaths[i], val, "utf8"); } catch (eW) {}
+        }
+        __wmInfo("status immersive=" + val);
+      } catch (eImm) {}
+    }
+    global.__bpcAutoCheckUpdateEnabled = function () { try { return __wmReadAutoCheck(); } catch (eAC) { return true; } };
+    global.__bpcStatusImmersive = function () { try { return __wmReadImmersive(); } catch (eSI) { return false; } };

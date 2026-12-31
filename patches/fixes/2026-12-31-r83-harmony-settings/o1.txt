@@ -1,0 +1,2 @@
+    var __wmKeyPad = "BPC_HARMONY_WM_PAD";
+    var __wmKeyFree = "BPC_HARMONY_WM_FREE";

@@ -1,0 +1,9 @@
+    function __wmWriteSetting(scope, val) {
+      try {
+        var st = __wmStore();
+        if (!st) { return false; }
+        var k = st["getDataStoreKey"](scope === "pad" ? __wmKeyPad : __wmKeyFree);
+        st["dataStore"]["set"](k, val);
+        return true;
+      } catch (e5) { return false; }
+    }

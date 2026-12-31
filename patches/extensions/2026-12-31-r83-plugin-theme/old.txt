@@ -1,0 +1,1 @@
+function rR({children:e}){const t=Fa(n=>n.storage.lang);return re.jsx(Wa,{locale:t==="en"?GW:eG,theme:{algorithm:DV.darkAlgorithm},getPopupContainer:tG,modal:{className:"bili-extension-ui"},notification:{className:"bili-extension-ui"},children:e})}

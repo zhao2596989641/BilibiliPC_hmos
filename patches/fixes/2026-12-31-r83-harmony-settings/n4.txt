@@ -1,0 +1,14 @@
+            if (p["scope"] === "pad" || p["scope"] === "free") {
+              var sv = __wmNorm(p["value"], null);
+              if (sv) { __wmWriteSetting(p["scope"], sv); touched = true; }
+            }
+            if (typeof p["immersive"] === "boolean") {
+              __wmWriteBool(__wmKeyImmersive, p["immersive"]);
+              __wmSyncImmersiveFile(true);
+              touched = true;
+            }
+            if (typeof p["autoCheckUpdate"] === "boolean") {
+              __wmWriteBool(__wmKeyAutoCheck, p["autoCheckUpdate"]);
+              touched = true;
+            }
+            var pad = __wmReadPad();

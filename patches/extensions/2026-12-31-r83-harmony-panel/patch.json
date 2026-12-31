@@ -1,0 +1,6 @@
+{
+  "file": "web_engine/src/main/resources/resfile/resources/extensions/bilibili/page.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "feat(r83, 2026-12-31): 插件设置「鸿蒙设置」改为与漫游设置一致的 AntD Card 卡片板块（标题+正文）；新增「状态栏沉浸」Switch（读写 bpc/harmony-window-mode 的 immersive，持久化），窗口行为下拉保留；移除写死 #888 的文字颜色以跟随主题"
+}

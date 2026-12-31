@@ -1,0 +1,4 @@
+        var cfg = __wmCfg();
+        if (!cfg) { return; }
+        try { __wmSyncImmersiveFile(false); } catch (eImm0) {}
+        if (__wmBusy) { return; }

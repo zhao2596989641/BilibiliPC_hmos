@@ -1,0 +1,1 @@
+const y=()=>{callNative("config/setIsQuitDialogPoped",!f.value)};__bpcACLoad();try{useIpcListener("bpc/harmony-window-mode-changed",function(r){var d=(r&&r.data)?r.data:r;if(d&&typeof d.autoCheckUpdate==="boolean"){__bpcAC.value=d.autoCheckUpdate}})}catch(e){}return($,l)=>{

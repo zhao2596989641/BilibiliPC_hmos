@@ -1,0 +1,2 @@
+        settings: { pad: __wmReadSetting("pad"), free: __wmReadSetting("free") },
+        effective: pad === null ? null : __wmEffective(pad),

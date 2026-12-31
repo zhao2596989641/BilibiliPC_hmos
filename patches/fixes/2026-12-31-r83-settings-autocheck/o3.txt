@@ -1,0 +1,1 @@
+size:"large",theme:"pink",disabled:!0,label:"\u5F00\u673A\u81EA\u52A8\u542F\u52A8",onChange:unref(setIsAppOpenAtLogin)},null,8,["modelValue","onChange"])]),unref(F).sidebar_selected_hide2_r?

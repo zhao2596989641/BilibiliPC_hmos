@@ -1,0 +1,26 @@
+{
+  "inner": "main/app.js",
+  "desc": "feat(r83, 2026-12-31): 鸿蒙设置引擎扩展——dataStore 新增 BPC_HARMONY_AUTO_CHECK_UPDATE（默认 true）/ BPC_HARMONY_STATUS_IMMERSIVE（默认 false）；snapshot 增 immersive/autoCheckUpdate；set 支持两开关；immersive 落盘 .bpc-status-immersive（cache+files 供 ArkTS 读取）；暴露 global.__bpcAutoCheckUpdateEnabled / __bpcStatusImmersive；修复启动后同步写文件",
+  "ops": [
+    {
+      "old": "o1.txt",
+      "new": "n1.txt"
+    },
+    {
+      "old": "o2.txt",
+      "new": "n2.txt"
+    },
+    {
+      "old": "o3.txt",
+      "new": "n3.txt"
+    },
+    {
+      "old": "o4.txt",
+      "new": "n4.txt"
+    },
+    {
+      "old": "o5.txt",
+      "new": "n5.txt"
+    }
+  ]
+}

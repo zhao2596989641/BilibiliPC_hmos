@@ -1,0 +1,5 @@
+    var __wmKeyPad = "BPC_HARMONY_WM_PAD";
+    var __wmKeyFree = "BPC_HARMONY_WM_FREE";
+    var __wmKeyAutoCheck = "BPC_HARMONY_AUTO_CHECK_UPDATE";
+    var __wmKeyImmersive = "BPC_HARMONY_STATUS_IMMERSIVE";
+    var __wmImmersivePaths = ["/data/storage/el2/base/cache/.bpc-status-immersive", "/data/storage/el2/base/files/.bpc-status-immersive"];

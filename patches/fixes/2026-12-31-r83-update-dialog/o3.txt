@@ -1,0 +1,1 @@
+n.value=="updateError"?(m(),g("div",dx,[fx,vx,u("div",mx,[C(N,{class:"accent_vbtn",onClick:D[0]||(D[0]=R=>d(yf)("https://app.bilibili.com?spm_id_from=pc_desktop_app","settings.Update"))},{default:ne(()=>[hx]),_:1})])])):L("",!0)

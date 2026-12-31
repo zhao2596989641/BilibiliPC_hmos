@@ -1,0 +1,1 @@
+const bpcDownloadedPath=A(""),bpcOpenFolder=()=>{bpcDownloadedPath.value&&Me("system/showItemInPath",[bpcDownloadedPath.value])},h=()=>{Me("update/downloadUpdate")}

@@ -1,0 +1,78 @@
+function bpcHarmonySettingsPanel(){
+  const [d,setD]=f.useState(null);
+  const [saving,setSaving]=f.useState(false);
+  const norm=function(r){try{const v=(r&&r.data)?r.data:r;if(v&&v.settings){setD(v);}return v;}catch(e){return r;}};
+  const bridgeCall=function(){
+    try{
+      const b=window.biliBridge;
+      if(b&&typeof b.callNative==="function"){return b.callNative.bind(b);}
+      const b2=window.biliBridgePc;
+      if(b2&&typeof b2.callNative==="function"){return b2.callNative.bind(b2);}
+    }catch(e){}
+    return null;
+  };
+  const load=function(){
+    try{
+      const call=bridgeCall();
+      if(!call){return;}
+      Promise.resolve(call("bpc/harmony-window-mode/get")).then(norm,function(){});
+    }catch(e){}
+  };
+  f.useEffect(function(){
+    load();
+    let off=null;
+    try{
+      const br=window.biliBridgePc;
+      if(br&&typeof br.addListener==="function"){
+        off=br.addListener("bpc/harmony-window-mode-changed",function(payload){norm(payload);});
+      }
+    }catch(e){}
+    const t=setInterval(load,1500);
+    return function(){
+      try{clearInterval(t);}catch(e){}
+      try{if(typeof off==="function"){off();}}catch(e){}
+    };
+  },[]);
+  const save=function(arg){
+    try{
+      const call=bridgeCall();
+      if(!call){return;}
+      setSaving(true);
+      Promise.resolve(call("bpc/harmony-window-mode/set",arg)).then(function(r){
+        try{
+          const v=(r&&r.snapshot)?r.snapshot:((r&&r.data&&r.data.snapshot)?r.data.snapshot:r);
+          if(v&&v.settings){setD(v);}
+          else{load();}
+        }catch(e){}
+      },function(){}).then(function(){try{setSaving(false);}catch(e){}});
+    }catch(e){try{setSaving(false);}catch(e2){}}
+  };
+  const opts=[{value:"single",label:"单窗口模式"},{value:"multi",label:"多窗口模式"},{value:"follow",label:"跟随软件设置"}];
+  const st=(d&&d.settings)?d.settings:{pad:"single",free:"multi"};
+  const eff=(d&&d.effective)?d.effective:(st.pad==="follow"?"single":st.pad);
+  const effText=eff==="single"?"单窗口模式":"多窗口模式";
+  const padText=(d&&d.padNormal)?"平板普通模式":"自由多窗/电脑模式";
+  const immersive=!!(d&&d.immersive);
+  return re.jsxs(re.Fragment,{children:[
+    re.jsx(el,{title:"鸿蒙窗口行为设置",children:re.jsxs("div",{children:[
+      re.jsx("p",{style:{marginBottom:"12px"},children:"平板普通模式与自由多窗/电脑模式可分别设置窗口行为；默认普通模式为单窗口模式、自由多窗/电脑模式为多窗口模式；切换平板模式后立即生效。跟随软件设置=按哔哩哔哩原生设置页的“窗口模式”执行。"}),
+      re.jsxs(Br,{style:{alignItems:"center",marginBottom:"12px"},children:[
+        re.jsx(Rn,{span:8,children:"平板普通模式："}),
+        re.jsx(Rn,{children:re.jsx(Zi,{value:st.pad,options:opts,style:{width:"220px"},disabled:saving,onChange:function(v){save({pad:v});}})})
+      ]}),
+      re.jsxs(Br,{style:{alignItems:"center",marginBottom:"12px"},children:[
+        re.jsx(Rn,{span:8,children:"自由多窗/电脑模式："}),
+        re.jsx(Rn,{children:re.jsx(Zi,{value:st.free,options:opts,style:{width:"220px"},disabled:saving,onChange:function(v){save({free:v});}})})
+      ]}),
+      re.jsx("p",{style:{marginBottom:0},children:"当前平台："+padText+"；当前生效："+effText})
+    ]})}),
+    re.jsx("br",{}),
+    re.jsx(el,{title:"状态栏",children:re.jsxs("div",{children:[
+      re.jsxs(Br,{style:{alignItems:"center"},children:[
+        re.jsx(Rn,{span:8,children:"状态栏沉浸："}),
+        re.jsx(Rn,{children:re.jsx(di,{checked:immersive,disabled:saving,onChange:function(v){save({immersive:!!v});}})})
+      ]}),
+      re.jsx("p",{style:{marginTop:"10px",marginBottom:0},children:"打开后，平板普通模式隐藏系统状态栏并取消顶部避让，回到沉浸式全屏布局；关闭后恢复状态栏与顶部避让。自由多窗/电脑模式不受影响。"})
+    ]})})
+  ]});
+}

@@ -274,7 +274,14 @@ export class WebBaseAbility extends UIAbility implements WebProxy {
     });
  
     // The top status bar is set up to be hidden when in full-screen mode and displayed when maximized.
-    windowClass?.setSpecificSystemBarEnabled('status', !isFullScreen).then(() => {
+    // feat(status-immersive v1, r83): 平板普通模式开启「状态栏沉浸」时，非全屏也保持隐藏（自由多窗/电脑模式不受影响）。
+    let immersiveHide: boolean = false;
+    try {
+      immersiveHide = AppStorage.get<number>('bpcPadNormal') === 1 && AppStorage.get<number>('bpcStatusImmersive') === 1;
+    } catch (eImmHide) {
+      immersiveHide = false;
+    }
+    windowClass?.setSpecificSystemBarEnabled('status', !isFullScreen && !immersiveHide).then(() => {
       LogUtil.info(TAG, 'Succeeded in setting the status bar to be invisible.');
     }).catch((err: BusinessError) => {
       LogUtil.error(TAG, `Failed to set the status bar to be invisible. Code is ${err.code}, message is ${err.message}`);

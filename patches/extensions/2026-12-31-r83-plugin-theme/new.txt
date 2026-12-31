@@ -1,0 +1,12 @@
+function rR({children:e}){
+  const t=Fa(n=>n.storage.lang);
+  const [bpcDark,setBpcDark]=f.useState(function(){try{return document.documentElement.classList.contains("bili_dark");}catch(e){return false;}});
+  f.useEffect(function(){
+    var read=function(){try{var d=document.documentElement.classList.contains("bili_dark");setBpcDark(function(prev){return prev===d?prev:d;});}catch(e){}};
+    read();
+    var mo=null;
+    try{mo=new MutationObserver(read);mo.observe(document.documentElement,{attributes:true,attributeFilter:["class"]});}catch(e){}
+    return function(){try{if(mo){mo.disconnect();}}catch(e){}};
+  },[]);
+  return re.jsx(Wa,{locale:t==="en"?GW:eG,theme:bpcDark?{algorithm:DV.darkAlgorithm}:{},getPopupContainer:tG,modal:{className:"bili-extension-ui"},notification:{className:"bili-extension-ui"},children:e});
+}

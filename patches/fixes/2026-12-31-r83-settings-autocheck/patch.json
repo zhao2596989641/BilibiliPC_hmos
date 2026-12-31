@@ -1,0 +1,18 @@
+{
+  "inner": "render/assets/Settings.b61bdda0.js",
+  "desc": "feat(r83, 2026-12-31): 设置→常规→启动选项——①「开机自动启动」v-checkbox 加 class bpc-autostart-label（仅按钮保持 disabled 置灰，label 文字不置灰；CSS 补丁恢复文字颜色）；② 在开机自动启动下方新增「自动检查更新」复选框（默认开启，读写 bpc/harmony-window-mode/get|set 的 autoCheckUpdate，dataStore 持久化，监听 changed 广播实时同步；手动检查更新不受影响）",
+  "ops": [
+    {
+      "old": "o1.txt",
+      "new": "n1.txt"
+    },
+    {
+      "old": "o2.txt",
+      "new": "n2.txt"
+    },
+    {
+      "old": "o3.txt",
+      "new": "n3.txt"
+    }
+  ]
+}

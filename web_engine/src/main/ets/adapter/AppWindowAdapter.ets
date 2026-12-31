@@ -476,15 +476,23 @@ export class AppWindowAdapter extends BaseAdapter {
       }
       // fix(pad-ui v1, 2026-12-28 / r66): 视频全屏 → 隐藏系统状态栏 + 底部导航条（沉浸）；退出全屏/还原 → 恢复显示。
       // 本机 maximize(ENTER_IMMERSIVE) 不支持，系统不会自动隐藏系统栏，必须显式切换。
+      let immersive: boolean = false;
       try {
-        const showBars: boolean = !full;
-        windowClass.setSpecificSystemBarEnabled('status', showBars).then(() => {
-          LogUtil.info(TAG, '[pad-top] sysbar status=' + (showBars ? 1 : 0) + ' win=' + xcompId);
+        immersive = AppStorage.get<number>('bpcStatusImmersive') === 1;
+      } catch (eImmGet) {
+        immersive = false;
+      }
+      try {
+        // feat(status-immersive v1, r83): 状态栏沉浸 → 非全屏也隐藏状态栏；退出全屏时若沉浸仍开启则继续保持隐藏
+        const showStatus: boolean = !full && !immersive;
+        const showNav: boolean = !full;
+        windowClass.setSpecificSystemBarEnabled('status', showStatus).then(() => {
+          LogUtil.info(TAG, '[pad-top] sysbar status=' + (showStatus ? 1 : 0) + ' immersive=' + (immersive ? 1 : 0) + ' win=' + xcompId);
         }).catch((errBar: BusinessError) => {
           LogUtil.warn(TAG, '[pad-top] sysbar status failed: ' + JSON.stringify(errBar));
         });
-        windowClass.setSpecificSystemBarEnabled('navigationIndicator', showBars).then(() => {
-          LogUtil.info(TAG, '[pad-top] sysbar nav=' + (showBars ? 1 : 0) + ' win=' + xcompId);
+        windowClass.setSpecificSystemBarEnabled('navigationIndicator', showNav).then(() => {
+          LogUtil.info(TAG, '[pad-top] sysbar nav=' + (showNav ? 1 : 0) + ' win=' + xcompId);
         }).catch((errBar: BusinessError) => {
           LogUtil.warn(TAG, '[pad-top] sysbar nav failed: ' + JSON.stringify(errBar));
         });
@@ -492,7 +500,7 @@ export class AppWindowAdapter extends BaseAdapter {
         LogUtil.warn(TAG, '[pad-top] sysbar threw: ' + JSON.stringify(eSysBar));
       }
       let topPx: number = 0;
-      if (!full) {
+      if (!full && !immersive) {
         try {
           const storedTop: number | undefined = AppStorage.get<number>('bpcSafeTopPx');
           if (storedTop !== undefined && storedTop > 0) {

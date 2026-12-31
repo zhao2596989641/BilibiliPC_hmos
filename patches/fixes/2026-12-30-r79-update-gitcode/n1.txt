@@ -1,13 +1,15 @@
-/* ===== fix(r79/r81, 2026-12-30): 检查更新改走 GitCode 发行版（复用 B 站 UpdateService / 前端更新弹窗事件链路） =====
- * - 查询 GitCode 公开仓库 Release（无需 token），取最高合法版本（signed HAP）；版本比较从前往后逐段数字比较：
- *   1.21.2.3140 先比 1，相同再比 21，相同再比 2，相同再比 3140；缺段补 0；latest 低于/等于当前只提示无更新（不报错、绝不降级）
+/* ===== fix(r79/r81/r83, 2026-12-31): 检查更新改走 GitCode 发行版（复用 B 站 UpdateService / 前端更新弹窗事件链路） =====
+ * - 查询 GitCode 公开仓库 Release（无需 token），取最高合法版本（signed HAP）；版本号从前往后逐段数字比较；
+ *   latest 低于/等于当前只提示无更新（不报错、不降级）；Release 列表 per_page=10，429 不回退 latest、不自动重试
  * - 选 signed HAP 附件；下载到用户可见的 Download/<bundleName>/（先 systemPreferences.requestDirectoryPermission 申请下载目录权限；
  *   失败/无权限时回退 B 站客户端下载目录 / userData/bilibili/BiliDownload）
- * - 发送与原 electron-updater 相同的事件：checking-for-update / update-available / update-not-available /
- *   download-progress / update-downloaded / error；UpdateService 与前端更新弹窗保持原链路
- * - 保持上游安装流程：检查更新→弹窗更新日志→用户点「立即更新」才下载（downloadUpdate）→下载完显示「立即安装」（update-downloaded，
- *   不自动打开）→用户点「立即安装」才 quitAndInstall 打开 HAP 并退出应用
- * - 测试钩子：Download 根目录或 /data/storage/el2/base/cache 下的 .bpc-update-current 可覆盖“当前版本”（仅测试用）
+ * - 下载保护（r83）：网络错误/超时/5xx/连接中断自动重试 2 次（1s/3s 退避），用 Range 从 .part 续传；4xx 不重试；
+ *   下载完成先校验最终大小（asset.size / Content-Length / Content-Range）与 SHA-256（asset.digest=sha256:...），
+ *   校验通过后才 rename 成 .hap 并 emit update-downloaded（弹「下载成功/立即安装」）；不一致删除 .part 并重下（最多 3 次尝试）
+ * - 保持上游安装流程：检查更新→弹窗更新日志→用户点「立即更新」才下载（downloadUpdate）→下载并校验完成后显示「立即安装」
+ *   （不自动打开）→用户点「立即安装」才 quitAndInstall 打开 HAP 并退出应用
+ * - 错误对象带 bpcStage（check/download）/ bpcReleaseUrl / bpcReleasesUrl / bpcRateLimited，供弹窗区分「重新检查」与「重新下载」
+ * - r83 移除 .bpc-update-current 测试钩子：当前版本固定为 CURRENT_BUILD（每版与 AppScope/app.json5 versionName 同步）
  */
 (function () {
   'use strict';
@@ -17,6 +19,7 @@
     var https = require('https');
     var http = require('http');
     var fs = require('fs');
+    var crypto = require('crypto');
     var path = require('path');
     var electron = require('electron');
     var upd = require('electron-updater');
@@ -26,13 +29,19 @@
     var REPO = 'BilibiliPC_hmos';
     var API_BASE = 'https://api.gitcode.com/api/v5/repos/' + OWNER + '/' + REPO;
     var API_LATEST = API_BASE + '/releases/latest?type=latest';
-    var API_LIST = API_BASE + '/releases?per_page=100';
-    var CURRENT_BUILD = '1.21.2.3141'; // 每次发版与 AppScope/app.json5 versionName 同步（r82）
+    var API_LIST = API_BASE + '/releases?per_page=10';
+    var CURRENT_BUILD = '1.21.2.3142'; // 每次发版与 AppScope/app.json5 versionName 同步（r83）
     var UA = 'BilibiliPC-Harmony-Updater/1.0';
+    var RELEASES_PAGE = 'https://gitcode.com/' + OWNER + '/' + REPO + '/releases';
+    var MAX_DOWNLOAD_ATTEMPTS = 3;
+    var AUTO_CHECK_CACHE_MS = 5 * 60 * 1000;
+    var MANUAL_CHECK_DEDUPE_MS = 3000;
     var state = {
       info: null, asset: null, release: null, file: null, progress: null,
-      downloading: false, downloaded: null, canceled: false, abort: null
+      downloading: false, downloaded: null, canceled: false, abort: null,
+      verifiedSize: 0, verifiedSha256: ''
     };
+    var checkState = { inFlight: null, lastAt: 0, lastRelease: null };
 
     function log(msg) { try { console.log('[bpc-update] ' + msg); } catch (e) {} }
     function toError(e) { return e instanceof Error ? e : new Error(String(e)); }
@@ -117,19 +126,7 @@
       }
     }
     function readCurrentVersion() {
-      var candidates = ['/data/storage/el2/base/cache/.bpc-update-current'];
-      try {
-        var d = electron.app.getPath('downloads');
-        if (d) { candidates.push(path.join(d, '.bpc-update-current')); }
-      } catch (e) {}
-      for (var i = 0; i < candidates.length; i++) {
-        try {
-          if (fs.existsSync(candidates[i])) {
-            var v = String(fs.readFileSync(candidates[i], 'utf8')).trim();
-            if (validVersion(v)) { log('current version override from ' + candidates[i] + ': ' + v); return v; }
-          }
-        } catch (e2) {}
-      }
+      // r83: 移除 .bpc-update-current 测试钩子，固定使用打包版本
       return CURRENT_BUILD;
     }
     function requestJson(urlStr, redirects) {
@@ -137,7 +134,7 @@
         var u;
         try { u = new URL(urlStr).toString(); } catch (e) { reject(e); return; }
         var mod = u.indexOf('https:') === 0 ? https : http;
-        var req = mod.get(u, { headers: { 'User-Agent': UA, 'Accept': 'application/json' } }, function (res) {
+        var req = mod.get(u, { headers: { 'User-Agent': UA, 'Accept': 'application/json', 'Cache-Control': 'no-cache' } }, function (res) {
           var status = res.statusCode || 0;
           if (status >= 300 && status < 400 && res.headers.location) {
             res.resume();
@@ -149,13 +146,42 @@
           res.on('data', function (c) { chunks.push(c); });
           res.on('end', function () {
             var body = Buffer.concat(chunks).toString('utf8');
-            if (status !== 200) { reject(new Error('GitCode API HTTP ' + status + ': ' + body.slice(0, 200))); return; }
-            try { resolve(JSON.parse(body)); } catch (e) { reject(new Error('GitCode API invalid JSON: ' + e.message)); }
+            if (status !== 200) {
+              var err = new Error('GitCode API HTTP ' + status + ': ' + body.slice(0, 200));
+              err.status = status;
+              err.code = 'HTTP_' + status;
+              err.body = body.slice(0, 500);
+              if (status === 429) { err.rateLimited = true; }
+              reject(err);
+              return;
+            }
+            try { resolve(JSON.parse(body)); } catch (e) {
+              var perr = new Error('GitCode API invalid JSON: ' + e.message);
+              perr.retryable = true;
+              reject(perr);
+            }
           });
           res.on('error', reject);
         });
         req.on('error', reject);
         req.setTimeout(30000, function () { try { req.destroy(new Error('GitCode API timeout')); } catch (e) {} });
+      });
+    }
+    function is429(err) { return !!(err && (err.status === 429 || err.rateLimited === true)); }
+    function isRetryableApiError(err) {
+      if (!err || is429(err)) { return false; }
+      if (err.status === undefined) { return true; } // 网络错误 / 超时 / JSON 解析
+      if (err.status >= 500) { return true; }
+      return false; // 4xx 不重试
+    }
+    function sleep(ms) {
+      return new Promise(function (resolve) { setTimeout(resolve, ms); });
+    }
+    function apiRequestWithOneRetry(fn, label) {
+      return fn().catch(function (err) {
+        if (!isRetryableApiError(err)) { throw err; }
+        log(label + ' failed (' + (err && err.message) + '), retry once in 2s');
+        return sleep(2000).then(fn);
       });
     }
     function isHapAsset(a) {
@@ -208,10 +234,34 @@
       return best;
     }
     function fetchLatestRelease() {
-      return requestJson(API_LIST).then(pickHighestFromList).catch(function (err) {
-        log('release list failed (' + (err && err.message) + '), fallback to latest API');
-        return requestJson(API_LATEST).then(normalizeRelease);
-      });
+      return apiRequestWithOneRetry(function () { return requestJson(API_LIST); }, 'release list')
+        .then(pickHighestFromList)
+        .catch(function (err) {
+          if (is429(err)) {
+            log('release list rate limited (HTTP 429); no latest fallback');
+            throw err;
+          }
+          log('release list failed (' + (err && err.message) + '), fallback to latest API');
+          return apiRequestWithOneRetry(function () { return requestJson(API_LATEST); }, 'latest API')
+            .then(normalizeRelease);
+        });
+    }
+    function releasePageUrl(rel) {
+      var tag = rel && rel.tag;
+      if (!tag) { return RELEASES_PAGE; }
+      return RELEASES_PAGE + '/tag/' + encodeURIComponent(tag);
+    }
+    function stageError(err, stage, rel, reason) {
+      var e = toError(err);
+      try {
+        e.bpcStage = stage || 'unknown';
+        e.bpcReleaseUrl = releasePageUrl(rel);
+        e.bpcReleasesUrl = RELEASES_PAGE;
+        if (reason) { e.bpcReason = reason; }
+        if (is429(e)) { e.bpcRateLimited = true; }
+        if (rel && rel.version) { e.bpcVersion = rel.version; }
+      } catch (e2) {}
+      return e;
     }
     function buildNews(rel) {
       var txt = String(rel.body || '').replace(/\r/g, '');
@@ -224,84 +274,191 @@
       if (!txt) { txt = rel.name || rel.version; }
       return txt;
     }
-    function downloadFile(urlStr, dest, expectedTotal, onProgress, setAbort, isCanceled) {
+    // 单次下载尝试：支持从已有 .part 用 Range 续传；不在失败时删除 .part（由外层重试/最终失败统一清理）
+    // resolve { tmp, size, total, resumed }；reject 的错误带 status（HTTP 状态，可选）与 retryable 标记。
+    function downloadAttempt(urlStr, dest, expectedTotal, onProgress, setAbort, isCanceled) {
       return new Promise(function (resolve, reject) {
         var settled = false;
         var tmp = dest + '.part';
         var currentReq = null, currentRes = null, ws = null;
-        var transferred = 0;
-        var total = Number(expectedTotal) || 0;
+        var expected = Number(expectedTotal) || 0;
+        var have = 0;
+        var resumed = false;
+        var total = expected;
         var lastBytes = 0, lastTime = Date.now(), lastEmit = 0;
-        function doneReject(err) {
+        var lastErr = null;
+        function cleanupSockets() {
+          try { if (currentRes) { currentRes.destroy(); } } catch (e) {}
+          try { if (currentReq) { currentReq.destroy(); } } catch (e) {}
+          try { if (ws && !ws.destroyed) { ws.destroy(); } } catch (e) {}
+        }
+        function fail(err, retryable) {
           if (settled) { return; }
           settled = true;
-          try { if (currentReq) { currentReq.destroy(); } } catch (e) {}
-          try { if (currentRes) { currentRes.destroy(); } } catch (e) {}
-          try { if (ws) { ws.destroy(); } } catch (e) {}
-          try { if (fs.existsSync(tmp)) { fs.unlinkSync(tmp); } } catch (e) {}
-          reject(err);
+          lastErr = toError(err);
+          lastErr.retryable = (retryable !== false);
+          cleanupSockets();
+          // 等写流句柄释放后再返回，避免外层立刻 stat 读到旧大小
+          setTimeout(function () { reject(lastErr); }, 30);
         }
         function abort() {
           var err = new Error('download canceled');
           err.name = 'CancellationError';
-          doneReject(err);
+          err.canceled = true;
+          fail(err, false);
         }
         setAbort(abort);
-        try { fs.mkdirSync(path.dirname(dest), { recursive: true }); } catch (e) { doneReject(e); return; }
+        try {
+          fs.mkdirSync(path.dirname(dest), { recursive: true });
+          if (expected > 0 && fs.existsSync(tmp)) {
+            try { have = fs.statSync(tmp).size || 0; } catch (eStat) { have = 0; }
+            if (have > expected) {
+              try { fs.unlinkSync(tmp); } catch (eRm) {}
+              have = 0;
+            }
+          }
+        } catch (eDir) { fail(eDir, false); return; }
+        if (expected > 0 && have === expected) {
+          settled = true;
+          resolve({ tmp: tmp, size: have, total: expected, resumed: false, already: true });
+          return;
+        }
+        resumed = have > 0;
         function start(u, redirects) {
           if (settled) { return; }
           if (isCanceled && isCanceled()) { abort(); return; }
           var mod = u.indexOf('https:') === 0 ? https : http;
-          var req = mod.get(u, { headers: { 'User-Agent': UA, 'Accept': '*/*' } }, function (res) {
+          var headers = { 'User-Agent': UA, 'Accept': '*/*' };
+          if (have > 0) { headers['Range'] = 'bytes=' + have + '-'; }
+          var req = mod.get(u, { headers: headers }, function (res) {
             if (settled) { try { res.destroy(); } catch (e) {} return; }
             var status = res.statusCode || 0;
             if (status >= 300 && status < 400 && res.headers.location) {
               res.resume();
-              if (redirects >= 8) { doneReject(new Error('too many redirects')); return; }
+              if (redirects >= 8) { fail(new Error('too many redirects'), false); return; }
               start(new URL(res.headers.location, u).toString(), redirects + 1);
               return;
             }
-            if (status !== 200) { res.resume(); doneReject(new Error('download HTTP ' + status)); return; }
+            var writeFlags = 'w';
+            if (status === 206) {
+              var cr = String(res.headers['content-range'] || '');
+              var m = /^bytes\s+(\d+)-(\d+)\/(\d+|\*)$/i.exec(cr.trim());
+              if (!m) { res.resume(); fail(new Error('invalid Content-Range: ' + cr), true); return; }
+              var startAt = parseInt(m[1], 10);
+              var endAt = parseInt(m[2], 10);
+              var totalAt = m[3] === '*' ? 0 : parseInt(m[3], 10);
+              if (startAt !== have || (totalAt > 0 && expected > 0 && totalAt !== expected) || endAt < startAt) {
+                res.resume();
+                fail(new Error('Content-Range mismatch: ' + cr + ' have=' + have + ' expected=' + expected), true);
+                return;
+              }
+              if (totalAt > 0) { total = totalAt; }
+              writeFlags = 'a';
+            } else if (status === 200) {
+              if (have > 0) {
+                log('server ignored Range (HTTP 200), restart from 0');
+                have = 0;
+                resumed = false;
+              }
+              var cl0 = parseInt(res.headers['content-length'] || '0', 10);
+              if (cl0 > 0) {
+                if (expected > 0 && cl0 !== expected) { res.resume(); fail(new Error('Content-Length mismatch: ' + cl0 + ' != ' + expected), false); return; }
+                total = expected || cl0;
+              }
+              writeFlags = 'w';
+            } else if (status === 416) {
+              res.resume();
+              fail(new Error('download HTTP 416 (range not satisfiable)'), true);
+              return;
+            } else {
+              res.resume();
+              var herr = new Error('download HTTP ' + status);
+              herr.status = status;
+              fail(herr, !(status >= 400 && status < 500));
+              return;
+            }
             currentRes = res;
             var cl = parseInt(res.headers['content-length'] || '0', 10);
+            if (status === 206 && cl > 0 && total > 0 && (have + cl) !== total) {
+              res.resume();
+              fail(new Error('Content-Length mismatch on resume: ' + have + '+' + cl + ' != ' + total), true);
+              return;
+            }
             if (!total && cl > 0) { total = cl; }
-            if (!total) { total = cl || 0; }
-            ws = fs.createWriteStream(tmp);
-            ws.on('error', function (err) { doneReject(err); });
+            try {
+              ws = fs.createWriteStream(tmp, { flags: writeFlags });
+            } catch (eWs) { res.resume(); fail(eWs, false); return; }
+            var written = 0;
+            ws.on('error', function (err) { fail(err, true); });
             res.on('data', function (chunk) {
               if (settled) { return; }
               if (isCanceled && isCanceled()) { abort(); return; }
-              transferred += chunk.length;
+              written += chunk.length;
               var now = Date.now();
               if (now - lastTime >= 300) {
-                var bps = Math.round((transferred - lastBytes) * 1000 / (now - lastTime));
-                lastBytes = transferred;
+                var bps = Math.round((written) * 1000 / Math.max(1, now - lastTime));
+                lastBytes = written;
                 lastTime = now;
-                if (now - lastEmit >= 250 || (total && transferred >= total)) {
+                var cur = have + written;
+                if (now - lastEmit >= 250 || (total && cur >= total)) {
                   lastEmit = now;
-                  onProgress({ total: total || transferred, delta: chunk.length, transferred: transferred, percent: total ? Math.min(100, transferred * 100 / total) : 0, bytesPerSecond: bps });
+                  onProgress({ total: total || cur, delta: chunk.length, transferred: cur, percent: total ? Math.min(100, cur * 100 / total) : 0, bytesPerSecond: bps });
                 }
               }
             });
-            res.on('error', function (err) { doneReject(err); });
-            res.on('aborted', function () { if (!settled) { doneReject(new Error('download aborted')); } });
-            res.pipe(ws);
+            res.on('error', function (err) { fail(err, true); });
+            res.on('aborted', function () { if (!settled) { fail(new Error('download aborted'), true); } });
+            res.on('end', function () {
+              if (settled) { return; }
+              try { ws.end(); } catch (eEnd) { fail(eEnd, true); }
+            });
+            res.pipe(ws, { end: false });
             ws.on('finish', function () {
               if (settled) { return; }
-              try { fs.renameSync(tmp, dest); } catch (e) { doneReject(e); return; }
+              var finalSize = have + written;
+              if (total > 0 && finalSize !== total) {
+                fail(new Error('download incomplete: ' + finalSize + '/' + total + ' bytes'), true);
+                return;
+              }
+              if (expected > 0 && finalSize !== expected) {
+                fail(new Error('download size mismatch: ' + finalSize + ' != ' + expected), true);
+                return;
+              }
               settled = true;
-              resolve({ path: dest, size: transferred, total: total || transferred });
+              resolve({ tmp: tmp, size: finalSize, total: total || finalSize, resumed: resumed });
             });
           });
           currentReq = req;
-          req.on('error', function (err) { if (!settled) { doneReject(err); } });
+          req.on('error', function (err) { if (!settled) { fail(err, true); } });
           req.setTimeout(30000, function () { try { req.destroy(new Error('download timeout')); } catch (e) {} });
         }
         var u2;
-        try { u2 = new URL(urlStr).toString(); } catch (e) { doneReject(e); return; }
+        try { u2 = new URL(urlStr).toString(); } catch (e) { fail(e, false); return; }
         if (isCanceled && isCanceled()) { abort(); return; }
         start(u2, 0);
       });
+    }
+    function sha256File(file, cb) {
+      return new Promise(function (resolve, reject) {
+        var h = crypto.createHash('sha256');
+        var rs = fs.createReadStream(file);
+        rs.on('error', reject);
+        rs.on('data', function (chunk) { h.update(chunk); });
+        rs.on('end', function () { resolve(h.digest('hex')); });
+      });
+    }
+    function parseDigest(asset) {
+      try {
+        var d = asset && asset.digest;
+        if (typeof d === 'string') {
+          var m = /^sha256:([0-9a-fA-F]{64})$/.exec(d.trim());
+          if (m) { return m[1].toLowerCase(); }
+        }
+      } catch (e) {}
+      return '';
+    }
+    function deleteFileQuiet(p) {
+      try { if (p && fs.existsSync(p)) { fs.unlinkSync(p); } } catch (e) {}
     }
     function openDownloadedFile(p) {
       try {
@@ -337,10 +494,169 @@
       if (state.abort) { try { state.abort(); } catch (e) {} }
     }
     global.__bpcGitUpdateCancel = cancelAll;
+    function emitDownloadError(err, info, reason) {
+      var e = stageError(err, 'download', info && state.release, reason);
+      au.emit('error', e);
+    }
+    function beginDownload(token, dir) {
+      var info = state.info, asset = state.asset;
+      if (!info || !asset) { state.downloading = false; return; }
+      var dest = path.join(dir, asset.name);
+      var expected = Number(asset.size) || 0;
+      var expectedHash = parseDigest(asset);
+      var tmp = dest + '.part';
+      state.file = dest;
+      state.verifiedSize = 0;
+      state.verifiedSha256 = '';
+      log('download start: ' + asset.name + ' -> ' + dest + ' (expected ' + expected + (expectedHash ? ' sha256=' + expectedHash.slice(0, 12) + '…' : ' no digest') + ')');
+      function finishVerified(actualSize, actualHash) {
+        if (state.canceled) { deleteFileQuiet(tmp); state.downloading = false; state.abort = null; return; }
+        if (expected > 0 && actualSize !== expected) {
+          deleteFileQuiet(tmp);
+          state.downloading = false; state.abort = null;
+          emitDownloadError(new Error('downloaded size mismatch: ' + actualSize + ' != ' + expected), info, 'size-mismatch');
+          return;
+        }
+        try { fs.renameSync(tmp, dest); } catch (eRename) {
+          state.downloading = false; state.abort = null;
+          emitDownloadError(eRename, info, 'rename');
+          return;
+        }
+        state.downloading = false; state.abort = null; state.downloaded = dest;
+        state.verifiedSize = actualSize; state.verifiedSha256 = actualHash || '';
+        var finalEv = { total: actualSize, delta: 0, transferred: actualSize, percent: 100, bytesPerSecond: 0 };
+        state.progress = finalEv;
+        au.emit('download-progress', finalEv);
+        emitDownloaded(info, dest, actualSize);
+        log('download verified (size=' + actualSize + (actualHash ? ' sha256=' + actualHash.slice(0, 12) + '…' : '') + '); wait for user to click install (no auto open)');
+      }
+      function tryVerify() {
+        return new Promise(function (resolve, reject) {
+          try {
+            var st = fs.statSync(tmp);
+            if (expected > 0 && st.size !== expected) { reject(new Error('file size mismatch: ' + st.size + ' != ' + expected)); return; }
+            if (!expectedHash) { log('asset has no sha256 digest; skip hash verification (size only)'); resolve({ size: st.size, hash: '' }); return; }
+            sha256File(tmp).then(function (h) {
+              if (h !== expectedHash) { reject(new Error('sha256 mismatch: ' + h + ' != ' + expectedHash)); return; }
+              resolve({ size: st.size, hash: h });
+            }, reject);
+          } catch (eStat) { reject(eStat); }
+        });
+      }
+      function cleanupAll() {
+        deleteFileQuiet(tmp);
+        state.downloading = false;
+        state.abort = null;
+      }
+      // 先检查已存在的最终 .hap（大小 + SHA-256 都一致才跳过重下）
+      try {
+        if (expected > 0 && fs.existsSync(dest)) {
+          var dstSize = fs.statSync(dest).size;
+          if (dstSize === expected) {
+            if (!expectedHash) {
+              state.downloading = false;
+              state.downloaded = dest;
+              state.verifiedSize = dstSize;
+              log('already downloaded (size match), skip download');
+              emitDownloaded(info, dest, dstSize);
+              return;
+            }
+            sha256File(dest).then(function (h) {
+              if (state.canceled) { state.downloading = false; return; }
+              if (h === expectedHash) {
+                state.downloading = false;
+                state.downloaded = dest;
+                state.verifiedSize = dstSize;
+                state.verifiedSha256 = h;
+                log('already downloaded (size+sha256 match), skip download');
+                emitDownloaded(info, dest, dstSize);
+                return;
+              }
+              log('existing file sha256 mismatch; redownload');
+              deleteFileQuiet(dest);
+              runAttempts();
+            }, function () { deleteFileQuiet(dest); runAttempts(); });
+            return;
+          }
+          log('existing file size ' + dstSize + ' != expected ' + expected + '; redownload');
+          deleteFileQuiet(dest);
+        }
+      } catch (eExist) {}
+      runAttempts();
+
+      function runAttempts() {
+        var attempt = 0;
+        function next() {
+          if (state.canceled) {
+            cleanupAll();
+            log('download canceled');
+            return;
+          }
+          attempt++;
+          log('download attempt ' + attempt + '/' + MAX_DOWNLOAD_ATTEMPTS);
+          var first = true, lastEmit = 0;
+          function onProgress(p) {
+            if (state.canceled) { return; }
+            var now = Date.now();
+            if (now - lastEmit < 200 && p.percent < 100) { return; }
+            lastEmit = now;
+            var ev = { total: p.total, delta: p.delta, transferred: p.transferred, percent: p.percent, bytesPerSecond: p.bytesPerSecond };
+            if (first) { ev.isShowModal = true; first = false; }
+            state.progress = ev;
+            au.emit('download-progress', ev);
+          }
+          downloadAttempt(asset.browser_download_url, dest, expected, onProgress, function (abort) {
+            state.abort = abort;
+            if (state.canceled) { try { abort(); } catch (e) {} }
+          }, function () { return state.canceled; }).then(function (res) {
+            state.abort = null;
+            if (state.canceled) { cleanupAll(); log('download canceled'); return; }
+            log('download bytes complete: ' + res.size + ' B (resumed=' + (res.resumed ? 1 : 0) + '), verifying…');
+            return tryVerify().then(function (v) {
+              finishVerified(v.size, v.hash);
+            }, function (verr) {
+              log('verify failed: ' + (verr && verr.message));
+              deleteFileQuiet(tmp);
+              if (attempt < MAX_DOWNLOAD_ATTEMPTS) {
+                var delay = attempt === 1 ? 1000 : 3000;
+                log('retry download from scratch in ' + delay + 'ms after verify failure');
+                return sleep(delay).then(next);
+              }
+              cleanupAll();
+              emitDownloadError(verr, info, 'verify');
+            });
+          }).catch(function (err) {
+            state.abort = null;
+            if (state.canceled || (err && err.name === 'CancellationError')) {
+              cleanupAll();
+              log('download canceled');
+              return;
+            }
+            log('download attempt ' + attempt + ' failed: ' + (err && err.message));
+            if (err && err.retryable === false) {
+              cleanupAll();
+              emitDownloadError(err, info, 'download');
+              return;
+            }
+            if (attempt < MAX_DOWNLOAD_ATTEMPTS) {
+              var delay = attempt === 1 ? 1000 : 3000;
+              log('retry in ' + delay + 'ms (will resume from .part if possible)');
+              return sleep(delay).then(next);
+            }
+            cleanupAll();
+            emitDownloadError(err, info, 'download');
+          });
+        }
+        next();
+      }
+    }
     function startDownload(token) {
       if (state.downloading) { log('download already in progress'); return; }
       var info = state.info, asset = state.asset;
-      if (!info || !asset) { au.emit('error', new Error('GitCode update info not ready')); return; }
+      if (!info || !asset) {
+        emitDownloadError(new Error('GitCode update info not ready'), null, 'not-ready');
+        return;
+      }
       if (state.downloaded) { emitDownloaded(info, state.downloaded, 0); return; }
       state.downloading = true;
       state.canceled = false;
@@ -369,121 +685,100 @@
         if (state.canceled) { state.downloading = false; return; }
         if (!target) {
           state.downloading = false;
-          au.emit('error', new Error('no writable download directory'));
+          emitDownloadError(new Error('no writable download directory'), info, 'no-dir');
           return;
         }
         log('download directory: ' + target.dir + (target.pub ? ' (public Download)' : ' (fallback)'));
         beginDownload(token, target.dir);
       }).catch(function (e) {
         state.downloading = false;
-        au.emit('error', toError(e));
+        emitDownloadError(e, info, 'download');
       });
     }
-    function beginDownload(token, dir) {
-      var info = state.info, asset = state.asset;
-      if (!info || !asset) { state.downloading = false; return; }
-      var dest = path.join(dir, asset.name);
-      var expected = Number(asset.size) || 0;
-      state.file = dest;
-      log('download start: ' + asset.name + ' -> ' + dest + ' (expected ' + expected + ')');
-      try {
-        if (expected > 0 && fs.existsSync(dest) && fs.statSync(dest).size === expected) {
-          state.downloading = false;
-          state.downloaded = dest;
-          log('already downloaded (size match), skip download');
-          emitDownloaded(info, dest, expected);
-          return;
-        }
-      } catch (e) {}
-      var first = true, lastEmit = 0;
-      function onProgress(p) {
-        if (state.canceled) { return; }
-        var now = Date.now();
-        if (now - lastEmit < 200 && p.percent < 100) { return; }
-        lastEmit = now;
-        var ev = { total: p.total, delta: p.delta, transferred: p.transferred, percent: p.percent, bytesPerSecond: p.bytesPerSecond };
-        if (first) { ev.isShowModal = true; first = false; }
-        state.progress = ev;
-        au.emit('download-progress', ev);
+    function emitCheckError(err) {
+      var e = stageError(err, 'check', checkState.lastRelease, null);
+      au.emit('error', e);
+    }
+    function handleReleaseResult(rel, current) {
+      var cmp = compareVersion(rel.version, current);
+      if (cmp === null) {
+        log('version compare failed: latest=' + rel.version + ' current=' + current);
+        var ve = new Error('invalid version: ' + rel.version + ' / ' + current);
+        ve.bpcStage = 'check';
+        ve.bpcReleaseUrl = releasePageUrl(rel);
+        ve.bpcReleasesUrl = RELEASES_PAGE;
+        ve.bpcReason = 'version-compare';
+        au.emit('error', ve);
+        return;
       }
-      downloadFile(asset.browser_download_url, dest, expected, onProgress, function (abort) {
-        state.abort = abort;
-        if (state.canceled) { try { abort(); } catch (e) {} }
-      }, function () { return state.canceled; }).then(function (res) {
-        if (state.canceled) { return; }
-        state.downloading = false;
-        state.abort = null;
-        state.downloaded = dest;
-        var finalEv = { total: res.total || res.size, delta: 0, transferred: res.size, percent: 100, bytesPerSecond: 0 };
-        state.progress = finalEv;
-        au.emit('download-progress', finalEv);
-        emitDownloaded(info, dest, res.size || expected);
-        log('download complete; wait for user to click install (no auto open)');
-      }).catch(function (err) {
-        state.downloading = false;
-        state.abort = null;
-        if (state.canceled) { log('download canceled'); return; }
-        log('download failed: ' + (err && err.message));
-        au.emit('error', toError(err));
-      });
+      if (cmp <= 0) {
+        if (cmp < 0) {
+          log('version regression ignored: latest ' + rel.version + ' < current ' + current + ' (no downgrade)');
+        } else {
+          log('no update (latest ' + rel.version + ' == current ' + current + ')');
+        }
+        au.emit('update-not-available', { version: rel.version, releaseName: rel.name, releaseDate: rel.createdAt, files: [] });
+        return;
+      }
+      var info = {
+        version: rel.version,
+        releaseDate: rel.createdAt || new Date().toISOString(),
+        releaseName: rel.name || rel.version,
+        releaseNotes: rel.body || '',
+        news: buildNews(rel),
+        path: rel.asset.name,
+        files: [{ url: rel.asset.browser_download_url, size: Number(rel.asset.size) || 0, sha512: '' }],
+        sha512: '',
+        stagingPercentage: 100
+      };
+      state.info = info;
+      state.asset = rel.asset;
+      state.release = rel;
+      state.downloaded = null;
+      state.canceled = false;
+      log('update available: ' + rel.version + ' (current ' + current + ')');
+      au.emit('update-available', info);
+      log('update available dialog shown; waiting for user to click update (no auto download)');
     }
     function checkForUpdates() {
+      if (checkState.inFlight) { log('check already in flight; reuse promise'); return checkState.inFlight; }
+      var manual = !!(au.requestHeaders && au.requestHeaders.manualcheck === '1');
+      var now = Date.now();
+      // 手动连点 3s 内复用上次结果；自动检查（启动/24h）5 分钟内复用成功缓存，避免重复打 API
+      if (checkState.lastRelease && (now - checkState.lastAt) < (manual ? MANUAL_CHECK_DEDUPE_MS : AUTO_CHECK_CACHE_MS)) {
+        log('reuse cached release check (' + (manual ? 'manual-dedupe' : 'auto-cache') + ', age=' + (now - checkState.lastAt) + 'ms)');
+        var currentCached = readCurrentVersion();
+        handleReleaseResult(checkState.lastRelease, currentCached);
+        return Promise.resolve();
+      }
       au.emit('checking-for-update');
       state.canceled = false;
       var current = readCurrentVersion();
-      log('checking GitCode: current=' + current);
+      log('checking GitCode: current=' + current + ' manual=' + (manual ? 1 : 0));
       if (!validVersion(current)) {
         log('invalid current version: ' + current);
-        au.emit('error', new Error('invalid current version: ' + current));
-        return;
+        emitCheckError(new Error('invalid current version: ' + current));
+        return Promise.resolve();
       }
-      return fetchLatestRelease().then(function (rel) {
-        log('latest release: ' + rel.tag + ' asset=' + rel.asset.name + ' size=' + rel.asset.size);
-        var cmp = compareVersion(rel.version, current);
-        if (cmp === null) {
-          log('version compare failed: latest=' + rel.version + ' current=' + current);
-          au.emit('error', new Error('invalid version: ' + rel.version + ' / ' + current));
-          return;
-        }
-        if (cmp <= 0) {
-          if (cmp < 0) {
-            log('version regression ignored: latest ' + rel.version + ' < current ' + current + ' (no downgrade)');
-          } else {
-            log('no update (latest ' + rel.version + ' == current ' + current + ')');
-          }
-          au.emit('update-not-available', { version: rel.version, releaseName: rel.name, releaseDate: rel.createdAt, files: [] });
-          return;
-        }
-        var info = {
-          version: rel.version,
-          releaseDate: rel.createdAt || new Date().toISOString(),
-          releaseName: rel.name || rel.version,
-          releaseNotes: rel.body || '',
-          news: buildNews(rel),
-          path: rel.asset.name,
-          files: [{ url: rel.asset.browser_download_url, size: Number(rel.asset.size) || 0, sha512: '' }],
-          sha512: '',
-          stagingPercentage: 100
-        };
-        state.info = info;
-        state.asset = rel.asset;
-        state.release = rel;
-        state.downloaded = null;
-        state.canceled = false;
-        log('update available: ' + rel.version + ' (current ' + current + ')');
-        au.emit('update-available', info);
-        log('update available dialog shown; waiting for user to click update (no auto download)');
+      var p = fetchLatestRelease().then(function (rel) {
+        checkState.lastAt = Date.now();
+        checkState.lastRelease = rel;
+        log('latest release: ' + rel.tag + ' asset=' + rel.asset.name + ' size=' + rel.asset.size + ' digest=' + (rel.asset.digest || 'none'));
+        handleReleaseResult(rel, current);
       }).catch(function (err) {
-        log('check failed: ' + (err && err.message));
-        au.emit('error', toError(err));
+        log('check failed: ' + (err && err.message) + (is429(err) ? ' (rate limited)' : ''));
+        emitCheckError(err);
       });
+      checkState.inFlight = p;
+      p.then(function () { if (checkState.inFlight === p) { checkState.inFlight = null; } },
+             function () { if (checkState.inFlight === p) { checkState.inFlight = null; } });
+      return p;
     }
     function downloadUpdate(cancellationToken) {
       if (state.downloading) { log('downloadUpdate called while downloading'); return Promise.resolve(); }
       if (!state.info) {
-        var e = new Error('GitCode update info not ready');
-        au.emit('error', e);
-        return Promise.reject(e);
+        emitDownloadError(new Error('GitCode update info not ready'), null, 'not-ready');
+        return Promise.resolve();
       }
       if (state.downloaded) {
         log('downloadUpdate called after downloaded; re-emit update-downloaded');
@@ -494,9 +789,9 @@
       return Promise.resolve();
     }
     function quitAndInstall() {
-      var p = state.downloaded || state.file;
+      var p = state.downloaded;
       log('quitAndInstall: ' + p);
-      if (!p || !fs.existsSync(p)) { log('no downloaded HAP to install'); return; }
+      if (!p || !fs.existsSync(p)) { log('no verified downloaded HAP to install'); return; }
       openDownloadedFile(p);
       setTimeout(function () {
         try {

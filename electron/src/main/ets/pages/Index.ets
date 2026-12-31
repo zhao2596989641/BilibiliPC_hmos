@@ -22,6 +22,8 @@ struct Index {
   @LocalStorageLink('xcomponentId') xComponentId: string = '';
   // fix(pad-top v4, 2026-12-28 / r65): 同 NodeHandleWindow —— 平板普通模式根容器 padding-top=状态栏高度（视频全屏归 0）。
   @StorageProp('bpcPadNormal') padNormal: number = 0;
+  // feat(status-immersive v1, r83): 状态栏沉浸（1=隐藏状态栏并取消顶部避让）
+  @StorageProp('bpcStatusImmersive') statusImmersive: number = 0;
   @StorageProp('bpcSafeTopPx') safeTopPx: number = 0;
   @LocalStorageProp('bpcPadFs') padFs: number = 0;
   // feat(theme-system): 根容器底色（首帧主题色，铺满状态栏区域）。
@@ -91,7 +93,10 @@ struct Index {
   getPadTop(): number {
     try {
       if (this.padNormal === 1) {
-        return this.getUIContext().px2vp(this.padFs === 1 ? 0 : this.safeTopPx);
+        if (this.padFs === 1 || this.statusImmersive === 1) {
+          return 0;
+        }
+        return this.getUIContext().px2vp(this.safeTopPx);
       }
     } catch (ePad0) {
     }

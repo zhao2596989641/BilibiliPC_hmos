@@ -1,0 +1,1 @@
+["checkForUpdate"](U = ![]) {const DH = f;if (U && typeof global.__bpcAutoCheckUpdateEnabled === "function" && global.__bpcAutoCheckUpdateEnabled() === false) {try { this["log"]["info"]("auto check update disabled by harmony settings"); } catch (eAC) {} return; }if (!U && L["IS_DEV"]) {

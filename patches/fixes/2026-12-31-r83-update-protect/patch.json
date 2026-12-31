@@ -1,0 +1,14 @@
+{
+  "inner": "main/app.js",
+  "desc": "feat(r83, 2026-12-31): 更新失败弹窗数据 + 自动检查更新开关门控——① 主进程 update error 事件负载补 bpcStage/bpcReason/bpcRateLimited/bpcReleaseUrl/bpcReleasesUrl/bpcVersion；② UpdateService.checkForUpdate(auto=true) 前检查 global.__bpcAutoCheckUpdateEnabled()（鸿蒙设置「自动检查更新」关闭时跳过启动/24h 自动检查，手动检查不受影响）",
+  "ops": [
+    {
+      "old": "o1.txt",
+      "new": "n1.txt"
+    },
+    {
+      "old": "o2.txt",
+      "new": "n2.txt"
+    }
+  ]
+}

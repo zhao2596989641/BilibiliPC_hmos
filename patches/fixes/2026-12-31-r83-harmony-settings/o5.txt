@@ -1,0 +1,3 @@
+        var cfg = __wmCfg();
+        if (!cfg) { return; }
+        if (__wmBusy) { return; }

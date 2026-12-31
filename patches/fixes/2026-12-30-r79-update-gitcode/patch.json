@@ -1,6 +1,6 @@
 {
   "inner": "main/app.js",
-  "desc": "feat(r79/r81, 2026-12-30): 检查更新渠道改走 GitCode（公开 Release latest、4 段版本号比较、选 signed HAP；保持上游流程：检查→弹窗更新日志→用户点「立即更新」才自动下载→下载完只发 update-downloaded 显示「立即安装」（不自动打开）→用户点「立即安装」才 quitAndInstall 打开 HAP 并退出）；r81 起下载到用户可见 Download/com.lyldeer.bilibiliPC（先 systemPreferences.requestDirectoryPermission 申请下载目录权限，失败回退 B 站下载目录/sandbox）；暴露 __bpcUpdateStore、cancel 钩子、重置取消态；r82 版本比较加固：从前往后逐段数字比较（1→21→2→3140，缺段补 0、非法 tag/预发布后缀返回 null 跳过），以 release 列表取最高合法版本且带 HAP 的 release（防 latest 误标低版本），latest≤current 仅提示无更新不报错、不降级，边界日志明确",
+  "desc": "feat(r79/r81, 2026-12-30): 检查更新渠道改走 GitCode（公开 Release latest、4 段版本号比较、选 signed HAP；保持上游流程：检查→弹窗更新日志→用户点「立即更新」才自动下载→下载完只发 update-downloaded 显示「立即安装」（不自动打开）→用户点「立即安装」才 quitAndInstall 打开 HAP 并退出）；r81 起下载到用户可见 Download/com.lyldeer.bilibiliPC（先 systemPreferences.requestDirectoryPermission 申请下载目录权限，失败回退 B 站下载目录/sandbox）；暴露 __bpcUpdateStore、cancel 钩子、重置取消态；r82 版本比较加固：从前往后逐段数字比较（1→21→2→3140，缺段补 0、非法 tag/预发布后缀返回 null 跳过），以 release 列表取最高合法版本且带 HAP 的 release（防 latest 误标低版本），latest≤current 仅提示无更新不报错、不降级，边界日志明确；r83 下载保护：网络错误/超时/5xx 自动重试 2 次（1s/3s）并用 Range 续传；下载完成校验最终大小与 SHA-256（asset.digest=sha256:…）通过后才 rename 并 emit update-downloaded；失败删除 .part 并按阶段/限流信息报错；429 不回退 latest、不重试；API 列表 per_page=10；手动连点 3s/自动检查 5min 复用缓存；移除 .bpc-update-current 测试钩子",
   "ops": [
     {
       "old": "o1.txt",

@@ -1,0 +1,6 @@
+{
+  "file": "web_engine/src/main/resources/resfile/resources/extensions/bilibili/page.js",
+  "old": "old.txt",
+  "new": "new.txt",
+  "desc": "feat(r83, 2026-12-31): 插件设置页主题跟随软件深浅色及时切换——AntD ConfigProvider 不再写死 darkAlgorithm，改为读取 html.bili_dark（MutationObserver 监听 class 变化实时更新，浅色用默认算法、深色用 darkAlgorithm），弹窗/通知/Switch/Select/Card/文字颜色全部随软件主题反色"
+}

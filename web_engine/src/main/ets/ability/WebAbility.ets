@@ -57,6 +57,10 @@ export class WebAbility extends WebBaseAbility {
   private restoreHiddenWindowForExternalRelaunch: boolean = false;
   // feat(decor-theme v1, 2026-12-24): 系统三键颜色跟随应用内主题（旧壳同款）
   private decorTimer: number = -1;
+  // feat(status-immersive v1, 2026-12-31 / r83): 状态栏沉浸设置（app.js 落盘 .bpc-status-immersive，300ms 轮询；缺省 0=保持显示状态栏+顶部避让）
+  private statusImmersiveTimer: number = -1;
+  private statusImmersiveLast: number = -1;
+  private statusBarStyleSig: string = '';
   // feat(syswinbtn v1, 2026-12-24): 系统三键接入（替换网页自绘三键）
   // decorStyleSig = 颜色+按钮几何签名；decorBtnState = 可见性状态（max/min/close 三位）；
   // windowSystemId = 本窗口 OHOS 系统窗口 id（与 preload 上报的小窗 wid 对账）。
@@ -219,6 +223,15 @@ export class WebAbility extends WebBaseAbility {
     super.onWindowStageCreate(windowStage);
     this.destroyed = false;
     this.contentLoaded = false;
+    // feat(status-immersive v1, r83): 读取状态栏沉浸开关（上次会话持久化文件；缺省 0）
+    try {
+      const immInit: number = this.readStatusImmersiveFromDisk();
+      const immVal: number = immInit === 1 ? 1 : 0;
+      this.statusImmersiveLast = immVal;
+      AppStorage.setOrCreate('bpcStatusImmersive', immVal);
+      LogUtil.info(TAG, '[status-immersive] init file=' + immInit + ' val=' + immVal + ' win=' + this.xcomponentId);
+    } catch (eImmInit) {
+    }
     // fix(r74 / B4): fs 请求过滤起点提前到 Ability 窗口创建开始（不放在 loadContent 回调里）。
     this.fsReqStartAt = Date.now();
     // feat(harmony-window-mode v1, 2026-12-29 / r70): 启动即把平台模式（普通=1 / 自由多窗·电脑=0）落盘给 app.js，
@@ -523,7 +536,9 @@ export class WebAbility extends WebBaseAbility {
             });
           // fix(tablet-statusbar, 2026-12-27 / r55): 主人要求平板顶部状态栏不隐藏（原 r45 起 false 隐藏导致平板无状态栏）。
           // 仅改可见性，窗口仍 layout full-screen；顶部避让由 statusBarHeight（TYPE_SYSTEM 区域）padding 完成。
-          let promise = data.setSpecificSystemBarEnabled('status', true);
+          const statusImmersiveInit: boolean = AppStorage.get<number>('bpcStatusImmersive') === 1;
+          const statusVisibleInit: boolean = !(this.contextAdapter?.isPadNormalModel() === true && statusImmersiveInit);
+          let promise = data.setSpecificSystemBarEnabled('status', statusVisibleInit);
           promise.then(() => {
             LogUtil.info(TAG, 'Succeeded in setting the system bar to be visible.');
           }).catch((err: BusinessError) => {
@@ -541,6 +556,10 @@ export class WebAbility extends WebBaseAbility {
             .catch((err: BusinessError) => {
               LogUtil.error(TAG, 'Failed to set the system bar properties. Cause: ' + JSON.stringify(err));
             });
+          try {
+            this.applyStatusBarStyle(data, this.xcomponentId ? this.xcomponentId : ConfigData.DEFAULT_WINDOW_ID);
+          } catch (eSbs0) {
+          }
           // fix(touch-avoid v1, 2026-12-28 / r60): 底部导航条（小横条）避让高度 → AppStorage.bpcBottomAvoidPx（px）。
           // r55 把读取放在 onPadWindowStageCreate（本机 isSystemModePc=true 不执行）→ /touch?type=state 的 bottom 恒 0、
           // preload 的 .bpc-avoid-bottom（--bpc-bottom-avoid）不生效；这里改到平板通用块读取，并监听 avoidAreaChange 更新。
@@ -687,7 +706,8 @@ export class WebAbility extends WebBaseAbility {
     }
     if (padTopInitPx > 0) {
       try {
-        storage.setOrCreate('statusBarHeight', padTopInitPx);
+        const initSbTop: number = AppStorage.get<number>('bpcStatusImmersive') === 1 ? 0 : padTopInitPx;
+        storage.setOrCreate('statusBarHeight', initSbTop);
       } catch (eSbInit) {
       }
     }
@@ -773,6 +793,7 @@ export class WebAbility extends WebBaseAbility {
       this.applySystemButtons(window, decorWinId);
       try {
         this.applyDecorButtonColor(window, decorWinId);
+        this.applyStatusBarStyle(window, decorWinId);
         if (this.decorTimer >= 0) {
           clearInterval(this.decorTimer);
         }
@@ -782,11 +803,17 @@ export class WebAbility extends WebBaseAbility {
           try {
             this.applyDecorButtonColor(window, decorWinId);
             this.applySystemButtons(window, decorWinId);
+            this.applyStatusBarStyle(window, decorWinId);
           } catch (eDecorTick) {
           }
         }, decorInterval);
       } catch (eDecorTimer) {
         LogUtil.warn(TAG, 'decor timer start failed: ' + JSON.stringify(eDecorTimer));
+      }
+      try {
+        this.startStatusImmersiveBridge(window, decorWinId);
+      } catch (eImmBridge) {
+        LogUtil.warn(TAG, '[status-immersive] start bridge failed: ' + JSON.stringify(eImmBridge));
       }
       try {
         window.setResizeByDragEnabled(this.resizable);
@@ -917,6 +944,10 @@ export class WebAbility extends WebBaseAbility {
     if (this.decorTimer >= 0) {
       clearInterval(this.decorTimer);
       this.decorTimer = -1;
+    }
+    if (this.statusImmersiveTimer >= 0) {
+      clearInterval(this.statusImmersiveTimer);
+      this.statusImmersiveTimer = -1;
     }
     if (CheckEmptyUtils.isEmpty(this.xcomponentId)) {
       LogUtil.warn(TAG, 'onWindowStageDestroy component is not instantiated');
@@ -1099,6 +1130,10 @@ export class WebAbility extends WebBaseAbility {
         return 0;
       }
       if (this.padFsFull) {
+        return 0;
+      }
+      // feat(status-immersive v1, r83): 状态栏沉浸 → 不做顶部避让（内容铺满整窗）
+      if (AppStorage.get<number>('bpcStatusImmersive') === 1) {
         return 0;
       }
       let inset: number = 0;
@@ -1368,6 +1403,10 @@ export class WebAbility extends WebBaseAbility {
       // 立即应用新 pad 状态下的内容矩形，并让系统三键立即按新模式刷新（不必等 decorTimer）。
       this.applyPadWindowRect(win);
       try {
+        this.applyTabletStatusBarVisibility(win);
+      } catch (eSbVis) {
+      }
+      try {
         this.applySystemButtons(win, this.xcomponentId ? this.xcomponentId : ConfigData.DEFAULT_WINDOW_ID);
       } catch (eBtn) {
       }
@@ -1388,6 +1427,125 @@ export class WebAbility extends WebBaseAbility {
     } catch (eSync) {
       LogUtil.warn(TAG, '[pad-top] padNormal sync failed: ' + JSON.stringify(eSync));
     }
+  }
+
+  // feat(status-immersive v1, 2026-12-31 / r83): 读取 app.js 落盘的状态栏沉浸开关（1=沉浸，0=关闭，-1=文件不存在）
+  private readStatusImmersiveFromDisk(): number {
+    const paths: string[] = [
+      '/data/storage/el2/base/cache/.bpc-status-immersive',
+      '/data/storage/el2/base/files/.bpc-status-immersive'
+    ];
+    for (let i = 0; i < paths.length; i++) {
+      try {
+        const t: string = fs.readTextSync(paths[i]).trim();
+        if (t === '1') { return 1; }
+        if (t === '0') { return 0; }
+      } catch (eReadImm) {
+      }
+    }
+    return -1;
+  }
+
+  private isStatusImmersive(): boolean {
+    try {
+      return AppStorage.get<number>('bpcStatusImmersive') === 1;
+    } catch (eIsImm) {
+      return false;
+    }
+  }
+
+  // 平板普通模式状态栏显隐：沉浸=隐藏；自由多窗/电脑模式或视频全屏时按原逻辑（自由模式恢复显示；视频全屏由 applyPadTopRect 处理）
+  private applyTabletStatusBarVisibility(win: window.Window | undefined): void {
+    if (win === undefined || deviceInfo.deviceType !== 'tablet') {
+      return;
+    }
+    try {
+      const padNormal: boolean = this.contextAdapter?.isPadNormalModel() === true;
+      const immersive: boolean = this.isStatusImmersive();
+      const show: boolean = !(padNormal && (immersive || this.padFsFull));
+      win.setSpecificSystemBarEnabled('status', show).then(() => {
+        LogUtil.info(TAG, '[status-immersive] status visible=' + (show ? 1 : 0) +
+          ' pad=' + (padNormal ? 1 : 0) + ' immersive=' + (immersive ? 1 : 0) +
+          ' fs=' + (this.padFsFull ? 1 : 0) + ' win=' + this.xcomponentId);
+      }).catch((err: BusinessError) => {
+        LogUtil.warn(TAG, '[status-immersive] set status failed: ' + JSON.stringify(err));
+      });
+    } catch (eVis) {
+      LogUtil.warn(TAG, '[status-immersive] set status threw: ' + JSON.stringify(eVis));
+    }
+  }
+
+  // 状态栏图标/文字颜色跟随应用内主题（主窗用 biliDecorMainDark，其它窗用 biliDecorPlayerDark；未上报时退回系统色）
+  private applyStatusBarStyle(win: window.Window, winId: string): void {
+    if (deviceInfo.deviceType !== 'tablet') {
+      return;
+    }
+    try {
+      let dark: number = -1;
+      const key: string = (winId === ConfigData.DEFAULT_WINDOW_ID) ? 'biliDecorMainDark' : 'biliDecorPlayerDark';
+      const v: number | undefined = AppStorage.get<number>(key);
+      if (v === 0 || v === 1) {
+        dark = v;
+      }
+      if (dark < 0) {
+        const mv: number | undefined = AppStorage.get<number>('biliDecorMainDark');
+        if (mv === 0 || mv === 1) {
+          dark = mv;
+        }
+      }
+      if (dark < 0) {
+        dark = this.needDarkMode() ? 1 : 0;
+      }
+      const sig: string = String(dark) + '|' + (this.padFsFull ? '1' : '0');
+      if (sig === this.statusBarStyleSig) {
+        return;
+      }
+      const contentColor: string = dark === 1 ? '#FFFFFF' : '#000000';
+      const sysBarProps: window.SystemBarProperties = {
+        statusBarColor: '#0000FF00',
+        navigationBarColor: '#0000FF00',
+        statusBarContentColor: contentColor,
+        navigationBarContentColor: contentColor
+      };
+      win.setWindowSystemBarProperties(sysBarProps).then(() => {
+        this.statusBarStyleSig = sig;
+        LogUtil.info(TAG, '[statusbar-color] content=' + (dark === 1 ? 'white' : 'black') + ' win=' + winId);
+      }).catch((err: BusinessError) => {
+        LogUtil.warn(TAG, '[statusbar-color] set failed: ' + JSON.stringify(err));
+      });
+    } catch (eSbs) {
+      LogUtil.warn(TAG, '[statusbar-color] threw: ' + JSON.stringify(eSbs));
+    }
+  }
+
+  // 轮询 .bpc-status-immersive（300ms）：设置变化后即时显隐状态栏、更新顶部避让与页面根 padding（AppStorage bpcStatusImmersive）
+  private startStatusImmersiveBridge(win: window.Window, winId: string): void {
+    if (this.statusImmersiveTimer >= 0) {
+      clearInterval(this.statusImmersiveTimer);
+      this.statusImmersiveTimer = -1;
+    }
+    this.statusImmersiveTimer = setInterval(() => {
+      try {
+        if (this.destroyed) {
+          return;
+        }
+        const val: number = this.readStatusImmersiveFromDisk();
+        if (val < 0) {
+          return;
+        }
+        const prev: number | undefined = AppStorage.get<number>('bpcStatusImmersive');
+        if (prev === val) {
+          return;
+        }
+        AppStorage.setOrCreate('bpcStatusImmersive', val);
+        this.statusImmersiveLast = val;
+        LogUtil.info(TAG, '[status-immersive] change ' + String(prev) + ' -> ' + val + ' win=' + this.xcomponentId);
+        this.applyTabletStatusBarVisibility(win);
+        this.applyPadWindowRect(win);
+        this.applyStatusBarStyle(win, winId);
+      } catch (eTickImm) {
+      }
+    }, 300);
   }
 
   private onPadWindowStageCreate(windowClass: window.Window, storage: LocalStorage) {
@@ -1437,7 +1595,7 @@ export class WebAbility extends WebBaseAbility {
 
       // fix(r74 / D2): 与 applyPadWindowRect / applyPadTopRect 共用同一矩形公式。
       const prop = windowClass.getWindowProperties();
-      const windowBound: window.Rect = computePadContentRect(prop, statusBarHeight, 0, 0);
+      const windowBound: window.Rect = computePadContentRect(prop, this.padTopInset(windowClass), 0, 0);
       this.nativeContext.OnWindowRectChange(this.xcomponentId, windowBound, 0);
     });
   }

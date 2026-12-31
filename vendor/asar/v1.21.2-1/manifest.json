@@ -141,13 +141,18 @@
       "patches/fixes/2026-12-29-r78-card-longpress (fix(r78, 2026-12-29): 热门（综合热门/每周必看/入站必刷/排行榜）、动态、收藏等页面 BiliVideoCard 卡片长按 420ms 显示「稍后再看」（CSS 通用 .bili-video-card.bpc-longpress-hover 规则 + cardAt 回退匹配 .bili-video-card 且须含 .bili-watch-later；无三点按钮的卡片不弹三点菜单）)",
       "patches/fixes/2026-12-30-r79-notify (fix(r79, 2026-12-30): 鸿蒙端系统通知不再被 B 站 AB 开关 enable_system_notification 挡住（强制 true），通知配置缺省视为开启（显式 false 才关）；配合 ArkTS NotificationAdapter 补全绑定与服务提醒渠道)",
       "patches/fixes/2026-12-30-r79-update-gitcode (feat(r79, 2026-12-30): 检查更新渠道改走 GitCode（查询公开 Release 最新 signed HAP、按 4 段版本号比较；自动下载到 B 站客户端下载目录；下载完成自动 shell.openPath 打开 HAP；复用 UpdateService 事件与前端更新弹窗；暴露 __bpcUpdateStore 供取下载目录、cancel 钩子与重置取消态）)",
-      "patches/fixes/2026-12-31-r81-show-in-folder (feat(r81, 2026-12-31): 更新弹窗「下载完成」状态在「立即安装」左侧新增「在文件夹中显示」按钮（normal_vbtn 灰色背景，与取消安装一致，非粉色 accent_vbtn）；点击调用已有 IPC system/showItemInPath(下载的 HAP 路径) 打开所在文件夹并定位文件)"
+      "patches/fixes/2026-12-31-r81-show-in-folder (feat(r81, 2026-12-31): 更新弹窗「下载完成」状态在「立即安装」左侧新增「在文件夹中显示」按钮（normal_vbtn 灰色背景，与取消安装一致，非粉色 accent_vbtn）；点击调用已有 IPC system/showItemInPath(下载的 HAP 路径) 打开所在文件夹并定位文件)",
+      "patches/fixes/2026-12-31-r83-update-protect (feat(r83): 更新失败弹窗数据 + 自动检查更新门控)",
+      "patches/fixes/2026-12-31-r83-harmony-settings (feat(r83): 鸿蒙设置引擎扩展（沉浸/自动检查设置持久化 + 文件桥）)",
+      "patches/fixes/2026-12-31-r83-update-dialog (feat(r83): UpdateDialog 错误态重新下载/GitCode 下载按钮)",
+      "patches/fixes/2026-12-31-r83-settings-autocheck (feat(r83): 设置页自动检查更新开关 + 开机自动启动文字不置灰)",
+      "patches/fixes/2026-12-31-r83-autostart-label-css (fix(r83): 开机自动启动 label 颜色 CSS)"
     ],
     "result": {
       "path": "web_engine/src/main/resources/resfile/resources/app.asar",
-      "size": 79374600,
-      "sha256": "d0b9aa1263e444401dc43b7aa0941c99e309d6f66f79724ee4905f28d19d597c",
-      "md5": "53270a9bdebb5a8817741e0494e6c330",
+      "size": 79393546,
+      "sha256": "4615cfd91479a9c3bc34ad5295ee805de0828ff6e8446455e8a7e3d52b26444f",
+      "md5": "4ba8156d199eefb065135c271bc78296",
       "files_changed_vs_upstream": [
         {
           "file": "index.js",
@@ -158,9 +163,9 @@
         },
         {
           "file": "main/app.js",
-          "size": 1021752,
-          "delta": 62405,
-          "note": "tray-menu（去退出、tray-mute v3）+ tray-nav + close-owner v3 + download-notify v2 + live-show v2（show 后 400ms loadURL + did-fail-load 重试/日志）+ player-show v1 + live-show v2 (250ms/retry/watchdog/did-start-loading/dom-ready) + player-show 实际生效 + r28 handleSetFullScreen 三级复验 + Ctrl+W before-input-event + r29 E7 预热窗延后/O5 bili-helper+watchAppLog 跳过/D2 gamepad 延后+空安全 + r30 E7 守卫/timer 清理、D2 closed/hide 判空 + r32 fs-exit 代次（__bpcFsGen/enter-full-screen）+ o5-applog watchAppLogChange 入口 OHOS return + r50 --bpc-back argv + r51 .bpc-back-req 轮询（v1）+ r52 返回文件桥 v2（[back] 日志 / 单窗口 surface closeBySurface / 主窗 goBack；无历史 minimize 回桌面） + r53 返回只触发一次/页内浮层优先（back-overlay-once） + r55 返回先退全屏（__bpcProbeFs → document.exitFullscreen） + r68 window/isVisible 对单窗口 surface 返回可见时同步 sendToSurface(window/visibleChange,true)（修 PiP 返回后 B 站 isVisible 缓存 false 反暂停） + r69 window/isVisible 第 2 参标记 __bpcPipRecover → 向该 surface 补发 window/playerWindowRecover（PiP 返回恢复 B 站 store.isVisible） + r70 harmony-window-mode（.bpc-pad-mode/普通模式·自由多窗·电脑模式窗口行为/跟随软件设置/平台切换即时 switchMode keepSoftware/local-set IPC）+ switchMode keepSoftware + collectRestoreInfo 隐藏窗口保护 + r71 back-pad-multi-main（平板普通模式多窗口视频页无历史侧滑返回：close 非主窗后 showMain 恢复主窗，避免直接回桌面） + r72 fs-sync（handleSetFullScreen 进入/退出都写 .bpc-fs-req 给 ArkTS 原生按真实状态 maximize/recover；r72 退出重试保留）+ raise（player/live/main focus/openMainWindowPage/focusMainWindow/focusPlayerWindow/universal/main-create 补 focus 置前） + r79 通知：AB 开关强制 true、notification 配置缺省开启；r79 更新：GitCode Release 检查/4 段版本号比较/signed HAP 自动下载到客户端下载目录/下载完成自动 shell.openPath 打开/quitAndInstall 打开并退出（注入 autoUpdater 覆盖，复用 UpdateService 事件与前端弹窗） + r81：恢复上游更新流程（不自动下载/不自动打开；立即更新→下载→立即安装→打开+退出）；下载目录 Download/com.lyldeer.bilibiliPC（requestDirectoryPermission 申请目录权限，失败回退 B 站下载目录）；CURRENT_BUILD→1.21.2.3140 + r82：版本比较加固（逐段 1→21→2→3141；非法版本跳过；release 列表取最高合法版本；latest≤current 不报错不降级）；CURRENT_BUILD→1.21.2.3141",
+          "size": 1038414,
+          "delta": 79067,
+          "note": "tray-menu（去退出、tray-mute v3）+ tray-nav + close-owner v3 + download-notify v2 + live-show v2（show 后 400ms loadURL + did-fail-load 重试/日志）+ player-show v1 + live-show v2 (250ms/retry/watchdog/did-start-loading/dom-ready) + player-show 实际生效 + r28 handleSetFullScreen 三级复验 + Ctrl+W before-input-event + r29 E7 预热窗延后/O5 bili-helper+watchAppLog 跳过/D2 gamepad 延后+空安全 + r30 E7 守卫/timer 清理、D2 closed/hide 判空 + r32 fs-exit 代次（__bpcFsGen/enter-full-screen）+ o5-applog watchAppLogChange 入口 OHOS return + r50 --bpc-back argv + r51 .bpc-back-req 轮询（v1）+ r52 返回文件桥 v2（[back] 日志 / 单窗口 surface closeBySurface / 主窗 goBack；无历史 minimize 回桌面） + r53 返回只触发一次/页内浮层优先（back-overlay-once） + r55 返回先退全屏（__bpcProbeFs → document.exitFullscreen） + r68 window/isVisible 对单窗口 surface 返回可见时同步 sendToSurface(window/visibleChange,true)（修 PiP 返回后 B 站 isVisible 缓存 false 反暂停） + r69 window/isVisible 第 2 参标记 __bpcPipRecover → 向该 surface 补发 window/playerWindowRecover（PiP 返回恢复 B 站 store.isVisible） + r70 harmony-window-mode（.bpc-pad-mode/普通模式·自由多窗·电脑模式窗口行为/跟随软件设置/平台切换即时 switchMode keepSoftware/local-set IPC）+ switchMode keepSoftware + collectRestoreInfo 隐藏窗口保护 + r71 back-pad-multi-main（平板普通模式多窗口视频页无历史侧滑返回：close 非主窗后 showMain 恢复主窗，避免直接回桌面） + r72 fs-sync（handleSetFullScreen 进入/退出都写 .bpc-fs-req 给 ArkTS 原生按真实状态 maximize/recover；r72 退出重试保留）+ raise（player/live/main focus/openMainWindowPage/focusMainWindow/focusPlayerWindow/universal/main-create 补 focus 置前） + r79 通知：AB 开关强制 true、notification 配置缺省开启；r79 更新：GitCode Release 检查/4 段版本号比较/signed HAP 自动下载到客户端下载目录/下载完成自动 shell.openPath 打开/quitAndInstall 打开并退出（注入 autoUpdater 覆盖，复用 UpdateService 事件与前端弹窗） + r81：恢复上游更新流程（不自动下载/不自动打开；立即更新→下载→立即安装→打开+退出）；下载目录 Download/com.lyldeer.bilibiliPC（requestDirectoryPermission 申请目录权限，失败回退 B 站下载目录）；CURRENT_BUILD→1.21.2.3140 + r82：版本比较加固（逐段 1→21→2→3141；非法版本跳过；release 列表取最高合法版本；latest≤current 不报错不降级）；CURRENT_BUILD→1.21.2.3141 + r83：更新器下载保护（重试/Range 续传/大小+SHA-256 校验/429 降级）；移除 .bpc-update-current 钩子",
           "upstream_size": 959347
         },
         {
@@ -172,9 +177,9 @@
         },
         {
           "file": "render/assets/index.458ec876.js",
-          "size": 534412,
-          "delta": 706,
-          "note": "tray-nav：goToPage 增 MinePage/MineWatchLaterPage/MineFavoritePage/MessagePage；r77：隐藏 input 加 readonly+inputmode=none 防冷启动弹输入法 + r81：UpdateDialog 下载完成状态新增「在文件夹中显示」按钮（normal_vbtn；Me(\"system/showItemInPath\",[下载HAP路径])）",
+          "size": 535779,
+          "delta": 2073,
+          "note": "tray-nav：goToPage 增 MinePage/MineWatchLaterPage/MineFavoritePage/MessagePage；r77：隐藏 input 加 readonly+inputmode=none 防冷启动弹输入法 + r81：UpdateDialog 下载完成状态新增「在文件夹中显示」按钮（normal_vbtn；Me(\"system/showItemInPath\",[下载HAP路径])） + r83：UpdateDialog 错误态「重新检查/重新下载」+「前往 GitCode 下载」",
           "upstream_size": 533706
         },
         {
@@ -200,9 +205,9 @@
         },
         {
           "file": "render/assets/Settings.b61bdda0.js",
-          "size": 128870,
-          "delta": 807,
-          "note": "r70 harmony-settings-sync：WindowModeSettings 显示生效模式 + 切换走 bpc/harmony-window-mode/local-set",
+          "size": 129712,
+          "delta": 1649,
+          "note": "r70 harmony-settings-sync：WindowModeSettings 显示生效模式 + 切换走 bpc/harmony-window-mode/local-set + r83：开机自动启动 label 不置灰 + 自动检查更新开关",
           "upstream_size": 128063
         },
         {
@@ -225,6 +230,13 @@
           "delta": 232,
           "note": "r54 touch-gestures：ConfigStore 触屏模式判定加 localStorage.__bpc_touch_mode===\"1\"（tablet 由 preload 设置）→ pointingDevice=Touch / onlyTouchMode（Hammer tap/doubletap/pan 接管）r55 touch-input v2：Hammer 仅 TouchInput + 桌面 click/dblclick 并存（忽略 firesTouchEvents）+ bpc-ctl 事件桥（toggle/playPause）+ 屏蔽竖滑播放器内音量 + CtrlStore.onMouseMoveMedia 忽略触摸兼容/复位 Auto（不再有 r54 的 localStorage 触屏模式）",
           "upstream_size": 10240523
+        },
+        {
+          "file": "render/assets/style.dee15f74.css",
+          "size": 37594,
+          "delta": 75,
+          "upstream_size": 37519,
+          "note": "r83：追加 .vui_checkbox--disabled.bpc-autostart-label 颜色规则（开机自动启动文字不置灰）"
         }
       ]
     },
@@ -316,14 +328,31 @@
       "patches/fixes/2026-12-29-r78-card-longpress",
       "patches/fixes/2026-12-30-r79-notify",
       "patches/fixes/2026-12-30-r79-update-gitcode",
-      "patches/fixes/2026-12-31-r81-show-in-folder"
+      "patches/fixes/2026-12-31-r81-show-in-folder",
+      "patches/fixes/2026-12-31-r83-update-protect",
+      "patches/fixes/2026-12-31-r83-harmony-settings",
+      "patches/fixes/2026-12-31-r83-update-dialog",
+      "patches/fixes/2026-12-31-r83-settings-autocheck",
+      "patches/fixes/2026-12-31-r83-autostart-label-css"
     ],
     "extension_patches": [
       {
         "dir": "patches/extensions/2026-12-29-harmony-settings",
         "file": "web_engine/src/main/resources/resfile/resources/extensions/bilibili/page.js",
-        "size": 8569349,
-        "sha256": "58825676b8100f5c6e152a60b2a60a482c0603dafde8f8763e73d7c6e724db16"
+        "size": 8570474,
+        "sha256": "b175a5aa1c6a9d38c2d4df7b603ae8306315bf356c98ca91ecba278fb107a3ce"
+      },
+      {
+        "dir": "patches/extensions/2026-12-31-r83-plugin-theme",
+        "file": "web_engine/src/main/resources/resfile/resources/extensions/bilibili/page.js",
+        "size": 8570474,
+        "sha256": "b175a5aa1c6a9d38c2d4df7b603ae8306315bf356c98ca91ecba278fb107a3ce"
+      },
+      {
+        "dir": "patches/extensions/2026-12-31-r83-harmony-panel",
+        "file": "web_engine/src/main/resources/resfile/resources/extensions/bilibili/page.js",
+        "size": 8570474,
+        "sha256": "b175a5aa1c6a9d38c2d4df7b603ae8306315bf356c98ca91ecba278fb107a3ce"
       },
       {
         "dir": "patches/extensions/2026-12-29-r76-player-header",

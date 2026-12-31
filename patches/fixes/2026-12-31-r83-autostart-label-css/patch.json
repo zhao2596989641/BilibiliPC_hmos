@@ -1,0 +1,7 @@
+{
+  "mode": "append",
+  "inner": "render/assets/style.dee15f74.css",
+  "new": "new.txt",
+  "marker": ".vui_checkbox--disabled.bpc-autostart-label",
+  "desc": "fix(r83, 2026-12-31): 设置页「开机自动启动」复选框 disabled 时 label 文字不置灰（只保留复选框置灰样式）：.vui_checkbox--disabled.bpc-autostart-label{color:var(--text1)!important}"
+}

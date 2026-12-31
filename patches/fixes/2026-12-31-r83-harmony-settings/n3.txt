@@ -1,0 +1,4 @@
+        settings: { pad: __wmReadSetting("pad"), free: __wmReadSetting("free") },
+        immersive: __wmReadImmersive(),
+        autoCheckUpdate: __wmReadAutoCheck(),
+        effective: pad === null ? null : __wmEffective(pad),

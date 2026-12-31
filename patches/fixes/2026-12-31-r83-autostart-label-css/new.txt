@@ -1,0 +1,2 @@
+
+.vui_checkbox--disabled.bpc-autostart-label{color:var(--text1)!important}

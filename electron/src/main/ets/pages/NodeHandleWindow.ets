@@ -65,6 +65,8 @@ struct NodeHandleWindow {
   //（非自由窗口主窗启动即 FULL_SCREEN=1）→ getPadTop() 恒 0，r62「ArkUI padding 无效」的结论是错的；
   // r65 改用 AppStorage 的 bpcPadNormal / bpcSafeTopPx / bpcPadFs（视频全屏标志），不再读 window status。
   @StorageProp('bpcPadNormal') padNormal: number = 0;
+  // feat(status-immersive v1, r83): 状态栏沉浸（1=隐藏状态栏并取消顶部避让）
+  @StorageProp('bpcStatusImmersive') statusImmersive: number = 0;
   @StorageProp('bpcSafeTopPx') safeTopPx: number = 0;
   @LocalStorageProp('bpcPadFs') padFs: number = 0;
   // feat(theme-system): 深色开屏第一帧的 ArkUI 底色（由 WebAbility 按系统/应用主题传入，默认白）。
@@ -202,7 +204,10 @@ struct NodeHandleWindow {
   getPadTop(): number {
     try {
       if (this.padNormal === 1) {
-        return this.getUIContext().px2vp(this.padFs === 1 ? 0 : this.safeTopPx);
+        if (this.padFs === 1 || this.statusImmersive === 1) {
+          return 0;
+        }
+        return this.getUIContext().px2vp(this.safeTopPx);
       }
     } catch (ePad0) {
     }
